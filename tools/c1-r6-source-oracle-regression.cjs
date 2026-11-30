@@ -1,8 +1,8 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{createHash}=require('node:crypto'),{execFileSync}=require('node:child_process');
-const inverse=require('./c1-r6-live-seams.cjs'),fixture=require('./fixtures/c1-r6-live-source-seams.json'),sha=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const recovery=require('./c1-r6-refresh-recovery-seams.cjs'),inverse=require('./c1-r6-live-seams.cjs'),fixture=require('./fixtures/c1-r6-live-source-seams.json'),sha=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 assert.equal(fixture.baselineCommit,'41a8a08c85081f91319bd4b8140f404b4e59352f');assert.equal(fixture.contract,'c1-r6-live-source-inverse-v1');assert.equal(Object.keys(fixture.preservedFixtures).length,89);
 for(const [file,p]of Object.entries(fixture.files)){
- const actual=fs.readFileSync(file,'utf8'),old=inverse.restore(file,actual);assert.equal(inverse.blob(actual),p.afterHash,file);assert.equal(inverse.blob(old),p.beforeHash,file);
+ const actual=recovery.restore(file,fs.readFileSync(file,'utf8')),old=inverse.restore(file,actual);assert.equal(inverse.blob(actual),p.afterHash,file);assert.equal(inverse.blob(old),p.beforeHash,file);
  assert.equal(inverse.restore(file,old),old);const unknown=actual+'\n/* unreviewed */\n';assert.equal(inverse.restore(file,unknown),unknown);
 }
 for(const [file,pin]of Object.entries(fixture.preservedFixtures))assert.equal(sha(file),pin,'Original89 fixture bytes retained: '+file);
@@ -12,7 +12,7 @@ assert.equal(sha('lib/c1AccountSimulator.js'),'f03619319ea43465d2625e24866b70fff
 assert.equal(sha('tools/generate-c1-account-simulator.cjs'),'0ec09e5cbf339ca5407683c527c655cd59625af424f3ce5d9edf28b3dd3a5728');
 for(const generator of ['generate-c1-r6-native.cjs','generate-c1-r6-selection.cjs'])execFileSync(process.execPath,['tools/'+generator,'--check'],{stdio:'inherit'});
 for(const [file,row]of Object.entries(require('./fixtures/c1-r6-native-live-transports-v1.json').files)){
- let text=fs.readFileSync(file,'utf8');assert.equal(createHash('sha256').update(text).digest('hex'),row.liveSHA256);
+ let text=recovery.restore(file,fs.readFileSync(file,'utf8'));assert.equal(createHash('sha256').update(text).digest('hex'),row.liveSHA256);
  for(const {before,after}of [...row.completeInverse].reverse()){assert.equal(text.split(after).length,2,file);text=text.replace(after,()=>before);}
  assert.equal(createHash('sha256').update(text).digest('hex'),row.acceptedSHA256,'Exact accepted native source restored: '+file);
 }

@@ -1,5 +1,22 @@
 # C1 operating instructions
 
+## Observed normal Reload timeout — November 30, 2026
+Repair the released c76d9ed normal-refresh workload without changing the accepted
+weekly policy or financial facts. The actual Home/App reproduction sends held
+price reads through full symbol analysis, whose event proof outlasts the existing
+15-second client limit. A 500-peer, 52-record actual-handler profile also shows
+repeated pure native hard-entry evaluation dominating CPU. Use the existing
+verified thin quote path for holding display only and request-local exact-input
+reuse of that literal predicate. Preserve standalone full analysis, every quote,
+event, cash, risk, source and intent check, all prior oracles, immutable records,
+deadlines and manual recording. Reuse only complete global M&A feed proof under
+its original expiry and caller budget; failed evidence stays unverified. Count
+unique requested quote symbols under the unchanged95-percent guard, and unique
+required transport rows without changing producer order or selection. Monitoring may survive a failed account read;
+current Buy/Add authority may not. Add aggregate-only timing/coverage evidence
+and production-shaped browser/regression coverage. No new research, financial
+correction, live data write, timeout increase or automatic financial retry.
+
 ## Owner-authorized prospective rank-six weekly policy — November 30, 2026
 The owner explicitly directed “Update the screener!” after reviewing the
 independently accepted R6 policy. Implement the complete versioned weekly

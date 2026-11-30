@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const babel=require('next/dist/compiled/babel/core');
 const {createC1RefreshFrame}=require('./research-module-loader.cjs').createResearchModuleLoader(process.cwd()).load('lib/c1RefreshFrame.js');
-const current=fs.readFileSync('pages/index.js','utf8'),original=require('./c1-refresh-generation-ui-seams.cjs').restore(current);
+const current=require('./c1-r6-refresh-recovery-seams.cjs').restore('pages/index.js',fs.readFileSync('pages/index.js','utf8')),original=require('./c1-refresh-generation-ui-seams.cjs').restore(current);
 const blob=s=>crypto.createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex');
 assert.equal(blob(original),'d5db3a39a67600a15b71c0fdea9e0a06afb1df26','Exact whole deployed PR333 Home restored before prior/current comparisons');
 const clone=v=>JSON.parse(JSON.stringify(v)),tick=()=>new Promise(r=>setImmediate(r));

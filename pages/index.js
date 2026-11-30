@@ -549,8 +549,9 @@ export default function Home(){
   function pausePriorRows(rows=[]){return rows.map(s=>({...s,clientSnapshotFallback:true,dataFeedSnapshotStale:true}));}
   function decorateSnapshot(rows,performance,meta={}){const clientSnapshotFallback=Boolean(meta?.clientSnapshotFallback),dataFeedSnapshotStale=Boolean(clientSnapshotFallback||meta?.quoteFeedStatus&&meta.quoteFeedStatus!=="live");return(rows||[]).map(s=>({...s,clientSnapshotFallback,dataFeedSnapshotStale:Boolean(s?.dataFeedSnapshotStale||dataFeedSnapshotStale),signalPersistence:{...signalPersistence(performance.records,sym(s)),historyAvailable:performance.available}}));}
   async function fetchScreen(t,verificationPass=0,{full=false,includeSymbol="",screenSymbols=accountView?.decision?.stockScreen?.candidates?.map(c=>c.symbol)||[],isCurrent=()=>true}={}){
-    const requested=(includeSymbol?`&symbol=${encodeURIComponent(includeSymbol)}`:"")+(screenSymbols.length?`&screenSymbols=${encodeURIComponent(screenSymbols.join(","))}`:"");
-    const read=async(pass,continuation=false)=>{const response=await fetch(`/api/top5?theme=${encodeURIComponent(t)}&verificationPass=${pass}${full?"":"&compact=1"}${requested}`,{cache:"no-store",...(continuation?{headers:{"X-C1-Scan-Continue":"1"}}:{})});return readTop5Response(response);};
+    const read=async(pass,continuation=false)=>{const symbols=typeof screenSymbols==='function'?screenSymbols():screenSymbols,
+      requested=(includeSymbol?`&symbol=${encodeURIComponent(includeSymbol)}`:"")+(symbols.length?`&screenSymbols=${encodeURIComponent(symbols.join(","))}`:"");
+      const response=await fetch(`/api/top5?theme=${encodeURIComponent(t)}&verificationPass=${pass}${full?"":"&compact=1"}${requested}`,{cache:"no-store",...(continuation?{headers:{"X-C1-Scan-Continue":"1"}}:{})});return readTop5Response(response);};
     const initial=await read(verificationPass);
     const d=await continueC1ReadOnlyScan({initial,next:({pass})=>read(verificationPass+pass,true),scanOf:value=>value?.meta?.c1UniverseScan,isCurrent});
     const performance=await performanceHistory();return{...d,stocks:decorateSnapshot(d.stocks||[],performance,d.meta),performance};
@@ -569,14 +570,24 @@ export default function Home(){
       if(requestId===screenRequestId.current)view.setResults(prior=>holdings.map(p=>holdingQuoteRow(p,quoteRows.get(sym(p)),prior.find(row=>sym(row)===sym(p)))));
     })():null;
     let openingReview=null;
+    // Candidate names affect transport coverage only. Continuations can include
+    // the freshly read account without blocking initial market monitoring.
+    let monitoringSymbols=(accountView?.decision?.stockScreen?.candidates||[]).map(row=>row.symbol);
+    const monitoring=t==="opportunities"?fetchScreen(t,verificationPass,{screenSymbols:()=>monitoringSymbols,isCurrent:()=>requestId===screenRequestId.current})
+      .then(value=>({value}),error=>({error})):null;
     try{
       const accountRequest=t==="opportunities"?refreshC1Account(null,{publish:accountPublish,publishPortfolio:portfolioPublish}):null;
       if(t==="opportunities")accountOwner=accountRequestId.current;
-      const account=await accountRequest;
+      let account=null;
+      try{account=await accountRequest;}catch(error){if(requestId!==screenRequestId.current)return;view.setErr(error.message);}
+      if(account)monitoringSymbols=(account.decision?.stockScreen?.candidates||[]).map(row=>row.symbol);
       if(requestId!==screenRequestId.current)return;
       if(account)openingReview=prepareC1Execution(account,{publish:accountPublish});
       const screenSymbols=(account?.decision?.stockScreen?.candidates||[]).map(c=>c.symbol);
-      const d=await fetchScreen(t,verificationPass,{screenSymbols,isCurrent:()=>requestId===screenRequestId.current&&(accountOwner===null||accountOwner===accountRequestId.current)});
+      const observed=monitoring?await monitoring:null;if(observed?.error)throw observed.error;
+      let d=observed?observed.value:await fetchScreen(t,verificationPass,{screenSymbols,isCurrent:()=>requestId===screenRequestId.current&&(accountOwner===null||accountOwner===accountRequestId.current)});
+      if(account&&screenSymbols.some(symbol=>!(d.stocks||[]).some(row=>sym(row)===symbol)))
+        d=await fetchScreen(t,verificationPass+1,{screenSymbols,isCurrent:()=>requestId===screenRequestId.current&&(accountOwner===null||accountOwner===accountRequestId.current)});
       if(requestId!==screenRequestId.current)return;
       const health=screenHealth(d.meta,d.performance);
       if(t==="opportunities"){view.setStocks(d.stocks||[]);view.setFeedHealth(health);view.setMarketScope(d.meta||null);view.setMarketRadar((d.meta?.marketCycleRadar?.length?d.meta.marketCycleRadar:(d.themeLeadership||[])).slice(0,6));}else{view.setThemeStocks(d.stocks||[]);view.setThemeFeedHealth(health);}
@@ -588,7 +599,7 @@ export default function Home(){
   async function fetchHoldingQuotes(holdings,forceRefresh=false,previousRows=results,{isCurrent=()=>true}={}){
     const symbols=[...new Set(holdings.map(sym).filter(symbol=>symbol&&!CASH.includes(symbol)))];
     if(symbols.length&&isCurrent())setQuoteRefreshStatus('Checking current provider quotes…');
-    const fetched=await Promise.allSettled(symbols.map(symbol=>fetchStock(symbol,forceRefresh)));
+    const fetched=await Promise.allSettled(symbols.map(async symbol=>({...await requestC1StopQuote(symbol),holdingPriceOnly:true})));
     const rows=new Map(),messages=[];
     fetched.forEach((result,index)=>{
       const symbol=symbols[index];
@@ -610,7 +621,7 @@ export default function Home(){
       if(quote&&!quote.error&&sym(prior)===sym(position)&&prior.quoteVerification?.verifiedRegularSession===true&&Number(prior.timestamp)>Number(quote.timestamp)){
         const {symbol,ticker,timestamp,quoteVerification,_fmpQuoteProvider,_fmpQuoteEndpoint,_fmpQuoteCache,
           _fmpQuoteFetchedAt,_fmpQuoteObservation,_fmpQuoteRequest}=prior;
-        quote={symbol,ticker,price:price(prior),timestamp,quoteVerification,_fmpQuoteProvider,_fmpQuoteEndpoint,
+        quote={symbol,ticker,price:price(prior),timestamp,quoteVerification,_fmpQuoteProvider,_fmpQuoteEndpoint,holdingPriceOnly:quote.holdingPriceOnly,
           _fmpQuoteCache,_fmpQuoteFetchedAt,_fmpQuoteObservation,_fmpQuoteRequest};
       }
       prior=null;
@@ -618,7 +629,7 @@ export default function Home(){
     if(CASH.includes(sym(position)))return {...position,...calc(position,position.avgCost||1),role:role(position.symbol,position.role)};
     if(!quote||quote.error)return {...prior,...position,error:quote?.error||'Current quote unavailable.',staleVerification:true};
     if(prior?.quoteVerification?.verifiedRegularSession===true&&Number(prior.timestamp)>Number(quote.timestamp))
-      return {...prior,...position,...calc(position,price(prior)),role:role(position.symbol,position.role)};
+      return {...prior,...position,...calc(position,price(prior)),holdingPriceOnly:quote.holdingPriceOnly||prior.holdingPriceOnly,role:role(position.symbol,position.role)};
     const verified=quote.quoteVerification?.verifiedRegularSession===true;
     return {...prior,...quote,...calc(position,price(quote)),error:quote.error,staleVerification:Boolean(quote.staleVerification||!verified&&prior?.staleVerification),
       clientSnapshotFallback:Boolean(quote.clientSnapshotFallback||!verified&&prior?.clientSnapshotFallback),dataFeedSnapshotStale:Boolean(quote.dataFeedSnapshotStale||!verified&&prior?.dataFeedSnapshotStale),
@@ -924,6 +935,7 @@ export default function Home(){
       return c1AccountPositionDecision(accountView.decision,sym(s),price(s))||{action:"Review",reason:"This holding is missing from the C1 account analysis. Review Account settings.",source:"c1-actual-account"};
     }
     if(s.error)return{action:"Review",reason:s.error};
+    if(s.holdingPriceOnly)return{action:"Review",reason:"Price display only. Company and entry analysis has not been refreshed.",source:"verified-holding-price-only"};
     const position={role:s.role,gainLossPct:s.gainLossPct,weightPct:s.weightPct,opportunityGap:s.opportunityGap,rotateTarget:s.rotateTarget,rotationTargetEligible:s.rotationTargetEligible,openedAt:s.openedAt};
     return portfolioDecision({stock:s,recommendation:rec(s),position});
   }

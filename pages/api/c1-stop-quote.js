@@ -1,3 +1,4 @@
+import {normalizeC1HoldingQuote} from '../../lib/c1HoldingQuote';
 import {fetchFmpQuote} from '../../lib/fmpQuotes';
 import {verifyC1Quote} from '../../lib/c1QuoteVerification';
 import {sendPublicApiFailure} from '../../lib/publicApiFailure';
@@ -15,7 +16,7 @@ export function createC1StopQuoteHandler({fetchQuote=fetchFmpQuote,clock=()=>new
     fetchQuote(symbol,{forceRefresh:true,timeoutMs:8000}),
     new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Quote deadline exceeded')),timeoutMs);})
    ]);
-   const stock={...row,symbol:String(row?.symbol||'').toUpperCase().replace('-','.'),price:Number(row?.price),timestamp:Number(row?.timestamp)};
+   const stock={...normalizeC1HoldingQuote(row,symbol),symbol:String(row?.symbol||'').toUpperCase().replace('-','.'),price:Number(row?.price),timestamp:Number(row?.timestamp)};
    if(stock.symbol!==symbol||!Number.isFinite(stock.price)||stock.price<=0)throw new Error('Unusable quote');
    const now=clock();
    stock.quoteVerification=verifyC1Quote(stock,now);
