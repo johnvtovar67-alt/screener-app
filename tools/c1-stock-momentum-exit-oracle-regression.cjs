@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),{createHash}=require('node:crypto');
 const inverse=require('./c1-stock-momentum-exit-seams.cjs'),fixture=require('./fixtures/c1-stock-momentum-exit-source-seams.json');
-const hash=file=>createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+const hash=file=>createHash('sha256').update(require('./c1-r6-live-seams.cjs').restore(file,fs.readFileSync(file,'utf8'))).digest('hex');
 assert.equal(fixture.contract,'c1-stock-momentum-exit-source-inverse-v1');
 assert.equal(fixture.baselineCommit,'da4e430ab6d0fc8bdd19927a488947be7d5498bb');
 assert.equal(hash('tools/fixtures/c1-stock-momentum-exit-source-seams.json'),'f22de344ef352b1b1c7ec059acb8526bfad7fc69a4539584fe1ff549398c8fa8');

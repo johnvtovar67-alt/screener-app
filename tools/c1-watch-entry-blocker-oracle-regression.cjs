@@ -6,7 +6,7 @@ assert.equal(fixture.baselineCommit,'5ff4ff3ff0e6e1552ccd39fa7d8ffe489b07918f');
 assert.equal(hash('tools/fixtures/c1-watch-entry-blocker-source-seams.json'),'24cd96b25f3232a7a769c4064fed04538e9f13697557f4669624bf98af7c1c61');
 assert.deepEqual(Object.keys(fixture.files),['lib/c1CurrentWatchSelection.js']);
 for(const [file,patch]of Object.entries(fixture.files)){
- const source=fs.readFileSync(file,'utf8'),prior=inverse.restore(file,source);
+ const source=require('./c1-r6-live-seams.cjs').restore(file,fs.readFileSync(file,'utf8')),prior=inverse.restore(file,source);
  assert.equal(inverse.blob(source),patch.afterHash);assert.equal(inverse.blob(prior),patch.beforeHash);
  assert.equal(inverse.restore(file,prior),prior,'Historical inverse is idempotent');
  const unknown=source+'\n/* Unreviewed source keeps its own identity. */\n';

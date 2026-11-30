@@ -152,7 +152,7 @@ const boundaryPlan=execution.planC1ContinuedAccountOpening({adoption:privateAcco
 const lowered=originalBar.close*.99;
 assert.throws(()=>priceReview.reviewC1OpeningPriceRevisions({account:privateAccount,sessions:[baseline],opening:{...boundaryOpening,priceBasisRevisions:[{...revision,observedBar:{...observedBar,close:lowered,low:Math.min(observedBar.low,lowered)}}]},plan:boundaryPlan,now}),/changes opening orders/);
 
-const provider={...loader.load('lib/marketSession.js'),...loader.load('lib/c1QualifiedSelection.js'),Date};vm.createContext(provider);vm.runInContext(fs.readFileSync('lib/c1AccountOpeningProvider.js','utf8').replace(/^import .*;$/gm,'').replace(/export (async )?function /g,(_,a)=>(a||'')+'function '),provider);
+const provider={...loader.load('lib/marketSession.js'),...loader.load('lib/c1QualifiedSelection.js'),Date};Object.assign(provider,loader.load('lib/c1WeeklyDispatch.js'));vm.createContext(provider);vm.runInContext(fs.readFileSync('lib/c1AccountOpeningProvider.js','utf8').replace(/^import .*;$/gm,'').replace(/export (async )?function /g,(_,a)=>(a||'')+'function '),provider);
 const tinyBaseline={date:baseline.date,universeSymbols:['AAA'],prices:[{symbol:'AAA',close:100}],signals:[{symbol:'AAA',sector:'Technology'}]};
 const anchor={date:baseline.date,open:100,high:101,low:99,close:100.04};
 const tiny={baseline:tinyBaseline,symbols:['AAA'],membersBefore:[{symbol:'AAA',sector:'Technology'}],membersAfter:[{symbol:'AAA',sector:'Technology'}],observations:{AAA:{quote:{symbol:'AAA',timestamp:now.getTime()/1000,open:100,price:100},anchor,anchorRecheck:{...anchor}}},now};
@@ -165,7 +165,7 @@ const context={...loader.load('lib/c1AccountExecutionView.js'),...loader.load('l
  collectC1HeldRankReviews:async()=>({rows:[],unavailable:[]}),missingC1HoldingPrices:()=>[],collectC1HoldingCoverage:async()=>{throw Error('Unexpected holding collection');},collectC1AccountOpening:async()=>null,readStoredC1DatedBook:async()=>null,createHash:require('node:crypto').createHash,process:{env:{}},get(){},put(){},Date,console};
 const route=fs.readFileSync('pages/api/c1-account.js','utf8').replace(/^import .*;$/gm,'').replace(/export const /g,'const ').replace(/export function /g,'function ').replace('export default createC1AccountHandler();','globalThis.factory=createC1AccountHandler;');
 Object.assign(context,require('./c1-owner-access-extraction.cjs').ownerAccessFixture(),loader.load('lib/c1ApiErrors.js'),loader.load('lib/c1SaleAttributionRecovery.js'),loader.load('lib/c1SaleAttributionHold.js'),loader.load('lib/c1ApprovedAccountRepair.js'),{randomUUID:require('node:crypto').randomUUID});
-vm.createContext(context);vm.runInContext(route,context);
+Object.assign(context,loader.load('lib/c1WeeklyAccountBoundary.js'));vm.createContext(context);vm.runInContext(route,context);
 (async()=>{
  let stored={record:JSON.parse(original),etag:'v0'},writes=0,fail=false,openingUnavailable=false,priceRevision=false,moved=false;
  const handler=context.factory({environment:'preview',commit:'test',clock:()=>now,readBook:async()=>({record:baselineBook}),collectOpening:async()=>{if(openingUnavailable)throw Error('Fresh opening quote missing for T4');return moved?movedOpening:priceRevision?revisionOpening:observed;},store:{read:async()=>stored,write:async(path,record,etag)=>{if(fail)throw Error('Storage unavailable');assert.equal(etag,stored.etag);stored={record,etag:'v'+(++writes)};}}});

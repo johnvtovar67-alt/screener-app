@@ -226,6 +226,8 @@ function restoreProviderTransport(file,source){
  return source;
 }
 function installProviderTransport(sandbox){
+ // Existing stripped-import provider VMs exercise the genuine old/default context.
+ Object.assign(sandbox,require('./research-module-loader.cjs').createResearchModuleLoader(process.cwd()).load('lib/c1WeeklyDispatch.js'));
  const source=(fs.readFileSync('lib/fmpTransport.js','utf8')+'\n'+fs.readFileSync('lib/fmpSymbols.js','utf8')).replace(/export (async )?function /g,'$1function ');
  const run=new vm.Script('(function(){'+source+';return {fetchFmpResponse,readFmpJsonResponse,fmpApiKey,fromFmpSymbol};})()');
  const bindings=run.runInNewContext(sandbox);Object.assign(sandbox,bindings,{normalizeSymbol:bindings.fromFmpSymbol});return sandbox;

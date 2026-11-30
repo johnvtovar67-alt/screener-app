@@ -6,6 +6,7 @@ const {createHash}=require('node:crypto');
 const fixture=require('./fixtures/c1-account-policy-source-seams.json');
 const blob=source=>createHash('sha1').update('blob '+Buffer.byteLength(source)+'\0').update(source).digest('hex');
 function restore(file,source){
+ source=require('./c1-r6-live-seams.cjs').restore(file,source);
  source=require('./c1-completed-add-target-seams.cjs').restore(file,source);
  source=require('./c1-issued-trade-retention-seams.cjs').restore(file,source);
  source=require('./c1-opening-copy-seams.cjs').restore(file,source);

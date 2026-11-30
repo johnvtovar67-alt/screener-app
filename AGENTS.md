@@ -1,5 +1,31 @@
 # C1 operating instructions
 
+## Owner-authorized prospective rank-six weekly policy — November 30, 2026
+The owner explicitly directed “Update the screener!” after reviewing the
+independently accepted R6 policy. Implement the complete versioned weekly
+construction: original full dated supported peers, original public MOM and H60
+against SPY and QQQ, prior eleven completed-month formation with at least 200
+qualified observations, F-known hard/native/static eligibility, and distinct
+sectors. Retain genuine completed-F holdings ranked at most six, then fill up to
+three one-third slots by the original full eligible traversal, including held
+names. This is not an edit to the old C1 rankedExitBuffer alone.
+Activate prospectively with immutable completed-F and postmandatory-opening D
+references, a durable five-session phase, and confirmed per-intent sale budgets
+across refreshes and actual manual fills. Preserve all earlier issued plans,
+fills, dates, holdings, Core, cash corrections, costs/bases, stops, peaks and risk
+episodes. Fresh weekly additions have a separate target; they never rewrite or
+reopen historical completion. Keep the entire original profit protection,
+standing stops, 12% allocation protection/once-only references, stock loss
+cooldowns, quote/event/gap/exposure/issuer/cash/integer safeguards and manual
+broker recording. No brokerage execution or new financial correction is allowed.
+The candidate reference uses 2.25bps per side plus .3bps sale fee; actual broker
+fills/fees and old 12bps defaults remain authoritative in their original roles.
+Keep Watch a separate current top-ten monitoring view. No UI redesign, new
+service, credential or historical performance rerun. Preserve every prior
+fixture/oracle and all four required CI/browser jobs. Update only affected
+generator/generated-source and release-freeze entries. See
+`docs/operations/c1-rank-six-weekly-20261130.md` for the exact scope/provenance.
+
 ## Observed financial-history replay failure — November 25, 2026
 The owner's normal reload of production b399563 passes the repair admission
 checks but returns HTTP 500 inside the financial review. Its bounded fingerprint

@@ -1,0 +1,53 @@
+{
+  "contract": "accepted-r6-nine-native-source-transform-v1",
+  "baseCommit": "41a8a08c85081f91319bd4b8140f404b4e59352f",
+  "acceptedVariantSHA256": "13a89b987d70b14f9a02151f5454add39e2937611b10655b0a29013514328bda",
+  "files": {
+    "lib/c1RecentMomentumChallengerSimulator.js": {
+      "originalSHA256": "c031b6c4d0e3c37fd2197d5eb0e1b6c29f37f90a3374d57a1c7c7fd1c05a19ea",
+      "acceptedWeeklySHA256": "29d4bd8fdb427353232af7d47db3570a65f575ce026787f089a3b97ac9881276",
+      "completeAcceptedInverse": true
+    },
+    "lib/c1ActualFillReplay.js": {
+      "originalSHA256": "b6c678ea7b8d94d18941037dbdd413ab586b4eaa83972eccd67fa5bcca22235c",
+      "acceptedWeeklySHA256": "d96ca18c063558f788c87619a496c489153a068c6093d00dddd813199c88a34f",
+      "completeAcceptedInverse": true
+    },
+    "lib/c1AccountLedger.js": {
+      "originalSHA256": "a0eaa69fa28aac263c2cdff69f8fb582709f02fe2b06f46a47ecbba06cf15ba9",
+      "acceptedWeeklySHA256": "30b58dbf6a51cd2dc42fd34acc51dd6c54cf9935fa9208406ca4c541f1f31ae4",
+      "completeAcceptedInverse": true
+    },
+    "lib/c1PaperEvents.js": {
+      "originalSHA256": "1f0db7fb8fcf4d95dc69169cb2b8a10261e259504166cdd01b254eae8a2f6a80",
+      "acceptedWeeklySHA256": "dcd07ce6e53219e42de165ccff2c5ef46afbb38f196d4ec1f6e1c258881e83f7",
+      "completeAcceptedInverse": true
+    },
+    "lib/c1AccountProjection.js": {
+      "originalSHA256": "3f9cf677d6f1455d9c7fc61f76de6de726e419155661b84ca95af508b772df32",
+      "acceptedWeeklySHA256": "b34981fe20a266c2835ef4add632cedf233166634f2eea75ee130d63df628c1d",
+      "completeAcceptedInverse": true
+    },
+    "lib/c1AccountPurchaseEligibility.js": {
+      "originalSHA256": "970814cc8f715a4907f7440c92dea71ea4d38ab91bb85885c90527065c55098c",
+      "acceptedWeeklySHA256": "2679140e7ff58adccb9eadd0803d0f6e3698456d65f4404eaf9d2ec083048efe",
+      "completeAcceptedInverse": true
+    },
+    "lib/c1AdditionalSwingCapacity.js": {
+      "originalSHA256": "b366b05a77a922d2a14c270657473e68f6c67e3b6cb72d2876effe867e8b81c6",
+      "acceptedWeeklySHA256": "0f1be20ff730c68742fa53412570fa1adee7aac26d8a7d5f73c2b48af2a4314c",
+      "completeAcceptedInverse": true
+    },
+    "lib/c1StockClassification.js": {
+      "originalSHA256": "6870b94f29e7b22d4f4b084636be04b7fcccdc749028c8b1207e35444947e83c",
+      "acceptedWeeklySHA256": "97c4c3d96e2eaa6b57759c880d93ef66cf785b963a119856430ce7397009c53e",
+      "completeAcceptedInverse": true
+    },
+    "lib/c1StockMomentumExit.js": {
+      "originalSHA256": "38eb4498fc3d462af6d766769b0ec3fef668b7d3b0debb044b673aacfd7a5bd5",
+      "acceptedWeeklySHA256": "d1bc15910b9e47aa478e5ff1fb86b9bc01629d374ddda06ebc2cc266d4d3248e",
+      "completeAcceptedInverse": true
+    }
+  },
+  "financialOrMarketInvocations": 0
+}

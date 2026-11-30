@@ -9,7 +9,7 @@ const fixture = JSON.parse(fixtureBytes);
 assert.equal(createHash('sha256').update(fixtureBytes).digest('hex'), '58ef1fcc588c03fdc35c91d03238a321a7b328f2139cac8c568f24dddb932055');
 assert.equal(fixture.baselineCommit, 'efb3ffa89da62903f9fd5873d7d597570ed9f555');
 for (const [file, patch] of Object.entries(fixture.files)) {
-  const current = readFileSync(file, 'utf8');
+  const current = require('./c1-r6-live-seams.cjs').restore(file,readFileSync(file, 'utf8'));
   const prior = restore(file, current);
   assert.equal(blob(current), patch.afterHash);
   assert.equal(blob(prior), patch.beforeHash);
