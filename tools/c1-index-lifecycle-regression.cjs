@@ -61,7 +61,7 @@ vm.runInContext(source('lib/c1IndexLifecycle.js') + '\nglobalThis.run=refreshC1I
     connect:async input=>{assert.equal(input,newerCapture.payload,'An unrelated record follows deterministic latest evidence, never the legacy reviewed hash');throw new Error('Unreviewed observation rejected');}}),/Unreviewed observation rejected/);
 
   let calls=0; const logs=[];
-  const route={Buffer,timingSafeEqual,console:{info:(...args)=>logs.push(args.join(' ')),error:(...args)=>logs.push(args.join(' '))},process:{env:{CRON_SECRET:'test-secret'}},refreshC1Index:async()=>{calls++;return {status:'advanced',decisionSnapshot:{decisionId:'same'}};}};
+  const route={...createResearchModuleLoader(process.cwd()).load('lib/c1WeeklySourceReadiness.js'),Buffer,timingSafeEqual,console:{info:(...args)=>logs.push(args.join(' ')),error:(...args)=>logs.push(args.join(' '))},process:{env:{CRON_SECRET:'test-secret'}},refreshC1Index:async()=>{calls++;return {status:'advanced',decisionSnapshot:{decisionId:'same'}};}};
   route.observeC1ScheduledReadiness=async()=>null;
   vm.createContext(route);vm.runInContext(source('pages/api/cron/c1-index.js')+'\nglobalThis.run=handler;',route);
   async function request(method,authorization) {
