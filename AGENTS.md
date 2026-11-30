@@ -1,5 +1,26 @@
 # C1 operating instructions
 
+## Observed account opening timeout after Reload repair — November 30, 2026
+The owner's normal authenticated Reload on c13ee26 still exceeds the unchanged
+90-second opening limit. Actual telemetry records 70.756 seconds of account
+analysis and 11.148 million repeated hard-entry checks; broad monitoring now
+completes. Repair repeated pure source ranking preparation only: current
+momentum-only rank scores, full original cross-sectional context and original
+hard/static-filtered order may be reused within one request for privately
+registered immutable source carriers/configuration. Return fresh containers;
+retain literal fallback for unknown/mutable/accessor/prototype/other-mode
+inputs. Never cache account replay, ownership, cash, stops, targets or fills.
+Recover only genuinely archived new-format weekly capsules through every
+original identity/certification guard and the existing producer budget. Old
+two-bar observations cannot supply missing formation/native evidence. Keep
+unknown source states unknown. Add bounded source-state/mismatch-key diagnostics
+and an R6 weekly/status line bound to the actual returned policy contract;
+financial C1 identities and all timing/recording rules remain unchanged.
+No research rerun, new credential/service, timeout increase, account correction,
+guard waiver, alternative phase or fabricated F/D seal is authorized. Preserve
+all prior source/economic fixtures through an exact inverse from c13ee26 and
+complete the existing release gates. See the corresponding operations note.
+
 ## Observed normal Reload timeout — November 30, 2026
 Repair the released c76d9ed normal-refresh workload without changing the accepted
 weekly policy or financial facts. The actual Home/App reproduction sends held

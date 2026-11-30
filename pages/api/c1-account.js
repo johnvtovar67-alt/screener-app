@@ -1,4 +1,5 @@
 import {currentC1WeeklyContext} from '../../lib/c1WeeklyDispatch';
+import {c1WeeklySourceReadiness} from '../../lib/c1WeeklySourceReadiness';
 import {Buffer} from 'node:buffer';
 import {withC1WeeklyAccountResponse,encodeC1WeeklyAccount,decodeC1WeeklyAccount,prepareC1WeeklyAccountSave,noteC1WeeklyAccountSaved} from '../../lib/c1WeeklyAccountBoundary';
 import {appendC1NonCashAdoption} from '../../lib/c1NonCashAdoption';
@@ -147,13 +148,13 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
   const began=Date.now(),phaseTimes={},json=res.json.bind(res);let phaseBegan=began,openingProviderMs=0;
   const phase=next=>{const at=Date.now();phaseTimes[stage]=(phaseTimes[stage]||0)+at-phaseBegan;stage=next;phaseBegan=at;};
   res.json=value=>{
-   if(environment==='production')try{phase('response');const memo=currentC1WeeklyContext()?.entryQualificationMemo?.counts;
+   if(environment==='production')try{phase('response');const context=currentC1WeeklyContext(),entryMemo=context?.entryQualificationMemo,memo=entryMemo?.counts;
     const weekly=value?.weeklyPolicy||value?.decision?.weeklyPolicy,weeklyEngine=weekly?.contract==='c1-r6-feasible-weekly-retain-six-v1'?weekly.contract:null;
     const weeklyStatus=weeklyEngine&&['ACTIVE','PENDING_SOURCE','SOURCE_EVIDENCE_UNAVAILABLE','SOURCE_OR_LEDGER_CHANGED','PAUSED_UNKNOWN','OFF_CYCLE','PENDING_OPENING'].includes(weekly.status)?weekly.status:null;
     const fDate=weekly?.lastCompletedMembership?.sourceDate;
     console.info('C1_ACCOUNT_WORKLOAD',JSON.stringify({requestId,commit:/^[a-f0-9]{7,40}$/.test(commit)?commit:'local',operation:["adopt","confirm-broker-cash-history","confirm-mrna-adoption","correct-sale-attribution","prepare-execution","record-intraday","refresh-account-inputs","refresh-analysis","retain-issued-entries","review-broker-cash-history","review-mrna-adoption","update-brokerage-cash"].includes(operation)?operation:'UNKNOWN',
      sourceSessionDate,weeklyEngine,weeklyStatus,weeklyFSourceDate:weeklyEngine&&/^\d{4}-\d{2}-\d{2}$/.test(fDate||'')?fDate:null,totalMs:Math.round(Date.now()-began),phaseMs:Object.fromEntries(Object.entries(phaseTimes).map(([key,n])=>[key,Math.round(n)])),
-     openingProviderMs:Math.round(openingProviderMs),responseBytes:Buffer.byteLength(JSON.stringify(value)),...(memo?{pureEntryChecks:{...memo}}:{})}));
+     openingProviderMs:Math.round(openingProviderMs),responseBytes:Buffer.byteLength(JSON.stringify(value)),...(memo?{pureEntryChecks:{...memo}}:{}),...(entryMemo?.rankCounts?{pureRankChecks:{...entryMemo.rankCounts},sourceRankChecks:{...entryMemo.sourceRankCounts}}:{}),...(context?{weeklySource:c1WeeklySourceReadiness(context.book,weekly?.sourceDate)}:{})}));
    }catch{}return json(value);
   };
   res.setHeader('X-C1-Request-Id',requestId);
