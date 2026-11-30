@@ -1,5 +1,35 @@
 # C1 operating instructions
 
+## Owner-approved first review November30 → December1 — November 30, 2026
+The owner explicitly approved "Approve November 30 close → December 1 start"
+at 20:34:58 UTC, after approving the separate first-source admission exception.
+The current authorized initial tuple is genuine Monday November30 close/index981
+→ Tuesday December1 execution/index982. Keep global phaseanchor2022-12-30 and
+normal December4/index985 review/December7 execution unchanged. This narrowly
+supersedes matching-vintage-only and earlier first-date instructions solely for
+FIRST initialization. Prefer the genuine complete original November30 source
+certificate. If needed, use an immutable separate selection-source sidecar with
+actual post-close acquisition/availability timestamps and only the explicitly
+approved price-response/compiled-content vintage difference; every other original
+cohort/sector/compiler/window receipt key remains exact. Preserve the entire
+original daily/financial book, captures, hashes, records and issued history.
+Require atomically no prior R6 F/D/issued weekly target/intent; generic pending
+R6 plans and old C1/protective recording evidence are not weekly issuance.
+Actual F holdings come from the stored account through Monday close. Source/F
+metadata may prepare after actual Monday close or Tuesday premarket. Checked
+instructions require genuine Tuesday regular-session D and every original
+native-unit, event, gap, cash, exposure, stop, profit protection,12%, integer and
+confirmed-intent safeguard. Recheck real clocks around async/CAS; late replies
+publish no first authority. Keep already admitted proof/actual-fill recording
+readable later. Newly first-attributed fills and corrections cannot precede
+actual source availability/admission; old issued/protective/owner facts retain
+original recording rules. No fake close/D, historical issuance, permanent
+rephase, financial correction, brokerage execution, new service/credential or
+research. Keep existing producer lease/CAS/budgets, all original assertions/
+fixtures through exact inverses, and all four head/main release jobs. Root owns
+production merge/deployment. Exact approval is in
+`/workspace/C1-r6-first-source-decision-2026-11-30.json`.
+
 ## Observed account opening timeout after Reload repair — November 30, 2026
 The owner's normal authenticated Reload on c13ee26 still exceeds the unchanged
 90-second opening limit. Actual telemetry records 70.756 seconds of account

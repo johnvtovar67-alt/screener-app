@@ -154,7 +154,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     const fDate=weekly?.lastCompletedMembership?.sourceDate;
     console.info('C1_ACCOUNT_WORKLOAD',JSON.stringify({requestId,commit:/^[a-f0-9]{7,40}$/.test(commit)?commit:'local',operation:["adopt","confirm-broker-cash-history","confirm-mrna-adoption","correct-sale-attribution","prepare-execution","record-intraday","refresh-account-inputs","refresh-analysis","retain-issued-entries","review-broker-cash-history","review-mrna-adoption","update-brokerage-cash"].includes(operation)?operation:'UNKNOWN',
      sourceSessionDate,weeklyEngine,weeklyStatus,weeklyFSourceDate:weeklyEngine&&/^\d{4}-\d{2}-\d{2}$/.test(fDate||'')?fDate:null,totalMs:Math.round(Date.now()-began),phaseMs:Object.fromEntries(Object.entries(phaseTimes).map(([key,n])=>[key,Math.round(n)])),
-     openingProviderMs:Math.round(openingProviderMs),responseBytes:Buffer.byteLength(JSON.stringify(value)),...(memo?{pureEntryChecks:{...memo}}:{}),...(entryMemo?.rankCounts?{pureRankChecks:{...entryMemo.rankCounts},sourceRankChecks:{...entryMemo.sourceRankCounts}}:{}),...(context?{weeklySource:c1WeeklySourceReadiness(context.book,weekly?.sourceDate)}:{})}));
+     openingProviderMs:Math.round(openingProviderMs),responseBytes:Buffer.byteLength(JSON.stringify(value)),...(memo?{pureEntryChecks:{...memo}}:{}),...(entryMemo?.rankCounts?{pureRankChecks:{...entryMemo.rankCounts},sourceRankChecks:{...entryMemo.sourceRankCounts}}:{}),...(context?{weeklySource:c1WeeklySourceReadiness(context.book,weekly?.sourceDate,context.firstAdmission?.basis==='OWNER_APPROVED_FIRST_SOURCE'?context.firstSelectionSource:undefined)}:{})}));
    }catch{}return json(value);
   };
   res.setHeader('X-C1-Request-Id',requestId);
@@ -171,11 +171,11 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
    if(operation!=='adopt'&&!saved)return res.status(404).json({error:'No C1 account has been initialized.'});
    // The stored daily dataset is authoritative; this cannot initialize it.
    phase('accepted-input-read');
-   const {record:book}=await c1AccountDependency(()=>readBook('sp500',{now}),'input');
+   const {record:book,firstSelectionSource}=await c1AccountDependency(()=>readBook('sp500',{now}),'input');
    sourceSessionDate=book?.model?.sessions?.at(-1)?.date||null;
    phase('account-analysis');
-   return await withC1WeeklyAccountResponse({account:saved?.record,book,now,res,store:checkedStore,path,saved,operation,
-    reloadWinner:account=>completedAnalysisView({account,book,now})},async(weeklyAccount,res)=>{
+   return await withC1WeeklyAccountResponse({account:saved?.record,book,firstSelectionSource,now,clock,res,store:checkedStore,path,saved,operation,
+    reloadWinner:(account,at=now)=>completedAnalysisView({account,book,now:at})},async(weeklyAccount,res)=>{
    let account=weeklyAccount,holdingReviewError=null;
    if(account?.adoption?.nonCashHoldings?.length)verifyC1NonCashReceipts(account);
    let approvedAccountRepairReceipt=null,approvedRepairView=null;
