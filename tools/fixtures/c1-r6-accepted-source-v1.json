@@ -1,0 +1,48 @@
+{
+  "contract": "accepted-r6-source-provenance-v1",
+  "baseCommit": "41a8a08c85081f91319bd4b8140f404b4e59352f",
+  "protocolSHA256": "69cc429960a833a3b94c735ac0043c6468627a695b6917a3364f3ba2f482f60c",
+  "independentAcceptanceSHA256": "1b62f6d537000b9acfcd5a9217829f75ae07b438088e794806de85f80ad0adeb",
+  "files": {
+    "relative-purchase.cjs": {
+      "original": "/workspace/private-research/c1-benchmark-relative-entry-20261128/relative_purchase_masks.cjs",
+      "sha256": "26f1644ff4d87e444f02db069673bf594316360cd0caed8305fc21e47b7e37bc"
+    },
+    "canonical-observation.cjs": {
+      "original": "/workspace/private-research/c1-relative-risk-momentum-information-20261129/write_risk_cohorts.cjs",
+      "sha256": "5ed5dc919cc28d4bd5a6fdb9829505054af871bacf9b1afc3ef0dc1a24a663c0"
+    },
+    "original-a.cjs": {
+      "original": "/workspace/private-research/c1-full-weekly-native-candidate-20261130/full_weekly_signal_v3.cjs",
+      "sha256": "e54aa369245afbbd6201ce069caaa218ed4130bf7c66b125189c3fe9ea261611"
+    },
+    "rank-six.cjs": {
+      "original": "/workspace/private-research/c1-weekly-rank-retention-six-20261130/rank_six_F_selector_v1.cjs",
+      "sha256": "c02e1a2149597742d75af4edb18993f00841d12973d08246d0b0e9eb3e8d5d49"
+    },
+    "rank-six-oracle.cjs": {
+      "original": "/workspace/private-research/c1-weekly-rank-retention-six-20261130/independent_rank_six_F_oracle_v1.cjs",
+      "sha256": "578dded762c0d76650e84a8c20e5e2ef53ba79e122ac7eeb2c3b3dc7ae3f939f"
+    },
+    "formation.py": {
+      "original": "/workspace/private-research/c1-h60-year-strength-clarity-20261129/year_formation.py",
+      "sha256": "7b039d25679f09a8f34e8975fedd8c7fed32468da742921aca652f50ff40c93c"
+    },
+    "weekly-policy.js": {
+      "original": "/workspace/private-research/c1-weekly-rank-retention-six-20261130/rank_six_policy_source_v1.js",
+      "sha256": "aa979cd1cce91b22c54e150828d350a74b8025bfcc34ef97d4129c9046733fd0"
+    },
+    "weekly-phase.js": {
+      "original": "/workspace/private-research/c1-full-weekly-native-candidate-20261130/full_weekly_phase_source_v7.js",
+      "sha256": "0aa9b67fc091544e1189d7e97d3ffea87699a1c3934bb479a733553f186f01db"
+    },
+    "weekly-math.cjs": {
+      "original": "/workspace/private-research/c1-full-weekly-native-candidate-20261130/full_weekly_math_v2.cjs",
+      "sha256": "188088a5d8d91295518678e693c442a3f34cb21f0a08e758b2e2a9693095f267"
+    },
+    "confirmed-sale-budget.js": {
+      "original": "/workspace/private-research/c1-feasible-weekly-native-intent-correction-20261130/confirmed_sale_budget_source_v2.js",
+      "sha256": "da0d8af91c23d6923ec58130b2d7d5ad8c9ab0497c2ae3b4555f7ea1d235b62b"
+    }
+  }
+}

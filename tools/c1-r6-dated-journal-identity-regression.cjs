@@ -1,0 +1,32 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require('node:crypto');
+const root=process.cwd(),dir=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'c1-r6-qualification-'));process.chdir(root);
+const {createResearchModuleLoader}=require(root+'/tools/research-module-loader.cjs'),loader=createResearchModuleLoader(root),engine=loader.load('lib/c1WeeklyEngine.js'),journal=loader.load('lib/c1BrokerCashJournal.js'),cash=loader.load('lib/c1CashAccounting.js');
+const clone=x=>JSON.parse(JSON.stringify(x)),hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex'),fileHash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const pins=['lib/c1CashAccounting.js','lib/c1BrokerCashJournal.js','lib/c1WeeklyEngine.js'].map(p=>({file:root+'/'+p,sha256:fileHash(root+'/'+p)}));
+const dates=['2026-11-20','2026-11-23','2026-11-24','2026-11-25','2026-11-27','2026-11-30'],F='2026-11-27',D='2026-11-30',book={model:{sessions:dates.map(date=>({date}))},captures:dates.map(sessionDate=>({sessionDate,hash:'invented:'+sessionDate}))};
+const base={contract:'c1-private-account-v1',revision:0,adoption:{contract:'invented-identity-only-adoption',sourceSessionDate:dates[0]},records:[],cashReconciliations:[]},checks=[];
+function append(account,{capital=[],pnl=[],trades=[],residual=0,through=D,recordedAt='2026-11-30T17:00:00.000Z'}={}){
+ const reviewId=hash({accountHash:hash(account),capital,pnl,trades,residual,through,recordedAt}),review={contract:'c1-broker-statement-review-v1',revision:account.revision,reviewId,bindings:{accountHash:hash(account)},window:{from:dates[0],through},externalCapitalFlows:capital,pnlCashEvents:pnl,matchedTrades:trades,remainingRoundedBalanceAdjustment:{allowed:true,amount:residual,limit:5},currentBrokerAvailability:{brokerageCash:1000,brokerageCashCurrent:true}};
+ return journal.appendC1BrokerCashJournal({account,review,reviewId,confirmed:true,expectedRevision:account.revision,now:new Date(recordedAt)});
+}
+const identity=(a,date=F)=>engine.c1WeeklyLedgerIdentity(a,date,book);
+try{
+ const dOnly=append(base,{capital:[{date:D,kind:'core-purchase',symbol:'CORC',netCash:-500}],pnl:[{date:D,kind:'interest',netCash:1.25}],residual:.01});
+ assert.equal(identity(dOnly),identity(base),'All later-D-only capital, P&L and closing residual are excluded from earlier F');assert.notEqual(identity(dOnly,D),identity(base,D),'Those same economic facts remain bound when the actual boundary reaches D');
+ checks.push({case:'later-D-only-capital-PnL-residual-do-not-change-F',passed:true});
+ const fCapital=append(base,{capital:[{date:F,kind:'core-purchase',symbol:'CORC',netCash:-500}]});assert.notEqual(identity(fCapital),identity(base));
+ const fPnl=append(base,{pnl:[{date:F,kind:'interest',netCash:2.5}]});assert.notEqual(identity(fPnl),identity(base));assert.notEqual(identity(fCapital),identity(fPnl));
+ checks.push({case:'genuine-F-capital-and-PnL-change-F-identity',passed:true});
+ const updated=append(fCapital,{capital:[{date:F,kind:'core-purchase',symbol:'CORC',netCash:-500},{date:D,kind:'core-purchase',symbol:'OTHER',netCash:-100}],pnl:[{date:D,kind:'interest',netCash:1}],recordedAt:'2026-11-30T17:01:00.000Z'});assert.notEqual(updated.cashAccountingCorrections.at(-1).payloadDigest,fCapital.cashAccountingCorrections.at(-1).payloadDigest);assert.equal(identity(updated),identity(fCapital),'New approval/hash/revision carrying the same F economics must not retroactively mutate F');assert.equal(updated.cashAccountingCorrections.length,2);assert.equal(JSON.stringify(updated.cashAccountingCorrections[0]),JSON.stringify(fCapital.cashAccountingCorrections[0]));
+ checks.push({case:'later-review-preserves-same-F-economics-and-complete-proof-ancestry',passed:true});
+ function tradeAccount(date){const fill={id:'invented-private-fill-'+date,orderId:'invented-order-'+date,symbol:'AAA',side:'buy',shares:1,price:100,fee:.01,executedAt:date+'T15:00:00.000Z'};return {...clone(base),records:[{date,complete:true,fills:[fill],executionEvidence:{contract:'invented-identity-only-plan',date}}]};}
+ function adjustment(a,date){const fill=a.records[0].fills[0];return {date,symbol:'AAA',side:'buy',quantity:1,rawFills:[clone(fill)],rawFillIds:[fill.id],rawNetCash:-100.01,statementNetCash:-100.05,cashAdjustment:-.04};}
+ for(const date of [F,D]){const a=tradeAccount(date),b=append(a,{trades:[adjustment(a,date)]});if(date===F)assert.notEqual(identity(a),identity(b));else assert.equal(identity(a),identity(b));}
+ checks.push({case:'matched-trade-cash-adjustment-binds-only-its-genuine-economic-date',passed:true});
+ const cap=journal.c1CashAccountingForAccount(fCapital);assert.throws(()=>cash.c1CashAccountingDatedEconomicPrefix(clone(cap),F),/server-validated/);assert.throws(()=>cash.c1CashAccountingDatedEconomicPrefix({...cap,events:[{date:F,amount:-500}]},F),/server-validated/);
+ const changed=clone(fCapital);changed.cashAccountingCorrections[0].review.externalCapitalFlows[0].netCash=-501;assert.throws(()=>identity(changed),/review|approved|history/);
+ checks.push({case:'serialized-private-capability-and-tampered-receipt-rejected',passed:true});
+ for(const p of pins)assert.equal(fileHash(p.file),p.sha256,'Changed identity source must be rebound');
+ const result={contract:'independent-active-R6-dated-journal-economic-prefix-qualification-v1',passed:true,independentReview:true,atUTC:new Date().toISOString(),fixture:{file:__filename,sha256:fileHash(__filename)},sourcePins:pins,scope:'Identity-only original validated private journal events/trades through F; no cash arithmetic, account replay, source/compiler fixture or historical model. All accounts/reviews/records invented.',checks,passedCases:checks.length,peakRSSMiB:process.resourceUsage().maxRSS/1024,networkCalls:0,marketLoads:0,accountLoads:0,productionWrites:0,historicalModelRuns:0};
+ const p=dir+'/independent-live-dated-journal-identity-qualification-v1.json';fs.writeFileSync(p,JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify({file:p,sha256:fileHash(p),passed:true,cases:checks.length,peakRSSMiB:result.peakRSSMiB}));
+}catch(error){const p=dir+'/independent-live-dated-journal-identity-failure-v1.json';fs.writeFileSync(p,JSON.stringify({atUTC:new Date().toISOString(),fixture:__filename,sourcePins:pins,checksPassed:checks,error:error.stack,scope:'Identity-only invented journal facts, no replay'},null,2)+'\n');console.error(error.stack);process.exitCode=1;}

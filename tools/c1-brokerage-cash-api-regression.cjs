@@ -23,7 +23,7 @@ const context={...service,...loader.load('lib/c1AccountSave.js'),...loader.load(
  collectC1HeldRankReviews(){throw Error('Cash update cannot refresh ranks');},
  reconcileC1BrokerCash(){throw Error('Cash update cannot reconcile strategy cash');}};
 Object.assign(context,require('./c1-owner-access-extraction.cjs').ownerAccessFixture(),loader.load('lib/c1ApiErrors.js'),loader.load('lib/c1SaleAttributionRecovery.js'),loader.load('lib/c1SaleAttributionHold.js'),loader.load('lib/c1ApprovedAccountRepair.js'),{randomUUID:require('node:crypto').randomUUID});
-vm.createContext(context);vm.runInContext(route,context);
+Object.assign(context,loader.load('lib/c1WeeklyAccountBoundary.js'));vm.createContext(context);vm.runInContext(route,context);
 (async()=>{
  let stored={record:original,etag:'"original-strong-etag"'},writes=0,conflict=false;
  const handler=context.factory({environment:'preview',commit:'cash-fixture',clock:()=>now,readBook:async()=>({record:book}),

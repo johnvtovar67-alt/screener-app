@@ -339,7 +339,7 @@ require('./c1-provider-transport-seams.cjs').installProviderTransport(holdingBox
 vm.createContext(holdingBox);vm.runInContext(holdingSource+'\nglobalThis.holdingExports={collectC1HoldingCoverage,missingC1HoldingPrices};',holdingBox);
 const context={...loader.load('lib/c1OpeningPriceReview.js'),...loader.load('lib/c1IntradayActivity.js'),...loader.load('lib/c1AccountExecution.js'),...loader.load('lib/c1AccountLedger.js'),...loader.load('lib/marketSession.js'),...loader.load('lib/c1AccountSave.js'),...loader.load('lib/c1HeldRankReview.js'),collectC1HeldRankReviews:async()=>({rows:[],unavailable:[]}),...loader.load('lib/c1ManualRecommendations.js'),...loader.load('lib/c1AccountService.js'),...loader.load('lib/c1AccountInput.js'),...loader.load('lib/c1AccountExecutionView.js'),...holdingBox.holdingExports,applyC1OpeningPlan:loader.load('lib/c1AccountDecision.js').applyC1OpeningPlan,createHash:require('node:crypto').createHash,adoptC1Account:adoptService,evaluateC1Account:evaluateService,appendC1AccountSession:appendService,pendingC1AccountSession:pendingService,planC1ContinuedAccountOpening:planContinued,collectC1AccountOpening:async()=>null,process:{env:{}},get(){throw new Error('Unexpected provider call');},put(){throw new Error('Unexpected provider write');},Date};
 Object.assign(context,require('./c1-owner-access-extraction.cjs').ownerAccessFixture(),loader.load('lib/c1ApiErrors.js'),loader.load('lib/c1SaleAttributionRecovery.js'),loader.load('lib/c1SaleAttributionHold.js'),loader.load('lib/c1ApprovedAccountRepair.js'),{randomUUID:require('node:crypto').randomUUID});
-vm.createContext(context);vm.runInContext(route,context);
+Object.assign(context,loader.load('lib/c1WeeklyAccountBoundary.js'));vm.createContext(context);vm.runInContext(route,context);
 (async()=>{
  let stored=null,writes=0,reads=0,fail=false,book=baselineBook;
  const handler=context.factory({environment:'preview',commit:'fixture',clock:()=>new Date(baseline.date+'T21:00:00Z'),
@@ -524,7 +524,7 @@ vm.createContext(context);vm.runInContext(route,context);
  console.log('PASS: concurrent account refresh/import succeeds in either order; ETag guards and newer ownership, dates, fills and context are retained.');
  const providerSource=fs.readFileSync('lib/c1HeldRankProvider.js','utf8').replace(/^import .*;$/gm,'').replace(/export async function /g,'async function ');
  const providerBox={...holdingBox,createHash:require('node:crypto').createHash,compileC1HeldRankReview,Date,URLSearchParams,AbortSignal,process:{env:{}}};
- vm.createContext(providerBox);vm.runInContext(providerSource+'\nthis.collect=collectC1HeldRankReviews;',providerBox);
+ Object.assign(providerBox,loader.load('lib/c1WeeklyDispatch.js'));vm.createContext(providerBox);vm.runInContext(providerSource+'\nthis.collect=collectC1HeldRankReviews;',providerBox);
  let providerCalls=0;
  const collected=await providerBox.collect({baseline:rankBaseline,sourceHash,symbols:['OUT'],now:new Date(baseline.date+'T21:00:00Z'),apiKey:'synthetic-secret',fetcher:async(url)=>{providerCalls++;assert.ok(url.includes('historical-price-eod/dividend-adjusted'));return {ok:true,json:async()=>history.map(b=>({...b,symbol:'OUT',adjOpen:b.open,adjHigh:b.high,adjLow:b.low,adjClose:b.close}))};}});
  assert.equal(collected.rows.length,1,JSON.stringify(collected));assert.equal(providerCalls,1);assert.equal(collected.rows[0].historyHash.length,64);assert.ok(!JSON.stringify(collected).includes('synthetic-secret'));
@@ -619,7 +619,7 @@ assert.ok(stopped.sleeves[stopOrder.sleeve].trades.some(t=>t.symbol===stopOrder.
 console.log('PASS: a partial actual entry can trigger its recorded standing stop later in the session; untriggered stops do not become fabricated exits.');
 
 const openingProviderSource=fs.readFileSync('lib/c1AccountOpeningProvider.js','utf8').replace(/^import .*;$/gm,'').replace(/export (async )?function /g,(_,a)=>(a||'')+'function ');
-const providerBox={...loader.load('lib/marketSession.js'),...loader.load('lib/c1QualifiedSelection.js'),Date};vm.createContext(providerBox);vm.runInContext(openingProviderSource+'\nglobalThis.validate=validateC1OpeningObservations;',providerBox);
+const providerBox={...loader.load('lib/marketSession.js'),...loader.load('lib/c1QualifiedSelection.js'),Date};Object.assign(providerBox,loader.load('lib/c1WeeklyDispatch.js'));vm.createContext(providerBox);vm.runInContext(openingProviderSource+'\nglobalThis.validate=validateC1OpeningObservations;',providerBox);
 const observedSymbols=['T4','SPY','QQQ'],memberRows=symbols.map(symbol=>({symbol,sector:baseline.signals.find(s=>s.symbol===symbol).sector}));
 const observationRows=Object.fromEntries(observedSymbols.map(symbol=>[symbol,{quote:{symbol,open:100,price:101,timestamp:Date.parse(observedAt)/1000},anchor:baseline.prices.find(p=>p.symbol===symbol)&&{...baseline.prices.find(p=>p.symbol===symbol),date:baseline.date}}]));
 const observedInput={baseline,symbols:observedSymbols,membersBefore:memberRows,membersAfter:memberRows,observations:observationRows,now:new Date(observedAt)};

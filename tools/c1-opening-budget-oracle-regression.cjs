@@ -7,7 +7,7 @@ assert.deepEqual(Object.keys(fixture.files),['lib/c1AccountOpeningProvider.js'])
 assert.equal(createHash('sha256').update(fs.readFileSync('tools/fixtures/c1-opening-shared-source-seams.json')).digest('hex'),
  'c09caa2751d1b4b7010d4b81b08a97064ee45607b78c0ea69a1fd5b1458bd82e','Published shared-scan fixture remains immutable');
 for(const [file,p]of Object.entries(fixture.files)){
- const current=fs.readFileSync(file,'utf8'),old=inverse.restore(file,current);
+ const current=require('./c1-r6-live-seams.cjs').restore(file,fs.readFileSync(file,'utf8')),old=inverse.restore(file,current);
  assert.equal(inverse.blob(current),p.afterHash);assert.equal(inverse.blob(old),p.beforeHash);
  assert.equal(p.beforeHash,prior.files[file].afterHash,'Released source identity retained');
  assert.equal(inverse.restore(file,old),old,'Idempotent inverse');

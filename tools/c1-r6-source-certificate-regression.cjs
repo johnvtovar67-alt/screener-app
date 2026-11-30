@@ -1,0 +1,42 @@
+// Existing accepted source -> new append-only certificate; invented prices only.
+const assert=require('node:assert/strict'),crypto=require('node:crypto');
+const {createResearchModuleLoader}=require('./research-module-loader.cjs'),loader=createResearchModuleLoader();
+const {compileC1LiveInput}=loader.load('lib/c1LiveInput.js'),{acceptC1DatedInput}=loader.load('lib/c1DatedBook.js'),source=loader.load('lib/c1WeeklySource.js');
+const clone=x=>JSON.parse(JSON.stringify(x)),hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+const dates=require('./fixtures/c1-r6-formation-golden-v1.json').dates,date=dates.at(-1),observedAt='2026-11-27T19:30:00.000Z',now=new Date(observedAt);
+const members=Array.from({length:500},(_,i)=>({symbol:'T'+i,name:'Invented '+i,sector:'Sector'+i%12}));
+const histories=Object.fromEntries([...members.map(m=>m.symbol),'SPY','QQQ'].map((symbol,i)=>[symbol,dates.map((date,j)=>{const slope=symbol==='SPY'?.012:symbol==='QQQ'?.015:.05+i*.0001,close=100+j*slope;return {date,open:close-.01,low:close-.1,high:close+.1,close,volume:10000000,adjusted:true};})]));
+const input=compileC1LiveInput({universe:'sp500',members,histories,observedAt,fromDate:dates[0],includeWeeklyPublicFacts:true});
+input.sourceReceipt={provider:'FMP',membershipEndpoint:'sp500-constituent',membershipSha256:hash(members),membershipCheckedTwice:true,priceEndpoint:'historical-price-eod/dividend-adjusted',fromDate:dates[0],throughDate:date,priceResponsesSha256:hash(histories),compilerSource:'historicalSignalEvaluator.compilePointInTimeSignals'};
+const evidence=Object.fromEntries(Object.entries(histories).map(([s,bars])=>[s,bars.slice(-2).map(b=>({symbol:s,...b}))]));
+const nativeEvidence=Object.fromEntries(members.map(m=>{const b=histories[m.symbol].at(-1),rows=[{symbol:m.symbol,date,adjOpen:b.open,adjHigh:b.high,adjLow:b.low,adjClose:b.close,volume:b.volume}];return [m.symbol,{contract:'c1-fmp-native-F-eod-v1',provider:'FMP',endpoint:'historical-price-eod/non-split-adjusted',symbol:m.symbol,sourceDate:date,requestedFrom:date,requestedThrough:date,acquiredAt:observedAt,rows,rowsSHA256:hash(rows),responseSHA256:hash(rows)}];}));
+const legacy=acceptC1DatedInput(null,input,now),original=JSON.stringify(legacy),supplement=source.buildC1WeeklySourceSupplement({input,members,histories,priceEvidence:evidence,dates,sourceReceipt:input.sourceReceipt,nativeEvidence});
+const updated=acceptC1DatedInput(legacy,{...input,weeklySupplement:supplement},now);
+assert.equal(JSON.stringify(legacy),original,'Legacy accepted source is not mutated');
+assert.deepEqual(clone(updated.captures),clone(legacy.captures),'Every old capture/hash/receipt retained');
+assert.deepEqual(clone(updated.model),clone(legacy.model),'Old accepted compiler/model untouched');
+assert.equal(updated.weeklySourceCertificates.length,1);assert.notEqual(updated.recordHash,legacy.recordHash);
+assert.equal(updated.weeklySourceCertificates[0].originalCaptureSHA256,legacy.captures[0].hash);
+assert.equal(updated.weeklySourceCertificates[0].historicalIssuanceClaimed,false);
+assert(supplement.nativeScan.requiredSymbols.length>3,'Actual pre-compaction compiler witnesses produce a genuine nonempty H60/formation/MOM domain');
+const engine=loader.load('lib/c1WeeklyEngine.js'),native=loader.load('lib/c1R6NativeSimulator.js'),selector=loader.load('lib/c1WeeklyRankSix.js'),{C1_FROZEN_OPTIONS}=loader.load('lib/c1FrozenOptions.js');
+const selected=engine.selectC1WeeklyAccountPolicy({account:{contract:'c1-private-account-v1',adoption:{sourceSessionDate:date,seeds:Object.fromEntries(['base','cooldown15','sector40'].map((id,i)=>[id,{actualDollarsPerModelDollar:i===1?.175:.0875}]))},records:[],sourceHashes:[]},now:new Date('2026-11-30T14:20:00Z')});
+const context=engine.createC1WeeklyContext({account:selected,book:updated,now:new Date('2026-11-30T14:20:00Z')});
+engine.runC1WeeklyContext(context,()=>{const view=context.sourceViews,review=selector.reviewRankSixF({...native.researchFeasibleOriginalFConsumers(),frame:view.frames.get(date),feature:view.features.get(date),heldSymbols:[],nativeFrame:view.native[0],configs:C1_FROZEN_OPTIONS,nativeQuoteValid:source.c1WeeklyNativeQuoteValid});
+ assert.equal(review.reviewComplete,true);assert.equal(review.targetSymbols.length,3);assert.equal(new Set(review.targetRows.map(row=>row.sector)).size,3);
+ assert.equal(context.nativeHooks.researchFullWeeklyEvidence().FSeals.length,0,'Source binding and premarket analysis do not fabricate a completed-F financial seal');});
+assert.equal(acceptC1DatedInput(updated,{...input,weeklySupplement:supplement},now),updated,'Matching reacquisition is idempotent');
+const different=clone(supplement);different.receipt.priceResponsesSha256=hash('DIFFERENT_RAW');delete different.contentSHA256;different.contentSHA256=hash(different);
+const unverified=acceptC1DatedInput(legacy,{...input,weeklySupplement:different},now);
+assert.equal(unverified.weeklySourceCertificates,undefined);assert.equal(unverified.weeklySourceAttempts[0].status,'UNKNOWN');assert.deepEqual(clone(unverified.captures),clone(legacy.captures));
+const missing=clone(evidence);missing.T0=[];
+const unavailable=source.buildC1WeeklySourceSupplement({input,members,histories,priceEvidence:missing,dates,sourceReceipt:input.sourceReceipt});
+assert.equal(unavailable.intendedMembers.length,500,'Missing current/native evidence cannot erase intended membership');
+assert.equal(unavailable.unavailable.length,500);
+assert.equal(unavailable.nativeQuotes.find(q=>q.symbol==='T0').nativeQualified,false);
+const wrongEndpoint=clone(nativeEvidence.T0);wrongEndpoint.endpoint='historical-price-eod/dividend-adjusted';assert.equal(source.c1WeeklyNativeQuoteFromEvidence(wrongEndpoint,'T0',date).nativeQualified,false,'The same adj* field shape on the wrong endpoint is not native authority');
+assert(supplement.nativeQuotes.every(q=>q.nativeQualified===true),'Documented non-split adj* schema with genuine typed provenance qualifies');
+for(const [label,change]of [['zero-volume',e=>e.rows[0].volume=0],['missing-volume',e=>delete e.rows[0].volume],['duplicate-F',e=>e.rows.push(clone(e.rows[0]))],['wrong-date',e=>e.rows[0].date='2026-11-25']]){const e=clone(nativeEvidence.T0);change(e);e.rowsSHA256=hash(e.rows);assert.equal(source.c1WeeklyNativeQuoteFromEvidence(e,'T0',date).nativeQualified,false,label);}
+
+console.log('PASS: actual500-peer compiler/legacy dated book -> immutable supplementary F certificate; idempotence, changedraw UNKNOWN and missingnative intended membership preserved. No market/model performance run.');
+module.exports={loader,book:updated,legacy,input,source,members,histories,nativeEvidence,date,observedAt};

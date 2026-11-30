@@ -1,3 +1,4 @@
+import {withC1WeeklyAccountResponse,encodeC1WeeklyAccount,decodeC1WeeklyAccount,prepareC1WeeklyAccountSave,noteC1WeeklyAccountSaved} from '../../lib/c1WeeklyAccountBoundary';
 import {appendC1NonCashAdoption} from '../../lib/c1NonCashAdoption';
 import {reviewC1NonCashAdoption,verifyC1NonCashReceipts} from '../../lib/c1NonCashAdoptionReview';
 import {createHash,randomUUID} from 'node:crypto';
@@ -48,7 +49,7 @@ async function readAdoptionPortfolio(key){
 // Its timestamp is request-local so older, actually completed fills still use
 // the brokerage evidence that was valid at their own execution time.
 async function withCoreCashFreshness({account,key,readPortfolio}){
- if(!Array.isArray(account?.cashAccountingCorrections)||!account.cashAccountingCorrections.length)return account;
+ if((!Array.isArray(account?.cashAccountingCorrections)||!account.cashAccountingCorrections.length)&&!account?.weeklyPolicy)return account;
  const portfolioRecord=await c1AccountDependency(async()=>{
   const record=await readPortfolio(key);
   if(!Array.isArray(record?.portfolio))throw new Error('Saved portfolio identity unavailable');
@@ -128,8 +129,8 @@ async function reviewAccountHoldings({account,book,now,collectRanks}){
 }
 
 export function createC1AccountHandler({store=storage,readPortfolio=readAdoptionPortfolio,readBook=readStoredC1DatedBook,clock=()=>new Date(),collectOpening=collectC1AccountOpening,collectHoldings=collectC1HoldingCoverage,collectRanks=collectC1HeldRankReviews,environment=process.env.VERCEL_ENV||'local',commit=process.env.VERCEL_GIT_COMMIT_SHA||'local',approvedRepairConfiguration=process.env.C1_OWNER_APPROVED_ACCOUNT_REPAIR_V1}={}){
- const checkedStore={read:(...args)=>c1AccountDependency(()=>store.read(...args),'storage'),
-  write:(...args)=>c1AccountDependency(()=>store.write(...args),'storage')};
+ const checkedStore={read:(...args)=>c1AccountDependency(async()=>{const saved=await store.read(...args);return saved?{...saved,record:decodeC1WeeklyAccount(saved.record)}:null;},'storage'),
+  write:(path,record,etag)=>c1AccountDependency(async()=>{const next=prepareC1WeeklyAccountSave(record),result=await store.write(path,encodeC1WeeklyAccount(next),etag);noteC1WeeklyAccountSaved(next);return result;},'storage')};
  const checkedHoldings=(...args)=>c1AccountDependency(()=>collectHoldings(...args),'holdings');
  return async function handler(req,res){
   res.setHeader('Cache-Control','no-store');
@@ -158,7 +159,9 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
    const {record:book}=await c1AccountDependency(()=>readBook('sp500',{now}),'input');
    sourceSessionDate=book?.model?.sessions?.at(-1)?.date||null;
    stage='account-analysis';
-   let account=saved?.record,holdingReviewError=null;
+   return await withC1WeeklyAccountResponse({account:saved?.record,book,now,res,store:checkedStore,path,saved,operation,
+    reloadWinner:account=>completedAnalysisView({account,book,now})},async(weeklyAccount,res)=>{
+   let account=weeklyAccount,holdingReviewError=null;
    if(account?.adoption?.nonCashHoldings?.length)verifyC1NonCashReceipts(account);
    let approvedAccountRepairReceipt=null,approvedRepairView=null;
    if(['refresh-analysis','prepare-execution'].includes(operation)&&environment==='production'&&approvedRepairConfiguration){
@@ -217,7 +220,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     let opening;
     const args={account,book,now,collectOpening:input=>(opening??=collectOpening(input)),...(operation==='record-intraday'?{recordTicket:body.ticket,expectedRevision:body.expectedRevision}:{includePurchaseDiagnostics:true,diagnosticCommit:commit})};
     let prepared=await prepareC1AccountExecution(args);
-    if(operation==='prepare-execution'&&account.cashAccountingCorrections?.length&&prepared.manualRecommendations.orders.some(order=>order.side==='buy'&&!order.condition)){
+    if(operation==='prepare-execution'&&(account.cashAccountingCorrections?.length||account.weeklyPolicy)&&prepared.manualRecommendations.orders.some(order=>order.side==='buy'&&!order.condition)){
      // Provider work can outlast a Core save on another device. Recheck the
      // private portfolio before issuing a buy. A new edit only blocks buying;
      // reuse this request's verified opening inputs to retain protective exits.
@@ -306,6 +309,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
    account=await saveC1AccountUpdate({store:checkedStore,path,saved,account,operation,context:body.context,book,now});
    stage='saved-account-analysis';
    return res.status(200).json(completedAnalysisView({account,book,now,holdingReviewError}));
+   });
   }catch(error){
    const {status,...failure}=c1AccountApiFailure(error,{operation:stage==='approved-account-repair'?'approved-account-repair':operation,stage});
    // Bounded structured fields only: no key, request body, holdings, prices,

@@ -6,6 +6,7 @@ const seams = require('./fixtures/c1-recorded-opening-source-seams.json');
 const blob = source => createHash('sha1').update('blob ' + Buffer.byteLength(source) + '\0').update(source).digest('hex');
 
 function restore(file, source) {
+ source=require('./c1-r6-live-seams.cjs').restore(file,source);
   const seam = seams[file];
   if (!seam || blob(source) === seam.baselineBlob) return source;
   assert.equal(blob(source), seam.authorizedBlob, 'Complete November 27 recorded-opening source: ' + file);

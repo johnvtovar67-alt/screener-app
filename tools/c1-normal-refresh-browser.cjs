@@ -18,6 +18,7 @@ async function main(){
   plugins.push(new w.webpack.NormalModuleReplacementPlugin(/\/c1ScanContinuation$/,scanFixture));
  }
  await new Promise((resolve,reject)=>w.webpack({mode:'development',target:'web',devtool:false,plugins,entry:path.resolve('tools/fixtures/c1-normal-refresh-browser.jsx'),output:{path:out,filename:'client.js'},resolve:{modules:[path.join(root,'node_modules')],alias:{'@babel/runtime':path.join(path.dirname(require.resolve('next/package.json')),'dist/compiled/@babel/runtime')}},module:{rules:[{test:/\.jsx?$/,exclude:/node_modules/,use:{loader:path.join(root,'tools/fixtures/c1-normal-refresh-babel-loader.cjs')}},{test:/\.css$/,type:'asset/source'}]}}).run((error,stats)=>error?reject(error):stats.hasErrors()?reject(Error(stats.toString({all:false,errors:true}))):resolve()));
+ const r6=process.env.C1_NORMAL_BROWSER_R6==='1';
  const sourceGate=process.env.C1_NORMAL_BROWSER_SOURCE_GATE==='1';
  const accountPolicy=process.env.C1_NORMAL_BROWSER_ACCOUNT_POLICY==='1';
  const qualified=process.env.C1_NORMAL_BROWSER_QUALIFIED==='1'||sourceGate||accountPolicy;
@@ -35,7 +36,7 @@ async function main(){
   }};
  }
  let accountPolicyRevisionInjected=false;
- const api=coreApi||createWorkflowApi('buy',qualified?{baselineDate:accountPolicy?'2026-11-10':'2026-11-09',portfolio:[{symbol:'CASH',role:'Swing',shares:100000,avgCost:1}],...(accountPolicy?{collectOpening:async()=>{
+ const api=(r6?require('./fixtures/c1-r6-live-workflow-api.cjs').createR6WorkflowApi():null)||coreApi||createWorkflowApi('buy',qualified?{baselineDate:accountPolicy?'2026-11-10':'2026-11-09',portfolio:[{symbol:'CASH',role:'Swing',shares:100000,avgCost:1}],...(accountPolicy?{collectOpening:async()=>{
   const opening=api.fixture.opening();
   if(!accountPolicyRevisionInjected){
    accountPolicyRevisionInjected=true;const bar=api.fixture.book.model.sessions.at(-1).prices.find(row=>row.symbol==='X20');
@@ -43,7 +44,7 @@ async function main(){
    opening.priceBasisRevisions=[{symbol:'X20',savedClose:bar.close,rechecked:true,observedBar:{...bar,close:99,low:99}}];
   }
   return opening;
- }}:{}),...(accountPolicy?{moduleOverrides:require('./fixtures/c1-account-policy-risk.cjs').approvedOperationalRiskModules(root)}:{})}:reliability?{baselineDate:'2026-10-29',now:'2026-10-30T19:00:00Z',commit:clientCommit,observationSecret}:{});if(!coreCash)api.fixture.setCash(100000);
+ }}:{}),...(accountPolicy?{moduleOverrides:require('./fixtures/c1-account-policy-risk.cjs').approvedOperationalRiskModules(root)}:{})}:reliability?{baselineDate:'2026-10-29',now:'2026-10-30T19:00:00Z',commit:clientCommit,observationSecret}:{});if(!coreCash&&!r6)api.fixture.setCash(100000);
  if(accountPolicy)require('./fixtures/c1-account-policy-universe.cjs').applyAccountPolicyUniverseFixture(api.fixture,{count:50});
  if(sourceGate)require('./fixtures/c1-source-eligibility.cjs').applySourceEligibilityFixture(api.fixture);
  if(qualified&&!sourceGate&&!accountPolicy)for(let index=215;index<=220;index++){
@@ -68,7 +69,7 @@ async function main(){
  const server=http.createServer(async(req,res)=>{try{
   let raw='';for await(const chunk of req)raw+=chunk;const body=raw?JSON.parse(raw):null,url=new URL(req.url,'http://127.0.0.1');
   const json=(data,status=200)=>{res.writeHead(status,{'content-type':'application/json','x-fixture-clock':api.fixture.now.toISOString()});res.end(JSON.stringify(data));};
-  if(url.pathname==='/__control'){if(Object.hasOwn(body,'eventEvidenceUnavailable'))api.fixture.setEventEvidence(body.eventEvidenceUnavailable?[]:null);state.fail=body.fail;if(Object.hasOwn(body,'shadowOwnership'))state.shadowOwnership=body.shadowOwnership;if(body.now)api.fixture.now=new Date(body.now);if(body.publishNext){const session=api.fixture.sessions[221];assert.equal(session.date,'2026-10-30');api.fixture.book.model.sessions.push(session);api.fixture.book.captures.push({sessionDate:session.date,hash:'synthetic-workflow:'+session.date,observedAt:session.decisionAt});}if(body.versionCommit)state.versionCommit=body.versionCommit;if(body.advanceMs)api.fixture.now=new Date(api.fixture.now.getTime()+body.advanceMs);if(actualScreen){actualScreen.state.mode=['provider-outage','provider-invalid-json','quote-malformed'].includes(body.fail)?body.fail:null;if(body.resetScreen||body.expireScreen)actualScreen.expire();if(body.resetScreen)actualScreen.resetRuntime();}if(body.prices)for(const [symbol,value]of Object.entries(body.prices))api.fixture.setQuote(symbol,value);if(body.release)state.held.splice(0).forEach(release=>release());return json({ok:true});}
+  if(url.pathname==='/__control'){if(r6&&Object.hasOwn(body,'weeklySourcePending'))api.fixture.setSourcePending(body.weeklySourcePending);if(Object.hasOwn(body,'eventEvidenceUnavailable'))api.fixture.setEventEvidence(body.eventEvidenceUnavailable?[]:null);state.fail=body.fail;if(Object.hasOwn(body,'shadowOwnership'))state.shadowOwnership=body.shadowOwnership;if(body.now)api.fixture.now=new Date(body.now);if(body.publishNext){const session=api.fixture.sessions[221];assert.equal(session.date,'2026-10-30');api.fixture.book.model.sessions.push(session);api.fixture.book.captures.push({sessionDate:session.date,hash:'synthetic-workflow:'+session.date,observedAt:session.decisionAt});}if(body.versionCommit)state.versionCommit=body.versionCommit;if(body.advanceMs)api.fixture.now=new Date(api.fixture.now.getTime()+body.advanceMs);if(actualScreen){actualScreen.state.mode=['provider-outage','provider-invalid-json','quote-malformed'].includes(body.fail)?body.fail:null;if(body.resetScreen||body.expireScreen)actualScreen.expire();if(body.resetScreen)actualScreen.resetRuntime();}if(body.prices)for(const [symbol,value]of Object.entries(body.prices))api.fixture.setQuote(symbol,value);if(body.release)state.held.splice(0).forEach(release=>release());return json({ok:true});}
   if(url.pathname.startsWith('/api')){const record={path:url.pathname,method:req.method,operation:body?.operation||null,review:url.searchParams.get('review'),symbol:url.searchParams.get('symbol'),finished:false};requests.push(record);res.on('finish',()=>{record.finished=true;});}
   if(delayedRecord&&url.pathname==='/api/c1-account'&&body?.operation==='record-intraday'){
    const mode=state.fail,result=await api.request(req.method,body,req.headers.authorization==='Bearer '+syncKey);
@@ -122,11 +123,12 @@ async function main(){
    else return json({error:'Synthetic verification unavailable',detail:'Synthetic verification unavailable'},mode==='account-inputs-conflict'?409:503);
   }
   if(url.pathname==='/api/c1-journey-observation'){let status=200,value;await observationHandler({method:req.method,headers:req.headers,body},{setHeader(){},status(code){status=code;return this;},json(data){value=data;return this;}});return json(value,status);}
-  if(url.pathname==='/api/c1-account'){const result=await api.request(req.method,body,req.headers.authorization==='Bearer '+syncKey,Object.fromEntries(url.searchParams));if(body?.operation==='prepare-execution')state.openingReviews.push({manualStatus:result.body.manualRecommendations?.status,providerVerified:result.body.openingPlan?.providerVerified,receipt:result.body.openingPlan?.sourceReceipt,orders:result.body.manualRecommendations?.orders||[],...(coreCash?{cashStatus:result.body.decision?.brokerageCashStatus,executableCash:result.body.decision?.executableCash}:{})});if(state.shadowOwnership&&req.method==='GET'&&result.status===200)result.body={...result.body,decision:{...result.body.decision,revision:result.body.decision.revision+1,positions:result.body.decision.positions.map(position=>position.symbol==='LLL'?{...position,shares:5,stops:position.stops.map(stop=>({...stop,shares:5}))}:position)}};for(const[name,value]of Object.entries(result.headers))res.setHeader(name,value);return json(result.body,result.status);}
+  if(url.pathname==='/api/c1-account'){const result=await api.request(req.method,body,req.headers.authorization==='Bearer '+syncKey,Object.fromEntries(url.searchParams));if(body?.operation==='prepare-execution')state.openingReviews.push({manualStatus:result.body.manualRecommendations?.status,providerVerified:result.body.openingPlan?.providerVerified,receipt:result.body.openingPlan?.sourceReceipt,orders:result.body.manualRecommendations?.orders||[],...(coreCash||r6?{cashStatus:result.body.decision?.brokerageCashStatus,executableCash:result.body.decision?.executableCash}:{})});if(state.shadowOwnership&&req.method==='GET'&&result.status===200)result.body={...result.body,decision:{...result.body.decision,revision:result.body.decision.revision+1,positions:result.body.decision.positions.map(position=>position.symbol==='LLL'?{...position,shares:5,stops:position.stops.map(stop=>({...stop,shares:5}))}:position)}};for(const[name,value]of Object.entries(result.headers))res.setHeader(name,value);return json(result.body,result.status);}
   if(url.pathname==='/api/top5'){const result=await readScreen(Object.fromEntries(url.searchParams));for(const[name,value]of Object.entries(result.headers))res.setHeader(name,value);return json(result.body,result.status);}
   if(url.pathname==='/api/performance')return json({records:actualScreen?.ledger()?.records||[],persistentStorage:true});
   if(url.pathname==='/api/entry-timing')return json({timing:Object.fromEntries(api.fixture.screenRows().map(row=>[row.symbol,row.entryTiming]))});
   if(url.pathname==='/api/portfolio-sync'){
+   if(r6){const result=await api.portfolioRequest(req.method,body);return json(result.body,result.statusCode);}
    if(coreCash){
     assert.equal(req.headers.authorization,'Bearer '+syncKey);
     if(req.method==='PUT'&&state.fail==='core-save-hold')await new Promise(resolve=>state.held.push(resolve));
@@ -161,7 +163,7 @@ async function main(){
   if(url.pathname==='/'){
    state.documentLoads++;
    const staleLocal={symbol:'FORMER',role:'Swing',shares:27,avgCost:403.38,openedAt:'2026-09-22'};
-   const localRows=coreCash?.state.portfolioRecord.portfolio||(!reliability&&!actualScreen&&state.documentLoads===1?[...api.fixture.portfolio,staleLocal]:api.fixture.portfolio);
+   const localRows=coreCash?.state.portfolioRecord.portfolio||(!r6&&!reliability&&!actualScreen&&state.documentLoads===1?[...api.fixture.portfolio,staleLocal]:api.fixture.portfolio);
    const portfolio=JSON.stringify(localRows),css=fs.readFileSync('styles/card-layout.css','utf8');
    res.setHeader('content-type','text/html');res.end(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style><script>window.__C1_TEST_CLOCK=${JSON.stringify(api.fixture.now.toISOString())};const NativeDate=Date;window.Date=class extends NativeDate{constructor(...a){super(...(a.length?a:[window.__C1_TEST_CLOCK]));}static now(){return NativeDate.parse(window.__C1_TEST_CLOCK);}};localStorage.setItem('stock_screener_portfolio_v1',${JSON.stringify(portfolio)});localStorage.setItem('stock_screener_portfolio_sync_key_v1',${JSON.stringify(syncKey)});const originalFetch=window.fetch.bind(window);window.fetch=async(...args)=>{const response=await originalFetch(...args);const clock=response.headers.get('x-fixture-clock');if(clock)window.__C1_TEST_CLOCK=clock;return response;};</script></head><body><div id="root"></div><script src="/client.js"></script></body></html>`);return;
   }res.writeHead(404);res.end('Unexpected fixture URL');
@@ -185,8 +187,40 @@ async function main(){
   async function shot(name){const {cssContentSize:s}=await cdp('Page.getLayoutMetrics');const r=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:{x:0,y:0,width:Math.min(s.width,1440),height:s.height,scale:1}});fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(r.data,'base64'));}
   await cdp('Page.navigate',{url});
   await wait('document.querySelector("header button")?.textContent==="Reload"&&document.querySelector("[aria-label=\\"C1 account opportunities\\"]")','normal signed-in synthetic page');
-  await wait('/Buy \\d+ shares/.test(document.body.innerText)','initial checked quantity');
+  if(!r6)await wait('/Buy \\d+ shares/.test(document.body.innerText)','initial checked quantity');
   await wait('document.querySelector("header button")?.textContent==="Reload"','initial reload settled');
+  if(r6){
+   const buyText='/Buy \\d+ shares/.test(document.body.innerText)';
+   await wait('document.body.innerText.includes("Watch")&&document.body.innerText.includes("Weekly formation or native source collection is pending")','pending source retains monitoring');
+   assert.equal(await js(buyText),false,'Pending monthly/native evidence grants no fresh discretionary orders');assert(await js('[...document.querySelectorAll("tr")].filter(r=>r.innerText.includes("WATCH WAIT")).length>0'),'Pending source retains actual nonempty Watch rows with the wait reason');
+   assert.equal(api.fixture.account.weeklyState.FSeals.length,0,'Acquisition pending is not a fabricated completed-F UNKNOWN seal');
+   await click('My Portfolio');await wait('document.body.innerText.includes("T496")','pending source preserves actual protective holding');
+   await click('Opportunities');await control(null,{weeklySourcePending:false});await wait('document.querySelector("header button")?.textContent==="Reload"&&!document.querySelector("header button").disabled','normal app refresh settled');await click('Reload');await wait(buyText,'actual completed F/native capsule produces checked R6 instructions',20000);
+   assert.equal(api.fixture.account.weeklyState.FSeals.length,1);assert.equal(api.fixture.account.weeklyState.DSeals.length,1);
+   assert(await js('document.querySelectorAll(".buyGrid article").length>=3&&[...document.querySelectorAll(".buyGrid article")].every(e=>!e.innerText.includes("Unavailable")&&!e.innerText.includes("Sector unavailable"))'),'Checked weekly cards preserve known source sector/MOM/closing price');const checked=state.openingReviews.at(-1).orders.filter(o=>o.side==='buy');assert(checked.some(o=>o.symbol==='T496'),'Completed-F rank4 holding has a genuine fresh Add');
+   const quoteFailureCursor=requests.length;await control('screen-provider-malformed');await wait('document.querySelector("header button")?.textContent==="Reload"&&!document.querySelector("header button").disabled','settled before unverified quote');await click('Reload');await requestSeen(quoteFailureCursor,r=>r.path==='/api/top5'&&r.finished,'active R6 malformed quote received');await pause(150);await wait('document.querySelector("header button")?.textContent==="Reload"','unverified active quote refresh settled');assert.equal(await js(buyText),false,'Unverified quote refresh cannot preserve weekly Buy/Add');assert(await js('document.body.innerText.includes("Watch")'),'Monitoring remains visible');await control(null);await click('Reload');await wait(buyText,'fresh quote restores only server checked weekly orders',20000);
+   await wait('[...document.querySelectorAll(".buyGrid article")].some(e=>e.querySelector("h3")?.textContent==="T496"&&/Add \\d+ shares/.test(e.innerText))','actual retained held Add visible in Opportunities');
+   const stored=JSON.parse(JSON.stringify(api.fixture.account)),beforeShares=10;
+   await click('My Portfolio');await wait('document.body.innerText.includes("T496")','activated holding display');await wait('/Add \\d+ shares/.test(document.body.innerText)','actual held Add quantity visible in Portfolio');
+   await click('Account settings');await wait('document.querySelector(".c1TradeRecorder")&&!document.querySelector(".c1TradeRecorder").closest("[hidden]")','actual R6 recorder');
+   const option=await js('[...document.querySelector("[aria-label=\\"Completed trade\\"]").options].find(o=>o.value.includes("T496")&&/buy|add/i.test(o.textContent))?.value');assert(option,'Server checked held Add is recordable despite old six-close unavailability');
+   await input('Completed trade',option);await input('Shares filled','1');await input('Execution price',String(checked.find(o=>o.symbol==='T496').estimatedPrice));await input('Fee','0.01');await control(null,{advanceMs:2000});await input('Execution time',new Date(Math.max(...api.fixture.account.issuedC1Entries.map(e=>Date.parse(e.issuedAt)))+100).toISOString().replace('Z',''));
+   await js('document.querySelector(".c1TradeRecorder form input[type=checkbox]").click()');await click('Save trade and update C1');
+   await wait('document.querySelector(".c1TradeRecorder")?.innerText.includes("Saved")||document.body.innerText.includes("Trade saved")','actual saved weekly Add',20000);
+   assert.equal(api.fixture.account.intradayActivity.fills.reduce((n,f)=>n+f.shares,0),1);assert.equal(JSON.stringify(api.fixture.account.adoption),JSON.stringify(stored.adoption));
+   await click('Back to My Portfolio');await click('Opportunities');await wait('document.querySelector("header button")?.textContent==="Reload"&&!document.querySelector("header button").disabled','normal app refresh settled');await click('Reload');await wait(buyText,'saved fill reload uses frozen D and current remaining authority',20000);
+   assert.equal(api.fixture.account.weeklyState.DSeals[0].fingerprint,stored.weeklyState.DSeals[0].fingerprint);
+   await click('My Portfolio');await js(`[...document.querySelectorAll('.chips span')].find(chip=>chip.querySelector('b')?.textContent==='CORC').querySelector('button').click()`);
+   for(let n=0;n<160&&api.fixture.portfolio.some(p=>p.symbol==='CORC');n++)await pause(50);assert(!api.fixture.portfolio.some(p=>p.symbol==='CORC'));
+   await click('Opportunities');const reviews=state.openingReviews.length;await wait('document.querySelector("header button")?.textContent==="Reload"&&!document.querySelector("header button").disabled','normal app refresh settled');await click('Reload');for(let n=0;n<200&&state.openingReviews.length<=reviews;n++)await pause(50);
+   await wait('document.querySelector("header button")?.textContent==="Reload"','Core freshness review settled');
+   assert.equal(state.openingReviews.at(-1).cashStatus,'Core-activity-review');assert.equal(state.openingReviews.at(-1).orders.filter(o=>o.side==='buy').length,0);assert.equal(await js(buyText),false);
+   await click('My Portfolio');await control(null,{advanceMs:1000});await js('document.querySelector(".brokerageCashSummary button").click()');await input('Actual brokerage cash',String(api.fixture.account.brokerageCash.balance));await wait('[...document.querySelectorAll("button")].some(b=>b.textContent==="Update Brokerage Cash"&&!b.disabled)','existing broker-cash form ready');await click('Update Brokerage Cash');
+   await wait('document.querySelector(".brokerageCash")?.innerText.includes("Brokerage cash saved")','new real broker observation saved');await click('Opportunities');await wait('document.querySelector("header button")?.textContent==="Reload"&&!document.querySelector("header button").disabled','normal app refresh settled');await click('Reload');await wait(buyText,'R6 checked Buy returns only after newer brokerage observation',20000);
+   assert.equal(requests.filter(r=>r.operation==='record-intraday').length,1);assert.equal(requests.filter(r=>r.operation==='update-brokerage-cash').length,1);assert.deepEqual(trace.browserErrors,[]);
+   trace.cases.push({case:'activated-rank-six-existing-account',pendingWatch:true,noFabricatedF:true,oldSixCloseNotReapplied:true,retainedRank4FreshAdd:true,actualManualFillReload:true,frozenD:true,coreEditBlocksBuyUntilNewBrokerCash:true});
+   trace.status='PASS';trace.browser=(await send('Browser.getVersion')).product;await shot('rank-six-active');console.log('PASS: actual activated R6 Home/App pending Watch → checked held Add → actual saved fill/reload → Core cash freshness.');return;
+  }
   if(coreCash&&delayedRecord){
    const original=JSON.parse(JSON.stringify(coreCash.state.account));
    const originalPortfolio=JSON.parse(JSON.stringify(coreCash.state.portfolioRecord));
@@ -691,7 +725,7 @@ async function main(){
  }finally{trace.accountRecordIdentical=accountRecordUnchanged();trace.syntheticAccountWrites=coreCash?.state.writes??api.fixture.writes;state.held.splice(0).forEach(release=>release());try{socket?.close();}catch{}await new Promise(resolve=>{if(chrome.exitCode!==null||chrome.signalCode!==null)resolve();else{chrome.once('exit',resolve);chrome.kill('SIGTERM');}});server.closeAllConnections();await new Promise(r=>server.close(r));fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});fs.writeFileSync(path.join(out,'normal-journey.json'),JSON.stringify(trace,null,2)+'\n');}
 }
 main().then(()=>{
- if(process.env.C1_NORMAL_BROWSER_CORE_CASH)return;
+ if(process.env.C1_NORMAL_BROWSER_CORE_CASH||process.env.C1_NORMAL_BROWSER_R6)return;
  if(!process.env.C1_NORMAL_BROWSER_ACCOUNT_POLICY&&!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
   require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_ACCOUNT_POLICY:'1',C1_NORMAL_BROWSER_ACTUAL_SCREEN:'1',C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'account-policy-v2')},timeout:120000});
  if(!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
@@ -702,4 +736,6 @@ main().then(()=>{
   require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_CORE_CASH:'1',C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'core-cash')},timeout:120000});
  if(!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
   for(const order of ['receipt','projection'])require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_CORE_CASH:'1',C1_NORMAL_BROWSER_DELAYED_RECORD:order,C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'delayed-record-'+order)},timeout:120000});
+ if(!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
+  require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_R6:'1',C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'rank-six-active')},timeout:180000});
 }).catch(error=>{trace.status='FAIL';trace.failure=error.message;fs.writeFileSync(path.join(out,'normal-journey.json'),JSON.stringify(trace,null,2)+'\n');console.error(error);process.exitCode=1;});

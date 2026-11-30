@@ -68,7 +68,7 @@ const review = {...reviews.C1_RECORDED_OPENING_REVIEW, priorRecordHash: prior.re
   revisedRiskHash: digest(state(revised))};
 const loader = (approvedReview = review, overrides = {}) => createResearchModuleLoader(root, {
   'lib/c1SessionRevisionReview.js': {...reviews, C1_RECORDED_OPENING_REVIEW: approvedReview},
-  'lib/c1DatedBookStore.js': {prepareStoredC1DatedBook() {}, connectStoredC1DatedInput() {}},
+  'lib/c1DatedBookStore.js': {enrichStoredC1WeeklySource:async()=>({status:'before-weekly-activation'}),prepareStoredC1DatedBook() {}, connectStoredC1DatedInput() {}},
   'lib/c1IndexObservationStore.js': {archiveC1IndexObservation() {}, readC1IndexObservations() {}},
   ...overrides
 });
