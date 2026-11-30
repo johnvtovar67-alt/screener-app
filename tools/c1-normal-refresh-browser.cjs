@@ -19,7 +19,8 @@ async function main(){
  }
  await new Promise((resolve,reject)=>w.webpack({mode:'development',target:'web',devtool:false,plugins,entry:path.resolve('tools/fixtures/c1-normal-refresh-browser.jsx'),output:{path:out,filename:'client.js'},resolve:{modules:[path.join(root,'node_modules')],alias:{'@babel/runtime':path.join(path.dirname(require.resolve('next/package.json')),'dist/compiled/@babel/runtime')}},module:{rules:[{test:/\.jsx?$/,exclude:/node_modules/,use:[{loader:path.join(root,'tools/fixtures/c1-normal-refresh-babel-loader.cjs')},{loader:path.join(root,'tools/fixtures/c1-normal-refresh-quote-role-loader.cjs')}]},{test:/\.css$/,type:'asset/source'}]}}).run((error,stats)=>error?reject(error):stats.hasErrors()?reject(Error(stats.toString({all:false,errors:true}))):resolve()));
  const workload=process.env.C1_NORMAL_BROWSER_REFRESH_WORKLOAD==='1';
- const r6=process.env.C1_NORMAL_BROWSER_R6==='1'||workload;
+ const firstSourceMode=process.env.C1_NORMAL_BROWSER_FIRST_SOURCE==='1';
+ const r6=process.env.C1_NORMAL_BROWSER_R6==='1'||workload||firstSourceMode;
  const sourceGate=process.env.C1_NORMAL_BROWSER_SOURCE_GATE==='1';
  const accountPolicy=process.env.C1_NORMAL_BROWSER_ACCOUNT_POLICY==='1';
  const qualified=process.env.C1_NORMAL_BROWSER_QUALIFIED==='1'||sourceGate||accountPolicy;
@@ -37,7 +38,11 @@ async function main(){
   }};
  }
  let accountPolicyRevisionInjected=false;
- const api=(workload?require('./fixtures/c1-r6-refresh-workload.cjs').createR6RefreshWorkload({heldQuoteCount:6}):r6?require('./fixtures/c1-r6-live-workflow-api.cjs').createR6WorkflowApi():null)||coreApi||createWorkflowApi('buy',qualified?{baselineDate:accountPolicy?'2026-11-10':'2026-11-09',portfolio:[{symbol:'CASH',role:'Swing',shares:100000,avgCost:1}],...(accountPolicy?{collectOpening:async()=>{
+ const firstFixture=firstSourceMode?require('./fixtures/c1-r6-first-source.cjs').createFirstSourceFixture():null;
+ if(firstFixture)await firstFixture.produce();
+ const firstApi=firstFixture?.createApi();
+ if(firstApi)firstApi.fixture.setSourcePending=value=>{firstFixture.selection.value=value?null:firstFixture.data.get(firstFixture.firstPath).record;};
+ const api=firstApi||(workload?require('./fixtures/c1-r6-refresh-workload.cjs').createR6RefreshWorkload({heldQuoteCount:6}):r6?require('./fixtures/c1-r6-live-workflow-api.cjs').createR6WorkflowApi():null)||coreApi||createWorkflowApi('buy',qualified?{baselineDate:accountPolicy?'2026-11-10':'2026-11-09',portfolio:[{symbol:'CASH',role:'Swing',shares:100000,avgCost:1}],...(accountPolicy?{collectOpening:async()=>{
   const opening=api.fixture.opening();
   if(!accountPolicyRevisionInjected){
    accountPolicyRevisionInjected=true;const bar=api.fixture.book.model.sessions.at(-1).prices.find(row=>row.symbol==='X20');
@@ -241,6 +246,7 @@ async function main(){
    await click('My Portfolio');await wait('document.body.innerText.includes("T496")','pending source preserves actual protective holding');
    await click('Opportunities');await control(null,{weeklySourcePending:false});await wait('document.querySelector("header button")?.textContent==="Reload"&&!document.querySelector("header button").disabled','normal app refresh settled');await click('Reload');await wait(buyText,'actual completed F/native capsule produces checked R6 instructions',20000);
    assert.equal(api.fixture.account.weeklyState.FSeals.length,1);assert.equal(api.fixture.account.weeklyState.DSeals.length,1);
+   if(firstSourceMode){assert(api.fixture.account.firstR6SourceAdmission);assert(await js('[...document.querySelectorAll(".buyGrid article")].some(e=>e.querySelector("h3")?.textContent==="T450"&&/Buy \\d+ shares/.test(e.innerText))'),'Separately approved source drives the actual new T450 checked browser card');assert(await js('[...document.querySelectorAll(".buyGrid article")].find(e=>e.querySelector("h3")?.textContent==="T450")?.innerText.includes("100.0/100")'),'First-source card uses its actual new selection-vintage MOM');}
    assert(await js('document.querySelector("[aria-label=\\"Weekly strategy status\\"]")?.textContent.includes("Weekly review available")'),'The same actual journey displays the genuine completed weekly status');
    assert(await js('document.querySelectorAll(".buyGrid article").length>=3&&[...document.querySelectorAll(".buyGrid article")].every(e=>!e.innerText.includes("Unavailable")&&!e.innerText.includes("Sector unavailable"))'),'Checked weekly cards preserve known source sector/MOM/closing price');const checked=state.openingReviews.at(-1).orders.filter(o=>o.side==='buy');assert(checked.some(o=>o.symbol==='T496'),'Completed-F rank4 holding has a genuine fresh Add');
    const quoteFailureCursor=requests.length;await control('screen-provider-malformed');await wait('document.querySelector("header button")?.textContent==="Reload"&&!document.querySelector("header button").disabled','settled before unverified quote');await click('Reload');await requestSeen(quoteFailureCursor,r=>r.path==='/api/top5'&&r.finished,'active R6 malformed quote received');await pause(150);await wait('document.querySelector("header button")?.textContent==="Reload"','unverified active quote refresh settled');assert.equal(await js(buyText),false,'Unverified quote refresh cannot preserve weekly Buy/Add');assert(await js('document.body.innerText.includes("Watch")'),'Monitoring remains visible');await control(null);await click('Reload');await wait(buyText,'fresh quote restores only server checked weekly orders',20000);
@@ -772,7 +778,7 @@ async function main(){
  }finally{trace.accountRecordIdentical=accountRecordUnchanged();if(accountFunction){trace.accountFunction=await accountFunction.snapshot();trace.accountFunction.proofs=accountFunction.proofs;}trace.syntheticAccountWrites=accountFunction?trace.accountFunction.writes:coreCash?.state.writes??api.fixture.writes;state.held.splice(0).forEach(release=>release());try{socket?.close();}catch{}await new Promise(resolve=>{if(chrome.exitCode!==null||chrome.signalCode!==null)resolve();else{chrome.once('exit',resolve);chrome.kill('SIGTERM');}});server.closeAllConnections();await new Promise(r=>server.close(r));if(accountFunction)await accountFunction.close();fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});fs.writeFileSync(path.join(out,'normal-journey.json'),JSON.stringify(trace,null,2)+'\n');}
 }
 main().then(()=>{
- if(process.env.C1_NORMAL_BROWSER_CORE_CASH||process.env.C1_NORMAL_BROWSER_R6||process.env.C1_NORMAL_BROWSER_REFRESH_WORKLOAD)return;
+ if(process.env.C1_NORMAL_BROWSER_CORE_CASH||process.env.C1_NORMAL_BROWSER_R6||process.env.C1_NORMAL_BROWSER_FIRST_SOURCE||process.env.C1_NORMAL_BROWSER_REFRESH_WORKLOAD)return;
  if(!process.env.C1_NORMAL_BROWSER_ACCOUNT_POLICY&&!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
   require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_ACCOUNT_POLICY:'1',C1_NORMAL_BROWSER_ACTUAL_SCREEN:'1',C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'account-policy-v2')},timeout:120000});
  if(!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
@@ -785,6 +791,8 @@ main().then(()=>{
   for(const order of ['receipt','projection'])require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_CORE_CASH:'1',C1_NORMAL_BROWSER_DELAYED_RECORD:order,C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'delayed-record-'+order)},timeout:120000});
  if(!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
   require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_R6:'1',C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'rank-six-active')},timeout:180000});
+ if(!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
+  require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_FIRST_SOURCE:'1',C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'rank-six-first-source')},timeout:180000});
  if(!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
   require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_REFRESH_WORKLOAD:'1',C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'production-sized-refresh')},timeout:180000});
 }).catch(error=>{trace.status='FAIL';trace.failure=error.message;fs.writeFileSync(path.join(out,'normal-journey.json'),JSON.stringify(trace,null,2)+'\n');console.error(error);process.exitCode=1;});

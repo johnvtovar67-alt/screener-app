@@ -25,6 +25,7 @@ pathlib.Path('tools/fixtures/c1-r6-account-recovery-source-seams-v1.json').write
  const r=spawnSync('python',['-c',script],{encoding:'utf8'});if(r.stderr)process.stderr.write(r.stderr);assert.equal(r.status,0);
 }else{
  const f=require('./fixtures/c1-r6-account-recovery-source-seams-v1.json'),{restore,blob}=require('./c1-r6-account-recovery-seams.cjs');
- for(const [file,row]of Object.entries(f.files)){const s=fs.readFileSync(file,'utf8');assert.equal(blob(s),row.afterHash);assert.equal(blob(restore(file,s)),row.beforeHash);assert.equal(restore(file,s+'\n// unknown'),s+'\n// unknown');}
- const {createHash}=require('node:crypto');for(const [file,hash]of Object.entries({...f.addedFiles,...f.preservedPublishedFixtures}))assert.equal(createHash('sha256').update(fs.readFileSync(file)).digest('hex'),hash,file);
+ for(const [file,row]of Object.entries(f.files)){const s=require('./c1-r6-first-source-seams.cjs').restore(file,fs.readFileSync(file,'utf8'));assert.equal(blob(s),row.afterHash);assert.equal(blob(restore(file,s)),row.beforeHash);assert.equal(restore(file,s+'\n// unknown'),s+'\n// unknown');}
+ const {createHash}=require('node:crypto');for(const [file,hash]of Object.entries(f.addedFiles))assert.equal(createHash('sha256').update(require('./c1-r6-first-source-seams.cjs').restore(file,fs.readFileSync(file,'utf8'))).digest('hex'),hash,file);
+ for(const [file,hash]of Object.entries(f.preservedPublishedFixtures))assert.equal(createHash('sha256').update(fs.readFileSync(file)).digest('hex'),hash,file);
 }

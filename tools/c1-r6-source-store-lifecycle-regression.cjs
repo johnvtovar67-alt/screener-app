@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const root=process.cwd(),dir=require('node:os').tmpdir(),out=require('node:path').join(dir,'c1-r6-source-store-lifecycle-regression.json');
 const {createResearchModuleLoader}=require(root+'/tools/research-module-loader.cjs'),loader=createResearchModuleLoader(root);
 const clone=x=>JSON.parse(JSON.stringify(x)),hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex'),fileHash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
-const source={...loader.load('lib/c1WeeklySource.js'),...loader.load('lib/c1WeeklySourceReadiness.js')},bookAPI=loader.load('lib/c1DatedBook.js'),market=loader.load('lib/marketSession.js'),policy=loader.load('lib/c1WeeklyPolicy.js'),reviews=loader.load('lib/c1SessionRevisionReview.js');
+const source={...loader.load('lib/c1WeeklySource.js'),...loader.load('lib/c1WeeklySourceReadiness.js'),...loader.load('lib/c1R6FirstSource.js')},bookAPI=loader.load('lib/c1DatedBook.js'),market=loader.load('lib/marketSession.js'),policy=loader.load('lib/c1WeeklyPolicy.js'),reviews=loader.load('lib/c1SessionRevisionReview.js');
 const sourceFiles=['lib/c1LiveInput.js','lib/c1WeeklySource.js','lib/c1DatedBook.js','lib/c1DatedBookStore.js','lib/c1IndexLifecycle.js','lib/c1IndexObservationStore.js'];const pins=sourceFiles.map(p=>({file:root+'/'+p,sha256:fileHash(root+'/'+p)}));
 const sourceText=file=>fs.readFileSync(root+'/'+file,'utf8').replace(/^import .*;\n/gm,'').replace(/export default /g,'').replace(/export /g,'');
 const unexpected=()=>{throw Error('Unexpected external I/O in invented fixture');};
