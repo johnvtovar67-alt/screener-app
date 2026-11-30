@@ -1,5 +1,27 @@
 # C1 operating instructions
 
+## Confirm actual first-review activity before sealing — November 30, 2026
+A bounded actual-handler reproduction on released6f718cd proves a read can seal
+the first Monday F from transient complete:true carry records while the original
+Monday activity confirmation remains pending. A later actual Monday fill saves
+correctly but invalidates that irreversible premature seal. The owner-authorized
+necessary correction is first-initialization-only: require the original saved
+account's explicitly completed Monday activity, or a successful validated save,
+before first F capture/admission. A genuine adoption already as-of-F is valid.
+Neither carry-derived basis nor rebound context.account is completion evidence.
+Keep ordinary financial carry analysis, zero-fill economic normalization, source
+readiness, old/protective actual-fill recording, every F/D/native/cash/risk/intent
+safeguard and the approved tuple/cadence unchanged. Normal existing record-session
+confirmation followed by the normal read may seal; add no confirmation flow or
+financial retry. Withhold initial-D discretion from an existing premature F
+while completion is missing, without deleting/resealing or changing its ledger.
+An identical explicitly confirmed empty F may release that same seal; changed
+actual F fills retain the original invalidation. Retained actual-trade recording
+may persist a derived carry row but does not confirm it or create a new history
+editing/confirmation flow. Do not rewrite/reseal existing F history automatically. Preserve
+all prior fixtures via an exact6f inverse, update only affected freeze entries,
+and keep all four head/main release gates. Root owns merge/deployment.
+
 ## Owner-approved first review November30 → December1 — November 30, 2026
 The owner explicitly approved "Approve November 30 close → December 1 start"
 at 20:34:58 UTC, after approving the separate first-source admission exception.
