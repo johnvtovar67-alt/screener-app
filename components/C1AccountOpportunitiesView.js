@@ -3,12 +3,15 @@ import {c1PlainDecisionReason} from '../lib/c1DecisionCopy';
 import {C1_WATCH_REASON_TEXT} from '../lib/c1CurrentWatchSelection';
 // Hook-free synchronous rendering keeps time-sensitive callbacks in the parent render.
 export function renderC1AccountOpportunitiesView({portfolioOnly,evidence,openingError,manualRecommendations,ready,decision,presentation,sellActions,plainReason,positionOrders,actionableBuys,holdingPresentation,verifyActions,exits,orders,ratedTiles,waitingReason,actionTone,buys,watch,watchView,ratedRows,selectionEvidence,watchSelection}){
+ const weekly=decision.weeklyPolicy?.contract==='c1-r6-feasible-weekly-retain-six-v1'?decision.weeklyPolicy:null;
+ const cashReason=weekly?presentation.cashReason?.replace(/\bC1\b/g,'R6'):presentation.cashReason;
  return <><section className={portfolioOnly?"card rotationBox":"card"} aria-label={portfolioOnly?"Portfolio actions":"C1 account opportunities"} data-c1-decision-version={decision.actionVersion}>
   <h2>{portfolioOnly?'Portfolio Action':'Opportunities'}</h2>
+  {weekly&&<p role="status" aria-label="Weekly strategy status"><b>R6 weekly momentum</b> — {decision.current!==true?'Last returned status: ':''}{weekly.status==='ACTIVE'?'Weekly review available.':weekly.status==='PENDING_SOURCE'?'Weekly review pending.':weekly.status==='PENDING_OPENING'?'Waiting for verified opening checks.':weekly.status==='OFF_CYCLE'?'Between scheduled weekly reviews.':'Weekly instructions paused.'} {weekly.reason}</p>}
   {selectionEvidence?.evidenceComplete===false&&<p role="status" aria-label="Current candidate evidence">Current candidate evidence is incomplete. Only independently checked quantities for verified stocks are authorized. Refresh to complete missing quote, event or history checks.</p>}
   {!portfolioOnly&&evidence.pending&&<div role="status" aria-label="Entry verification details"><p>{c1PlainDecisionReason({action:'NO PURCHASE',reason:evidence.reason})}</p><ul>{evidence.issues.map(issue=><li key={issue}>{issue}</li>)}</ul>{!ready&&<p>Account/opening review: {openingError||manualRecommendations?.reason||'No checked opening review has returned. Tap Reload to request it.'}</p>}</div>}
   {!portfolioOnly&&<><p className="sub">Signals based on {decision.sourceSessionDate} close · Schwab cash available to trade: {Number.isFinite(decision.brokerageCash)?decision.brokerageCash.toLocaleString('en-US',{style:'currency',currency:'USD'}):'Not entered'}</p>
-  {presentation.cashReason&&<p role="status">{presentation.cashReason}</p>}</>}
+  {cashReason&&<p role="status">{cashReason}</p>}</>}
   {portfolioOnly&&<div className="plan" aria-label="C1 action summary">
    <small>C1 action summary · signals and checked recommendations, not Schwab orders</small>
    <ul>
@@ -32,7 +35,7 @@ export function renderC1AccountOpportunitiesView({portfolioOnly,evidence,opening
    <div className="price"><b>{Number.isFinite(tile.entryEvidence?.close)?'$'+tile.entryEvidence.close.toFixed(2):'Unavailable'}</b><small>Signal closing price</small></div>
    <p className="why">Momentum score: {Number.isFinite(tile.entryEvidence?.momentumScore)?tile.entryEvidence.momentumScore.toFixed(1)+'/100':'Unavailable'}</p>
    <div className="plan"><small>{held?'Your position':'Purchase check'}</small><b>{canPurchase?<>{purchases.map(order=><span key={order.id}>{held?'Add':'Buy'} {order.shares} {order.shares===1?'share':'shares'}; opening reference ${order.estimatedPrice.toFixed(2)}. </span>)}</>:sale?.sellInstruction?.shares?'SELL '+sale.sellInstruction.shares+' '+(sale.sellInstruction.shares===1?'share':'shares'):held?.label||'NO PURCHASE'}</b><p>{plainReason(tile.symbol,held?.label||(canPurchase?tile.accountAction:'NO PURCHASE'),held?.reason||tile.detail,held)}</p>{sale?.sellInstruction?.scopeText&&<p className="saleScope">{sale.sellInstruction.scopeText}</p>}{canPurchase&&<p>Confirm current broker price and cash before placing an order.</p>}</div>
-  </article>;})}</div>:!portfolioOnly&&<div className="emptyState"><b>{selectionEvidence?.evidenceComplete===false?'Current candidate evidence is incomplete.':decision.current?'No purchases currently authorized.':'C1 ratings awaiting update.'}</b>{!ready&&<span> {waitingReason}</span>}</div>}
+  </article>;})}</div>:!portfolioOnly&&<div className="emptyState"><b>{selectionEvidence?.evidenceComplete===false?'Current candidate evidence is incomplete.':decision.current?'No purchases currently authorized.':weekly?'R6 review awaiting update.':'C1 ratings awaiting update.'}</b>{!ready&&<span> {waitingReason}</span>}</div>}
 
   {ready&&(buys.length>0||positionOrders.length>0)&&<p className="sub">Refresh after {new Date(manualRecommendations.validUntil).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} to update the recommendation.</p>}
  </section>

@@ -4,7 +4,8 @@ const {createResearchModuleLoader}=require('./research-module-loader.cjs');
 const loader=createResearchModuleLoader(process.cwd()),clone=value=>JSON.parse(JSON.stringify(value));
 const market=loader.load('lib/marketSession.js');
 const imports={createHash,...market,...loader.load('lib/c1ForwardModel.js'),...loader.load('lib/c1DecisionSnapshot.js'),
- ...loader.load('lib/c1HoldingsComparison.js'),...loader.load('lib/c1LiveInput.js'),...loader.load('lib/c1BaselineReconciliation.js')};
+ ...loader.load('lib/c1HoldingsComparison.js'),...loader.load('lib/c1LiveInput.js'),...loader.load('lib/c1BaselineReconciliation.js'),
+ ...loader.load('lib/c1WeeklySourceReadiness.js')};
 const source=file=>fs.readFileSync(file,'utf8').replace(/^import .*;\n/gm,'').replace(/export /g,'');
 function load(file,bindings,names){const box={Date,process,...bindings};vm.createContext(box);vm.runInContext(source(file)+'\nglobalThis.api={'+names+'};',box);return box.api;}
 const book=load('lib/c1DatedBook.js',imports,'acceptC1DatedInput,c1DatedBookView');

@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { refreshC1Index } from '../../../lib/c1IndexLifecycle';
 import {observeC1ScheduledReadiness} from '../../../lib/c1ReadinessProbe';
 import {safeC1ModelParityDiagnostic} from '../../../lib/c1ModelParityDiagnostic';
+import {c1WeeklyProducerDiagnostic,c1WeeklySourceReadinessView} from '../../../lib/c1WeeklySourceReadiness';
 
 // Only application-owned messages enter logs. Never log arbitrary SDK errors,
 // request headers, provider URLs/bodies, credentials, or portfolio data.
@@ -147,8 +148,8 @@ export default async function handler(req, res) {
     const body = { status: result.status, universe: result.universe,
       sourceSessionDate: result.sourceSessionDate, sourceHash: result.sourceHash,
       recordHash: result.recordHash, decisionId: result.decisionSnapshot.decisionId,
-      executable: false, activationAuthorized: false };
-    console.info('[c1-index]', JSON.stringify({ status: 'succeeded', sourceSessionDate: result.sourceSessionDate, observation: observationDiagnostic(result.observationReceipt), recovered: recoveredDiagnostic(result) }));
+      executable: false, activationAuthorized: false,weeklySource:c1WeeklyProducerDiagnostic(result.weeklySource),weeklySourceDiagnostic:c1WeeklySourceReadinessView(result.weeklySourceDiagnostic) };
+    console.info('[c1-index]', JSON.stringify({ status: 'succeeded', sourceSessionDate: result.sourceSessionDate, observation: observationDiagnostic(result.observationReceipt), recovered: recoveredDiagnostic(result),weeklySource:body.weeklySource,weeklySourceDiagnostic:body.weeklySourceDiagnostic }));
     if(Date.now()-startedAt<280000)await observeC1ScheduledReadiness({index:result,deadlineMs:Math.min(Date.now()+25000,startedAt+290000)});
     return res.status(200).json(body);
   } catch (error) {

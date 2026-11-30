@@ -27,5 +27,5 @@ pathlib.Path('tools/fixtures/c1-r6-refresh-recovery-source-seams-v1.json').write
  const result=spawnSync('python',['-c',script],{encoding:'utf8'});if(result.stderr)process.stderr.write(result.stderr);assert.equal(result.status,0);
 }else{
  const f=require('./fixtures/c1-r6-refresh-recovery-source-seams-v1.json'),{restore,blob}=require('./c1-r6-refresh-recovery-seams.cjs');
- for(const [file,row]of Object.entries(f.files)){const text=fs.readFileSync(file,'utf8');assert.equal(blob(text),row.afterHash);assert.equal(blob(restore(file,text)),row.beforeHash);}
+ for(const [file,row]of Object.entries(f.files)){const text=require('./c1-r6-account-recovery-seams.cjs').restore(file,fs.readFileSync(file,'utf8'));assert.equal(blob(text),row.afterHash);assert.equal(blob(restore(file,text)),row.beforeHash);}
 }

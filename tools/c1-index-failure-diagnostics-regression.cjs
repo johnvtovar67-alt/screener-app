@@ -6,7 +6,7 @@ const fields=['ledger','pendingBySleeve','paperExecution','paperExecutionStatus'
 const original=Object.fromEntries(fields.map(k=>[k,{}])),revised=structuredClone(original);
 original.ledger={cash:100};revised.ledger={cash:99};
 const diagnostic=helpers.buildC1ModelParityDiagnostic(original,revised,digest);
-const logs=[],box={...helpers,Buffer,timingSafeEqual:crypto.timingSafeEqual,process:{env:{CRON_SECRET:'synthetic-secret'}},
+const logs=[],box={...helpers,...createResearchModuleLoader().load('lib/c1WeeklySourceReadiness.js'),Buffer,timingSafeEqual:crypto.timingSafeEqual,process:{env:{CRON_SECRET:'synthetic-secret'}},
  console:{info:(...v)=>logs.push(v.join(' ')),error:(...v)=>logs.push(v.join(' '))},observeC1ScheduledReadiness:async()=>null,
  refreshC1Index:async()=>{const e=Error('Missing archived index session: 2026-11-03; no historical membership backfill');
  e.providerRevisionDiagnostic={stage:'model-parity',modelParity:{...diagnostic,privateAccount:'PRIVATE_SENTINEL'}};

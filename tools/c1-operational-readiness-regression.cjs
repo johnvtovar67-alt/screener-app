@@ -86,7 +86,7 @@ async function main(){
  const routeSource=fs.readFileSync('pages/api/cron/c1-index.js','utf8').replace(/^import .*;\n/gm,'').replace(/export const /g,'const ').replace('export default async function handler','async function handler');
  for(const mode of ['success','failure','expired','unauthorized','wrong-method']){
   let collected=0,observed=0,elapsed=0;class Clock extends Date{static now(){return 1000000+elapsed;}}
-  const box={Date:Clock,Math,Buffer,timingSafeEqual,process:{env:{CRON_SECRET:'offline-only'}},console:{info(){},error(){}},
+  const box={...l.load('lib/c1WeeklySourceReadiness.js'),Date:Clock,Math,Buffer,timingSafeEqual,process:{env:{CRON_SECRET:'offline-only'}},console:{info(){},error(){}},
    refreshC1Index:async()=>{collected++;if(mode==='expired')elapsed=281000;if(mode==='failure')throw Error('Index observation archive unavailable');return {...index,status:'advanced',universe:'sp500',sourceHash:'original-source',recordHash:'original-record',decisionSnapshot:{...index.decisionSnapshot,decisionId:'original-decision'}};},
    observeC1ScheduledReadiness:async options=>{observed++;assert(options.deadlineMs<=1290000);return observe(options,{probe:async()=>probeResult,publish:async()=>{throw Error('DIAGNOSTIC_STORAGE_ONLY');},emit(){}});}};
   vm.createContext(box);vm.runInContext(routeSource+';this.handler=handler;',box);let status,body;
