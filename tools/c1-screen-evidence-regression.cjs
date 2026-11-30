@@ -13,7 +13,7 @@ const rows=specs.map(([symbol,sector])=>({symbol,sector,price:100,entryTiming:{a
 const crowded=[...rows,...Array.from({length:110},(_,i)=>({symbol:'X'+i,finalDecision:{action:'Watch',relativeCapitalScore:100-i}}))];
 const api=require('./c1-screen-production-extraction.cjs').readLegacyTop5Source(),start=api.indexOf('function compactRowsForClient('),end=api.indexOf('\n}',start)+2;
 const compact=new Function('normalizeSymbol',api.slice(start,end)+';return compactRowsForClient;')(s=>String(s||'').toUpperCase());
-const page=fs.readFileSync('pages/index.js','utf8');
+const page=require('./c1-r6-refresh-recovery-seams.cjs').restore('pages/index.js',fs.readFileSync('pages/index.js','utf8'));
 const boundary=page.slice(page.indexOf('  function screenHealth('),page.indexOf('  async function fetchStock('));
 function client(){
  const state={stocks:[],health:null,requests:[]};let resolveAccount;

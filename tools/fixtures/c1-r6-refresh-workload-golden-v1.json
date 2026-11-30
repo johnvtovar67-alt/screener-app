@@ -1,0 +1,7 @@
+{
+  "contract": "c1-r6-published-refresh-workload-golden-v1",
+  "baselineCommit": "c76d9ed1a7b10a547cc0bda0d2237abb8b48e486",
+  "scope": "Invented500-peer/53-session/52-record actual handler before repair. Includes all original economic/proof fields and fixture transport; no normalization.",
+  "analysisSHA256": "8c4355d741028bad505df5b96b6df8e514486167bbc045d3f5584a9dcb51707f",
+  "openingSHA256": "944d26e7c6ef5a14d4695deea73f8dc9b51b7d316b28723c3d244920101893e6"
+}

@@ -1,3 +1,5 @@
+import {currentC1WeeklyContext} from '../../lib/c1WeeklyDispatch';
+import {Buffer} from 'node:buffer';
 import {withC1WeeklyAccountResponse,encodeC1WeeklyAccount,decodeC1WeeklyAccount,prepareC1WeeklyAccountSave,noteC1WeeklyAccountSaved} from '../../lib/c1WeeklyAccountBoundary';
 import {appendC1NonCashAdoption} from '../../lib/c1NonCashAdoption';
 import {reviewC1NonCashAdoption,verifyC1NonCashReceipts} from '../../lib/c1NonCashAdoptionReview';
@@ -142,6 +144,18 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
   const path=`c1-accounts-v1/${scope}/${createHash('sha256').update(key).digest('hex')}.json`;
   const requestId=randomUUID(),body=req.body||{},operation=req.method==='GET'?(req.query?.review==='opening'?'prepare-execution':'refresh-analysis'):body.operation;
   let stage='account-read',sourceSessionDate=null;
+  const began=Date.now(),phaseTimes={},json=res.json.bind(res);let phaseBegan=began,openingProviderMs=0;
+  const phase=next=>{const at=Date.now();phaseTimes[stage]=(phaseTimes[stage]||0)+at-phaseBegan;stage=next;phaseBegan=at;};
+  res.json=value=>{
+   if(environment==='production')try{phase('response');const memo=currentC1WeeklyContext()?.entryQualificationMemo?.counts;
+    const weekly=value?.weeklyPolicy||value?.decision?.weeklyPolicy,weeklyEngine=weekly?.contract==='c1-r6-feasible-weekly-retain-six-v1'?weekly.contract:null;
+    const weeklyStatus=weeklyEngine&&['ACTIVE','PENDING_SOURCE','SOURCE_EVIDENCE_UNAVAILABLE','SOURCE_OR_LEDGER_CHANGED','PAUSED_UNKNOWN','OFF_CYCLE','PENDING_OPENING'].includes(weekly.status)?weekly.status:null;
+    const fDate=weekly?.lastCompletedMembership?.sourceDate;
+    console.info('C1_ACCOUNT_WORKLOAD',JSON.stringify({requestId,commit:/^[a-f0-9]{7,40}$/.test(commit)?commit:'local',operation:["adopt","confirm-broker-cash-history","confirm-mrna-adoption","correct-sale-attribution","prepare-execution","record-intraday","refresh-account-inputs","refresh-analysis","retain-issued-entries","review-broker-cash-history","review-mrna-adoption","update-brokerage-cash"].includes(operation)?operation:'UNKNOWN',
+     sourceSessionDate,weeklyEngine,weeklyStatus,weeklyFSourceDate:weeklyEngine&&/^\d{4}-\d{2}-\d{2}$/.test(fDate||'')?fDate:null,totalMs:Math.round(Date.now()-began),phaseMs:Object.fromEntries(Object.entries(phaseTimes).map(([key,n])=>[key,Math.round(n)])),
+     openingProviderMs:Math.round(openingProviderMs),responseBytes:Buffer.byteLength(JSON.stringify(value)),...(memo?{pureEntryChecks:{...memo}}:{})}));
+   }catch{}return json(value);
+  };
   res.setHeader('X-C1-Request-Id',requestId);
   try{
    // A recovery draft identifies its intended account, never authenticates it.
@@ -155,24 +169,24 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
    if(environment==='production'&&operation==='adopt'&&!saved)return res.status(403).json({error:'New production accounts are disabled. Connect the existing saved account.'});
    if(operation!=='adopt'&&!saved)return res.status(404).json({error:'No C1 account has been initialized.'});
    // The stored daily dataset is authoritative; this cannot initialize it.
-   stage='accepted-input-read';
+   phase('accepted-input-read');
    const {record:book}=await c1AccountDependency(()=>readBook('sp500',{now}),'input');
    sourceSessionDate=book?.model?.sessions?.at(-1)?.date||null;
-   stage='account-analysis';
+   phase('account-analysis');
    return await withC1WeeklyAccountResponse({account:saved?.record,book,now,res,store:checkedStore,path,saved,operation,
     reloadWinner:account=>completedAnalysisView({account,book,now})},async(weeklyAccount,res)=>{
    let account=weeklyAccount,holdingReviewError=null;
    if(account?.adoption?.nonCashHoldings?.length)verifyC1NonCashReceipts(account);
    let approvedAccountRepairReceipt=null,approvedRepairView=null;
    if(['refresh-analysis','prepare-execution'].includes(operation)&&environment==='production'&&approvedRepairConfiguration){
-    stage='approved-account-repair';
+    phase('approved-account-repair');
     const repaired=await applyC1ApprovedAccountRepair({environment,key,saved,path,book,store:checkedStore,now,configuration:approvedRepairConfiguration,
      readPortfolio:()=>c1AccountDependency(()=>readPortfolio(key),'portfolio'),validateView:next=>completedAnalysisView({account:next,book,now})});
     saved=repaired.saved;account=saved.record;approvedAccountRepairReceipt=repaired.receipt;approvedRepairView=repaired.view||null;
     if(approvedAccountRepairReceipt)console.info('C1_APPROVED_ACCOUNT_REPAIR',JSON.stringify({code:repaired.appliedNow?'APPLIED_AND_READ_VERIFIED':'ALREADY_APPLIED_READ_VERIFIED',
      authorizationId:approvedAccountRepairReceipt.authorizationId,requestId,commit:/^[a-f0-9]{7,40}$/.test(commit)?commit:'local',revision:account.revision,
      realJournalVerified:true,originalRecordsPreserved:true}));
-    stage='account-analysis';
+    phase('account-analysis');
    }
    if(operation==='refresh-analysis'){
     account=await verifyAccountHoldingPrices({account,book,now,collectHoldings:checkedHoldings});
@@ -182,15 +196,15 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     return res.status(200).json({...view,...(approvedAccountRepairReceipt?{approvedAccountRepairReceipt:{...approvedAccountRepairReceipt,revision:view.decision.revision}}:{})});
    }
    if(operation==='review-broker-cash-history'||operation==='confirm-broker-cash-history'){
-    stage='broker-cash-portfolio-read';
+    phase('broker-cash-portfolio-read');
     const portfolioRecord=await c1AccountDependency(()=>readPortfolio(key),'portfolio');
     const args={account,book,portfolioRecord,statementText:body.statementText,expectedRevision:body.expectedRevision,now};
-    stage=operation==='review-broker-cash-history'?'broker-cash-review':'broker-cash-confirm';
+    phase(operation==='review-broker-cash-history'?'broker-cash-review':'broker-cash-confirm');
     if(operation==='review-broker-cash-history')return res.status(200).json({cashReview:reviewC1BrokerCashCorrection(args)});
     const next=confirmC1BrokerCashCorrection({...args,reviewId:body.reviewId,confirmed:body.confirmed===true,attributionConfirmed:body.attributionConfirmed===true});
-    stage='broker-cash-confirm-analysis';
+    phase('broker-cash-confirm-analysis');
     const view=completedAnalysisView({account:next,book,now});
-    stage='account-save';
+    phase('account-save');
     account=await saveC1AccountUpdate({store:checkedStore,path,saved,account:next,operation,book,now});
     return res.status(200).json({...view,brokerCashCorrectionReceipt:{reviewId:body.reviewId,revision:account.revision}});
    }
@@ -200,7 +214,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     // Validate the corrected effective fills through the normal account replay
     // before the conditional financial write, including its response view.
     const view=completedAnalysisView({account:next,book,now});
-    stage='account-save';
+    phase('account-save');
     account=await saveC1AccountUpdate({store:checkedStore,path,saved,account:next,operation,book,now});
     const receipt=account.saleAttributionCorrections?.find(row=>row.proposalId===body.proposalId);
     return res.status(200).json({...view,saleAttributionReceipt:receipt?{proposalId:receipt.proposalId,date:receipt.date}:null});
@@ -212,13 +226,14 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     if(operation==='record-intraday'&&['owner-confirmed-completed-add','recorded-issued-buy'].includes(body.ticket?.recordingReason)){
      const record=body.ticket.recordingReason==='recorded-issued-buy'?recordC1IssuedBuy:recordC1CompletedAddRecovery;
      const next=record({account,book,ticket:body.ticket,expectedRevision:body.expectedRevision,now});
-     stage='account-save';
+     phase('account-save');
      account=await saveC1AccountUpdate({store:checkedStore,path,saved,account:withoutCoreCashFreshness(next,saved.record),operation,book,now});
      const current=next.coreCashObservationRequired?{...account,coreCashObservationRequired:next.coreCashObservationRequired}:account;
      return res.status(200).json({...completedAnalysisView({account:current,book,now}),savedTradeTicket:account.intradayActivity?.tickets.find(row=>row.id===body.ticket.id)});
     }
+    phase('opening-analysis');
     let opening;
-    const args={account,book,now,collectOpening:input=>(opening??=collectOpening(input)),...(operation==='record-intraday'?{recordTicket:body.ticket,expectedRevision:body.expectedRevision}:{includePurchaseDiagnostics:true,diagnosticCommit:commit})};
+    const args={account,book,now,collectOpening:input=>(opening??=(async()=>{const at=Date.now();try{return await collectOpening(input);}finally{openingProviderMs+=Date.now()-at;}})()),...(operation==='record-intraday'?{recordTicket:body.ticket,expectedRevision:body.expectedRevision}:{includePurchaseDiagnostics:true,diagnosticCommit:commit})};
     let prepared=await prepareC1AccountExecution(args);
     if(operation==='prepare-execution'&&(account.cashAccountingCorrections?.length||account.weeklyPolicy)&&prepared.manualRecommendations.orders.some(order=>order.side==='buy'&&!order.condition)){
      // Provider work can outlast a Core save on another device. Recheck the
@@ -235,13 +250,13 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
      if(retained!==prepared.account){
       // Persist recommendation evidence before publishing a checked Buy. This
       // never saves derived carry records, observations, fills or a revision.
-      stage='account-save';
+      phase('account-save');
       await saveC1AccountUpdate({store:checkedStore,path,saved,account:withoutCoreCashFreshness({...saved.record,issuedC1Entries:retained.issuedC1Entries},saved.record),operation:'retain-issued-entries',book,now});
      }
      if(retained.issuedC1Entries?.length)prepared.intradaySession=c1SessionWithIssuedTrades(prepared.intradaySession||c1RetainedEntrySession({account:retained,now}),retained);
     }
     if(operation==='record-intraday'&&prepared.account.issuedC1Entries?.length)prepared.intradaySession=c1SessionWithIssuedTrades(prepared.intradaySession,prepared.account);
-    if(operation==='record-intraday'){stage='account-save';await saveC1AccountUpdate({store:checkedStore,path,saved,account:withoutCoreCashFreshness(prepared.account,saved.record),operation,book,now});}
+    if(operation==='record-intraday'){phase('account-save');await saveC1AccountUpdate({store:checkedStore,path,saved,account:withoutCoreCashFreshness(prepared.account,saved.record),operation,book,now});}
     const {account:preparedAccount,...rawView}=prepared;
     let view=rawView;
     const attributionReview=view.intradaySession?reviewC1SaleAttribution({account:operation==='prepare-execution'?saved.record:withoutCoreCashFreshness(preparedAccount),now}):null;
@@ -264,7 +279,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     const next=appendC1NonCashAdoption({account:completed,review,reviewId:body.reviewId,confirmed:body.confirmed===true,now});
     const after=evaluateC1Account({account:next,book:input,now}),held=after.positions.find(p=>p.symbol==='MRNA');
     if(!held||held.shares!==Number(review.original.shares)||Math.abs(held.avgCost-Number(review.original.avgCost))>1e-7||!Number.isFinite(held.totalCost)||Math.abs(held.totalCost-Number(review.original.shares)*Number(review.original.avgCost))>1e-6||held.openedAt!==String(review.original.openedAt).slice(0,10)||after.actualCash!==before.actualCash||JSON.stringify(next.brokerageCash)!==JSON.stringify(account.brokerageCash))throw new Error('Non-cash adoption failed ownership, basis, date or cash conservation');
-    stage='account-save';
+    phase('account-save');
     account=await saveC1AccountUpdate({store:checkedStore,path,saved,account:next,operation,book:input,now});
     return res.status(200).json(completedAnalysisView({account,book:input,now}));
    }
@@ -305,9 +320,9 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     }
     default:return res.status(400).json({error:'Valid account operation required.'});
    }
-   stage='account-save';
+   phase('account-save');
    account=await saveC1AccountUpdate({store:checkedStore,path,saved,account,operation,context:body.context,book,now});
-   stage='saved-account-analysis';
+   phase('saved-account-analysis');
    return res.status(200).json(completedAnalysisView({account,book,now,holdingReviewError}));
    });
   }catch(error){

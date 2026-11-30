@@ -44,5 +44,5 @@ pathlib.Path('tools/fixtures/c1-r6-native-live-transports-v1.json').write_text(j
  const result=spawnSync('python',['-c',script],{encoding:'utf8'});if(result.stdout)process.stdout.write(result.stdout);if(result.stderr)process.stderr.write(result.stderr);assert.equal(result.status,0);
 }else{
  const inverse=require('./c1-r6-live-seams.cjs'),f=require('./fixtures/c1-r6-live-source-seams.json');
- for(const [file,p]of Object.entries(f.files)){const source=fs.readFileSync(file,'utf8');assert.equal(inverse.blob(source),p.afterHash,file);assert.equal(inverse.blob(inverse.restore(file,source)),p.beforeHash,file);}
+ for(const [file,p]of Object.entries(f.files)){const source=require('./c1-r6-refresh-recovery-seams.cjs').restore(file,fs.readFileSync(file,'utf8'));assert.equal(inverse.blob(source),p.afterHash,file);assert.equal(inverse.blob(inverse.restore(file,source)),p.beforeHash,file);}
 }

@@ -1,0 +1,16 @@
+// Production-sized invented input through the actual handler, no provider/store I/O.
+const assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node:crypto'),{performance}=require('node:perf_hooks');
+const api=require('./fixtures/c1-r6-refresh-workload.cjs').createR6RefreshWorkload(),hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+const wire=x=>Object.fromEntries(Object.entries(x).filter(([key])=>!['testClock','testPortfolio','testScreenRows'].includes(key)));
+(async()=>{const began=performance.now(),analysis=await api.request('GET'),analysisMs=performance.now()-began,t=performance.now(),opening=await api.request('GET',null,true,{review:'opening'}),openingMs=performance.now()-t;
+ assert.equal(analysis.status,200);assert.equal(opening.status,200);assert.equal(api.fixture.account.records.length,52);assert.equal(opening.body.decision.stockScreen.candidates.length,500);
+ // Exact full response golden produced by publishedc76 before the repair.
+ const expected=require('./fixtures/c1-r6-refresh-workload-golden-v1.json');
+ assert.equal(hash(analysis.body),expected.analysisSHA256);assert.equal(hash(opening.body),expected.openingSHA256);
+ const bytes={analysis:Buffer.byteLength(JSON.stringify(wire(analysis.body))),opening:Buffer.byteLength(JSON.stringify(wire(opening.body)))};
+ assert(bytes.analysis<4500000&&bytes.opening<4500000,'Measure actual handler bytes, excluding exactly3test transport fields');
+ assert(analysisMs<90000&&openingMs<90000,'Actual unchanged90-second account server budget must be met by this workload');
+ assert.equal(opening.body.weeklyPolicy.status,'ACTIVE');assert.equal(api.fixture.account.weeklyState.FSeals.length,1);assert.equal(api.fixture.account.weeklyState.DSeals.length,1);
+ fs.mkdirSync('work/r6-refresh-recovery',{recursive:true});fs.writeFileSync('work/r6-refresh-recovery/account-workload.json',JSON.stringify({passed:true,scope:'Invented500peers/53sessions/52records, actual handler; no private account or market network',analysisMs,openingMs,bytes,fullResponsesEqualPublishedGolden:true,accountSHA256:hash(api.fixture.account)},null,2));
+ console.log('PASS: actual500-peer/52-record handler matches complete publishedc76 analysis/opening responses; actual wire sizes fit platformlimit. '+JSON.stringify({analysisMs,openingMs,bytes}));
+})().catch(error=>{console.error(error.stack);process.exitCode=1;});

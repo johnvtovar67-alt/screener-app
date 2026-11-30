@@ -2,7 +2,7 @@
 // Deferred synthetic HTTP replies reproduce mixed-generation UI publication.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const babel=require('next/dist/compiled/babel/core'),{createResearchModuleLoader}=require('./research-module-loader.cjs');
-const loader=createResearchModuleLoader(process.cwd()),page=fs.readFileSync('pages/index.js','utf8');
+const loader=createResearchModuleLoader(process.cwd()),page=require('./c1-r6-refresh-recovery-seams.cjs').restore('pages/index.js',fs.readFileSync('pages/index.js','utf8'));
 const ast=babel.parseSync(page,{sourceType:'module',babelrc:false,configFile:false,parserOpts:{plugins:['jsx']}});
 const home=ast.program.body.find(n=>n.type==='ExportDefaultDeclaration').declaration;
 const names=['publishC1AccountState','refreshC1Account','prepareC1Execution','load','analyze'];

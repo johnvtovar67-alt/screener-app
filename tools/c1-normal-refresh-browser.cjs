@@ -17,8 +17,9 @@ async function main(){
   fs.writeFileSync(scanFixture,scanSource.replace(scanBudget,'budgetMs = 750'));
   plugins.push(new w.webpack.NormalModuleReplacementPlugin(/\/c1ScanContinuation$/,scanFixture));
  }
- await new Promise((resolve,reject)=>w.webpack({mode:'development',target:'web',devtool:false,plugins,entry:path.resolve('tools/fixtures/c1-normal-refresh-browser.jsx'),output:{path:out,filename:'client.js'},resolve:{modules:[path.join(root,'node_modules')],alias:{'@babel/runtime':path.join(path.dirname(require.resolve('next/package.json')),'dist/compiled/@babel/runtime')}},module:{rules:[{test:/\.jsx?$/,exclude:/node_modules/,use:{loader:path.join(root,'tools/fixtures/c1-normal-refresh-babel-loader.cjs')}},{test:/\.css$/,type:'asset/source'}]}}).run((error,stats)=>error?reject(error):stats.hasErrors()?reject(Error(stats.toString({all:false,errors:true}))):resolve()));
- const r6=process.env.C1_NORMAL_BROWSER_R6==='1';
+ await new Promise((resolve,reject)=>w.webpack({mode:'development',target:'web',devtool:false,plugins,entry:path.resolve('tools/fixtures/c1-normal-refresh-browser.jsx'),output:{path:out,filename:'client.js'},resolve:{modules:[path.join(root,'node_modules')],alias:{'@babel/runtime':path.join(path.dirname(require.resolve('next/package.json')),'dist/compiled/@babel/runtime')}},module:{rules:[{test:/\.jsx?$/,exclude:/node_modules/,use:[{loader:path.join(root,'tools/fixtures/c1-normal-refresh-babel-loader.cjs')},{loader:path.join(root,'tools/fixtures/c1-normal-refresh-quote-role-loader.cjs')}]},{test:/\.css$/,type:'asset/source'}]}}).run((error,stats)=>error?reject(error):stats.hasErrors()?reject(Error(stats.toString({all:false,errors:true}))):resolve()));
+ const workload=process.env.C1_NORMAL_BROWSER_REFRESH_WORKLOAD==='1';
+ const r6=process.env.C1_NORMAL_BROWSER_R6==='1'||workload;
  const sourceGate=process.env.C1_NORMAL_BROWSER_SOURCE_GATE==='1';
  const accountPolicy=process.env.C1_NORMAL_BROWSER_ACCOUNT_POLICY==='1';
  const qualified=process.env.C1_NORMAL_BROWSER_QUALIFIED==='1'||sourceGate||accountPolicy;
@@ -36,7 +37,7 @@ async function main(){
   }};
  }
  let accountPolicyRevisionInjected=false;
- const api=(r6?require('./fixtures/c1-r6-live-workflow-api.cjs').createR6WorkflowApi():null)||coreApi||createWorkflowApi('buy',qualified?{baselineDate:accountPolicy?'2026-11-10':'2026-11-09',portfolio:[{symbol:'CASH',role:'Swing',shares:100000,avgCost:1}],...(accountPolicy?{collectOpening:async()=>{
+ const api=(workload?require('./fixtures/c1-r6-refresh-workload.cjs').createR6RefreshWorkload({heldQuoteCount:6}):r6?require('./fixtures/c1-r6-live-workflow-api.cjs').createR6WorkflowApi():null)||coreApi||createWorkflowApi('buy',qualified?{baselineDate:accountPolicy?'2026-11-10':'2026-11-09',portfolio:[{symbol:'CASH',role:'Swing',shares:100000,avgCost:1}],...(accountPolicy?{collectOpening:async()=>{
   const opening=api.fixture.opening();
   if(!accountPolicyRevisionInjected){
    accountPolicyRevisionInjected=true;const bar=api.fixture.book.model.sessions.at(-1).prices.find(row=>row.symbol==='X20');
@@ -55,22 +56,29 @@ async function main(){
   }
  }
  const revisionControl=accountPolicy?await api.fixture.prepare():null;
- const actualScreen=process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN==='1'?require('./fixtures/c1-normal-refresh-screen.cjs').createNormalRefreshScreen(api.fixture):null;
+ const actualScreen=workload?require('./fixtures/c1-r6-production-refresh-screen.cjs').createR6ProductionRefreshScreen(api.fixture):process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN==='1'?require('./fixtures/c1-normal-refresh-screen.cjs').createNormalRefreshScreen(api.fixture):null;
  if(actualScreen)trace.scope='Actual Home/App → localhost HTTP → current top5 handler + real quote/fundamental/event/timing/decision/performance modules + real C1 handler; provider fetch, accepted book/snapshot reads and Blob are isolated synthetic boundaries';
  const observations=[];
  const observation= require('./fixtures/c1-operational-modules.cjs').createOperationalModuleLoader(process.cwd()).load('pages/api/c1-journey-observation.js');
  const verify=require('./fixtures/c1-operational-modules.cjs').createOperationalModuleLoader(process.cwd()).load('lib/c1JourneyObservation.js').verifyC1JourneyObservation;
  const observationHandler=observation.createC1JourneyObservationHandler({clock:()=>api.fixture.now,verify:token=>verify(token,{now:api.fixture.now,secret:observationSecret,commit:clientCommit}),emit:(...args)=>observations.push(args)});
- const stopQuoteHandler=require('./fixtures/c1-operational-modules.cjs').createOperationalModuleLoader(root,{'../../lib/fmpQuotes':{fetchFmpQuote:()=>{throw Error('Real provider forbidden');}}}).load('pages/api/c1-stop-quote.js').createC1StopQuoteHandler({clock:()=>api.fixture.now,fetchQuote:async symbol=>api.fixture.screenRows().find(row=>row.symbol===symbol)});
+ const syntheticQuoteObservations=new Map();
+ const stopQuoteHandler=require('./fixtures/c1-operational-modules.cjs').createOperationalModuleLoader(root,{'../../lib/fmpQuotes':{fetchFmpQuote:()=>{throw Error('Real provider forbidden');}}}).load('pages/api/c1-stop-quote.js').createC1StopQuoteHandler({clock:()=>api.fixture.now,fetchQuote:async(symbol,options)=>{
+  const row=api.fixture.screenRows().find(row=>row.symbol===symbol);if(!row)return row;
+  const prior=syntheticQuoteObservations.get(symbol),changed=!prior||prior.timestamp!==row.timestamp||prior.price!==row.price;
+  syntheticQuoteObservations.set(symbol,{timestamp:row.timestamp,price:row.price});
+  // Inject provider acquisition facts, never a precomputed verification result.
+  return {...row,_fmpQuoteRequest:{requestedAt:api.fixture.now.toISOString(),refreshRequested:options.forceRefresh===true,providerAttempted:true,newDataAccepted:changed,refreshStatus:changed?'provider-updated':'provider-unchanged'}};
+ }});
  const requests=[],state={fail:null,shadowOwnership:false,portfolioPuts:0,held:[],versionCommit:clientCommit,documentLoads:0,openingReviews:[]};trace.requests=requests;
  const screenPayload=()=>({stocks:api.fixture.screenRows(),meta:{snapshotAsOf:api.fixture.now.toISOString(),quoteFeedStatus:'live',fundamentalFeedStatus:'healthy',coveragePct:100,fundamentalCoveragePct:100},themeLeadership:[]});
  const versionPayload=()=>reliability?{commit:state.versionCommit.slice(0,7),buildCommit:state.versionCommit,clientProtocol:1,environment:'production',project:'screener-app-cq5t',release:'fixture'}:{commit:'synthetic-only',project:'localhost',release:'fixture'};
  const readScreen=async query=>actualScreen?actualScreen.request(query):{status:200,body:screenPayload(),headers:{}};
  const server=http.createServer(async(req,res)=>{try{
-  let raw='';for await(const chunk of req)raw+=chunk;const body=raw?JSON.parse(raw):null,url=new URL(req.url,'http://127.0.0.1');
-  const json=(data,status=200)=>{res.writeHead(status,{'content-type':'application/json','x-fixture-clock':api.fixture.now.toISOString()});res.end(JSON.stringify(data));};
-  if(url.pathname==='/__control'){if(r6&&Object.hasOwn(body,'weeklySourcePending'))api.fixture.setSourcePending(body.weeklySourcePending);if(Object.hasOwn(body,'eventEvidenceUnavailable'))api.fixture.setEventEvidence(body.eventEvidenceUnavailable?[]:null);state.fail=body.fail;if(Object.hasOwn(body,'shadowOwnership'))state.shadowOwnership=body.shadowOwnership;if(body.now)api.fixture.now=new Date(body.now);if(body.publishNext){const session=api.fixture.sessions[221];assert.equal(session.date,'2026-10-30');api.fixture.book.model.sessions.push(session);api.fixture.book.captures.push({sessionDate:session.date,hash:'synthetic-workflow:'+session.date,observedAt:session.decisionAt});}if(body.versionCommit)state.versionCommit=body.versionCommit;if(body.advanceMs)api.fixture.now=new Date(api.fixture.now.getTime()+body.advanceMs);if(actualScreen){actualScreen.state.mode=['provider-outage','provider-invalid-json','quote-malformed'].includes(body.fail)?body.fail:null;if(body.resetScreen||body.expireScreen)actualScreen.expire();if(body.resetScreen)actualScreen.resetRuntime();}if(body.prices)for(const [symbol,value]of Object.entries(body.prices))api.fixture.setQuote(symbol,value);if(body.release)state.held.splice(0).forEach(release=>release());return json({ok:true});}
-  if(url.pathname.startsWith('/api')){const record={path:url.pathname,method:req.method,operation:body?.operation||null,review:url.searchParams.get('review'),symbol:url.searchParams.get('symbol'),finished:false};requests.push(record);res.on('finish',()=>{record.finished=true;});}
+  let entry=null;let raw='';for await(const chunk of req)raw+=chunk;const body=raw?JSON.parse(raw):null,url=new URL(req.url,'http://127.0.0.1');
+  const json=(data,status=200)=>{if(entry){entry.status=status;entry.bytes=Buffer.byteLength(JSON.stringify(data));entry.quoteStatus=data.stock?.quoteVerification?.status;entry.code=data.code||null;}res.writeHead(status,{'content-type':'application/json','x-fixture-clock':api.fixture.now.toISOString()});res.end(JSON.stringify(data));};
+  if(url.pathname==='/__control'){if(accountFunction)await accountFunction.control(body);if(r6&&Object.hasOwn(body,'weeklySourcePending'))api.fixture.setSourcePending(body.weeklySourcePending);if(Object.hasOwn(body,'eventEvidenceUnavailable'))api.fixture.setEventEvidence(body.eventEvidenceUnavailable?[]:null);state.fail=body.fail;if(Object.hasOwn(body,'shadowOwnership'))state.shadowOwnership=body.shadowOwnership;if(body.now)api.fixture.now=new Date(body.now);if(body.publishNext){const session=api.fixture.sessions[221];assert.equal(session.date,'2026-10-30');api.fixture.book.model.sessions.push(session);api.fixture.book.captures.push({sessionDate:session.date,hash:'synthetic-workflow:'+session.date,observedAt:session.decisionAt});}if(body.versionCommit)state.versionCommit=body.versionCommit;if(body.advanceMs)api.fixture.now=new Date(api.fixture.now.getTime()+body.advanceMs);if(actualScreen){actualScreen.state.mode=['provider-outage','provider-invalid-json','quote-malformed'].includes(body.fail)?body.fail:null;if(body.resetScreen||body.expireScreen)actualScreen.expire();if(body.resetScreen)actualScreen.resetRuntime();}if(body.prices)for(const [symbol,value]of Object.entries(body.prices))api.fixture.setQuote(symbol,value);if(body.release)state.held.splice(0).forEach(release=>release());return json({ok:true});}
+  if(url.pathname.startsWith('/api')){const record={path:url.pathname,method:req.method,operation:body?.operation||null,review:url.searchParams.get('review'),symbol:url.searchParams.get('symbol'),quotePurpose:['holding-display','stop-verification'].includes(req.headers['x-fixture-quote-purpose'])?req.headers['x-fixture-quote-purpose']:null,finished:false,startedAt:performance.now(),wallTime:Date.now()};entry=record;requests.push(record);res.on('finish',()=>{record.finished=true;record.finishedAt=performance.now();});}
   if(delayedRecord&&url.pathname==='/api/c1-account'&&body?.operation==='record-intraday'){
    const mode=state.fail,result=await api.request(req.method,body,req.headers.authorization==='Bearer '+syncKey);
    assert.equal(result.status,200,JSON.stringify(result.body));
@@ -79,7 +87,7 @@ async function main(){
    for(const[name,value]of Object.entries(result.headers))res.setHeader(name,value);
    return json(result.body,result.status);
   }
-  const target=state.fail&&!state.fail.startsWith('stop-quote-')&&(state.fail.startsWith('provider-')||state.fail==='quote-malformed'?false:['version-body-hold','version-unavailable'].includes(state.fail)?url.pathname==='/api/version':state.fail==='cash-response-lost'?url.pathname==='/api/c1-account'&&body?.operation==='update-brokerage-cash':state.fail.startsWith('screen')?url.pathname==='/api/top5':state.fail.startsWith('quote')?url.pathname==='/api':state.fail==='cloud-hold'?url.pathname==='/api/portfolio-sync'&&req.method==='GET':state.fail.startsWith('opening')?url.pathname==='/api/c1-account'&&body?.operation==='prepare-execution':state.fail.startsWith('account-inputs')?url.pathname==='/api/c1-account'&&body?.operation==='refresh-account-inputs':state.fail==='performance-body'?url.pathname==='/api/performance':url.pathname==='/api/c1-account'&&req.method==='GET');
+  const target=state.fail&&!state.fail.startsWith('stop-quote-')&&(state.fail.startsWith('provider-')||state.fail==='quote-malformed'?false:['version-body-hold','version-unavailable'].includes(state.fail)?url.pathname==='/api/version':state.fail==='cash-response-lost'?url.pathname==='/api/c1-account'&&body?.operation==='update-brokerage-cash':state.fail.startsWith('screen')?url.pathname==='/api/top5':state.fail.startsWith('quote')?url.pathname==='/api/c1-stop-quote':state.fail==='cloud-hold'?url.pathname==='/api/portfolio-sync'&&req.method==='GET':state.fail.startsWith('opening')?url.pathname==='/api/c1-account'&&body?.operation==='prepare-execution':state.fail.startsWith('account-inputs')?url.pathname==='/api/c1-account'&&body?.operation==='refresh-account-inputs':state.fail==='performance-body'?url.pathname==='/api/performance':url.pathname==='/api/c1-account'&&req.method==='GET');
   if(target){
    const mode=state.fail;
    if(mode==='version-body-hold'){const serialized=JSON.stringify(versionPayload());res.writeHead(200,{'content-type':'application/json','content-length':Buffer.byteLength(serialized)});res.write(serialized.slice(0,12));await new Promise(resolve=>state.held.push(resolve));res.end(serialized.slice(12));return;}
@@ -144,6 +152,7 @@ async function main(){
    assert.equal(req.method,'GET','Normal Reload must not write portfolio');return json({portfolio:api.fixture.portfolio,etag:'"fixture-portfolio-1"'});
   }
   if(url.pathname==='/api/c1-stop-quote'){
+   if(workload){const result=await actualScreen.quoteRequest(Object.fromEntries(url.searchParams));return json(result.body,result.status);}
    if(state.fail==='stop-quote-body-hold'&&url.searchParams.get('symbol')==='LLL'){
     res.writeHead(200,{'content-type':'application/json','content-length':100000});res.write('{"contract":"c1-stop-quote-v1",');
     await new Promise(resolve=>state.held.push(resolve));res.end();return;
@@ -165,20 +174,31 @@ async function main(){
    const staleLocal={symbol:'FORMER',role:'Swing',shares:27,avgCost:403.38,openedAt:'2026-09-22'};
    const localRows=coreCash?.state.portfolioRecord.portfolio||(!r6&&!reliability&&!actualScreen&&state.documentLoads===1?[...api.fixture.portfolio,staleLocal]:api.fixture.portfolio);
    const portfolio=JSON.stringify(localRows),css=fs.readFileSync('styles/card-layout.css','utf8');
-   res.setHeader('content-type','text/html');res.end(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style><script>window.__C1_TEST_CLOCK=${JSON.stringify(api.fixture.now.toISOString())};const NativeDate=Date;window.Date=class extends NativeDate{constructor(...a){super(...(a.length?a:[window.__C1_TEST_CLOCK]));}static now(){return NativeDate.parse(window.__C1_TEST_CLOCK);}};localStorage.setItem('stock_screener_portfolio_v1',${JSON.stringify(portfolio)});localStorage.setItem('stock_screener_portfolio_sync_key_v1',${JSON.stringify(syncKey)});const originalFetch=window.fetch.bind(window);window.fetch=async(...args)=>{const response=await originalFetch(...args);const clock=response.headers.get('x-fixture-clock');if(clock)window.__C1_TEST_CLOCK=clock;return response;};</script></head><body><div id="root"></div><script src="/client.js"></script></body></html>`);return;
+   res.setHeader('content-type','text/html');res.end(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style><script>window.__C1_TEST_CLOCK=${JSON.stringify(api.fixture.now.toISOString())};const NativeDate=Date;window.Date=class extends NativeDate{constructor(...a){super(...(a.length?a:[window.__C1_TEST_CLOCK]));}static now(){return NativeDate.parse(window.__C1_TEST_CLOCK);}};localStorage.setItem('stock_screener_portfolio_v1',${JSON.stringify(portfolio)});localStorage.setItem('stock_screener_portfolio_sync_key_v1',${JSON.stringify(syncKey)});const originalFetch=window.fetch.bind(window);window.fetch=async(...args)=>{if(String(args[0]).startsWith('/api/c1-stop-quote?')){const purpose=args[1]?.headers?.['X-Fixture-Quote-Purpose']==='holding-display'?'holding-display':'stop-verification';args[1]={...(args[1]||{}),headers:{...(args[1]?.headers||{}),'X-Fixture-Quote-Purpose':purpose}};}const response=await originalFetch(...args);const clock=response.headers.get('x-fixture-clock');if(clock)window.__C1_TEST_CLOCK=clock;return response;};</script></head><body><div id="root"></div><script src="/client.js"></script></body></html>`);return;
   }res.writeHead(404);res.end('Unexpected fixture URL');
  }catch(error){res.writeHead(500,{'content-type':'application/json'});res.end(JSON.stringify({error:error.message}));}});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
  const profile=fs.mkdtempSync(path.join(out,'profile-')),chrome=spawn(binary,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore',fs.openSync(path.join(out,'chromium.log'),'w')]});
- let socket,accountRecordUnchanged=()=>null;
+ let socket,accountFunction,accountRecordUnchanged=()=>null;
  try{
+  if(workload){
+   accountFunction=await require('./fixtures/c1-r6-refresh-account-worker.cjs').createAccountFunctionWorker();
+   api.request=async(...args)=>{const result=await accountFunction.request(...args);api.fixture.now=new Date(result.body.testClock);return result;};
+   trace.functionTopology='One persistent account-function worker; quote/screen HTTP handlers stay on the public-function loop. All original account requests/store/CPU and client deadlines retained.';
+  }
   const portFile=path.join(profile,'DevToolsActivePort'),startup=await waitForBrowserStartup({process:chrome,isReady:()=>fs.existsSync(portFile),timeoutMs:60000});
   trace.browserStartup={binary,...startup};assert(startup.ready&&fs.existsSync(portFile),'Chromium did not start: '+JSON.stringify(trace.browserStartup)+' '+fs.readFileSync(path.join(out,'chromium.log'),'utf8').slice(-2000));
   const [port,endpoint]=fs.readFileSync(portFile,'utf8').trim().split('\n');socket=new WebSocket('ws://127.0.0.1:'+port+endpoint);await new Promise((resolve,reject)=>{socket.addEventListener('open',resolve,{once:true});socket.addEventListener('error',reject,{once:true});});
-  let serial=0;const pending=new Map();trace.browserErrors=[];trace.refreshFailures=[];socket.addEventListener('message',event=>{const r=JSON.parse(event.data);if(r.method==='Runtime.exceptionThrown')trace.browserErrors.push(String(r.params?.exceptionDetails?.exception?.description||r.params?.exceptionDetails?.text||'Browser exception').split('\n')[0]);if(r.method==='Runtime.consoleAPICalled'&&r.params?.args?.[0]?.value==='C1_REFRESH_FAILURE')try{trace.refreshFailures.push(JSON.parse(r.params.args[1].value));}catch{}if(r.id&&pending.has(r.id)){const {resolve,reject}=pending.get(r.id);pending.delete(r.id);r.error?reject(Error(JSON.stringify(r.error))):resolve(r.result);}});
+  let serial=0;const pending=new Map(),quoteNetworkIds=new Set();trace.browserErrors=[];trace.refreshFailures=[];trace.quoteNetwork=[];socket.addEventListener('message',event=>{const r=JSON.parse(event.data);
+   if(r.method==='Network.requestWillBeSent'&&new URL(r.params.request.url).pathname==='/api/c1-stop-quote'){
+    const p=r.params;quoteNetworkIds.add(p.requestId);trace.quoteNetwork.push({event:r.method,id:p.requestId,symbol:new URL(p.request.url).searchParams.get('symbol'),timestamp:p.timestamp,wallTime:p.wallTime});
+   }else if(quoteNetworkIds.has(r.params?.requestId)&&['Network.responseReceived','Network.loadingFinished','Network.loadingFailed'].includes(r.method)){
+    const p=r.params;trace.quoteNetwork.push({event:r.method,id:p.requestId,timestamp:p.timestamp,...(p.response?{status:p.response.status,protocol:p.response.protocol,connectionId:p.response.connectionId,timing:p.response.timing}:{}),...(p.errorText?{error:p.errorText,canceled:p.canceled}:{})});
+   }
+   if(r.method==='Runtime.exceptionThrown')trace.browserErrors.push(String(r.params?.exceptionDetails?.exception?.description||r.params?.exceptionDetails?.text||'Browser exception').split('\n')[0]);if(r.method==='Runtime.consoleAPICalled'&&r.params?.args?.[0]?.value==='C1_REFRESH_FAILURE')try{trace.refreshFailures.push(JSON.parse(r.params.args[1].value));}catch{}if(r.id&&pending.has(r.id)){const {resolve,reject}=pending.get(r.id);pending.delete(r.id);r.error?reject(Error(JSON.stringify(r.error))):resolve(r.result);}});
   const send=(method,params={},sessionId)=>new Promise((resolve,reject)=>{const id=++serial;pending.set(id,{resolve,reject});socket.send(JSON.stringify({id,method,params,...(sessionId?{sessionId}:{})}));});
   const target=await send('Target.createTarget',{url:'about:blank'}),{sessionId}=await send('Target.attachToTarget',{targetId:target.targetId,flatten:true});
-  const cdp=(m,p)=>send(m,p,sessionId);await cdp('Page.enable');await cdp('Runtime.enable');await cdp('Emulation.setTimezoneOverride',{timezoneId:'UTC'});await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+  const cdp=(m,p)=>send(m,p,sessionId);await cdp('Page.enable');await cdp('Runtime.enable');await cdp('Network.enable');await cdp('Emulation.setTimezoneOverride',{timezoneId:'UTC'});await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   async function js(expression){const r=await cdp('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;}
   async function wait(expression,description,timeoutMs=10000){const deadline=Date.now()+timeoutMs;while(Date.now()<deadline){if(await js(`Boolean(${expression})`))return;await pause(50);}throw Error('Browser timeout: '+description+'\n'+await js('document.body.innerText'));}
   const click=label=>js(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent===${JSON.stringify(label)}&&!b.disabled);if(!b)throw Error('Button unavailable: '+${JSON.stringify(label)});b.click();})()`);
@@ -186,9 +206,32 @@ async function main(){
   async function input(label,value){await js(`(()=>{const e=document.querySelector('[aria-label='+JSON.stringify(${JSON.stringify(label)})+']');if(!e)throw Error('Missing input');const proto=e.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}));})()`);}
   async function shot(name){const {cssContentSize:s}=await cdp('Page.getLayoutMetrics');const r=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:{x:0,y:0,width:Math.min(s.width,1440),height:s.height,scale:1}});fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(r.data,'base64'));}
   await cdp('Page.navigate',{url});
-  await wait('document.querySelector("header button")?.textContent==="Reload"&&document.querySelector("[aria-label=\\"C1 account opportunities\\"]")','normal signed-in synthetic page');
+  await wait('document.querySelector("header button")?.textContent==="Reload"&&document.querySelector("[aria-label=\\"C1 account opportunities\\"]")','normal signed-in synthetic page',workload?90000:10000);
   if(!r6)await wait('/Buy \\d+ shares/.test(document.body.innerText)','initial checked quantity');
   await wait('document.querySelector("header button")?.textContent==="Reload"','initial reload settled');
+  if(workload){
+   trace.activeCase='production-sized-refresh';
+   trace.accountFunction=await accountFunction.snapshot();
+   assert.equal(trace.accountFunction.initializations,1,'One account function owns the full journey');
+   assert.equal(new Set(accountFunction.proofs.map(p=>p.threadId)).size,1,'Every actual account request uses the same worker/store');
+   assert.equal(trace.accountFunction.requestCount,2,'Actual initial GET and opening POST both ran');
+   assert.equal(trace.accountFunction.F.length,1,'Completed F persisted in the shared account store');
+   assert.equal(trace.accountFunction.D.length,1,'Opening D persisted in that same store');
+   assert.equal(requests.filter(r=>r.path==='/api').length,0,'Held prices must not start full symbol event/fundamental analysis');
+   assert(requests.filter(r=>r.path==='/api/c1-stop-quote').length>=6,'All six held/Core prices use genuine verified quote handler');
+   trace.holdingQuoteDisclosure=await js('document.querySelector("[aria-label=\\"Market data freshness\\"]")?.textContent');
+   assert(!await js('document.body.innerText.includes("provider verification failed")'),'Slow unrelated event proof cannot break thin holding quotes');
+   assert(actualScreen.wire.length&&actualScreen.wire.every(row=>row.bytes<4500000),'Actual compact full-source screen wire fits existing platform body limit');
+   assert(actualScreen.wire.some(row=>row.returned>=634),'Actual screen producer handled at least634distinct dynamic peers plus its configured source');
+   assert(actualScreen.calls.filter(row=>row.endpoint==='mergers-acquisitions-latest').length===14,'One original strict4641-row global proof supplies all fresh event batches');
+   await shot('production-sized-normal-refresh');
+   const getCursor=requests.length;await control('account-failure');await click('Reload');await requestSeen(getCursor,r=>r.path==='/api/c1-account','Explicit account failure reached actual HTTP boundary');
+   await wait('document.querySelector("header button")?.textContent==="Reload"','Failed account read settles independent monitoring',90000);
+   assert(requests.slice(getCursor).some(r=>r.path==='/api/top5'&&r.finished),'Account failure cannot prevent the full monitoring request');
+   assert.equal(await js('/Buy \\d+ shares|Add \\d+ shares/.test(document.querySelector("[aria-label=\\"C1 account opportunities\\"]")?.innerText||"")'),false,'Failed/mismatched account cannot borrow prior checked capital instructions');
+   trace.cases.push({failure:'production-sized-52-record-full-source-refresh',actualHome:true,actualAccountHandler:true,actualScreenProvider:true,heldSymbols:6,fullSymbolAnalysisRequests:0,mergerProofRequests:14,wire:actualScreen.wire.map(({scan,...row})=>({...row,scan:scan?{total:scan.total,scanned:scan.completed??scan.scanned,pending:scan.pending,complete:scan.complete,evidenceComplete:scan.evidenceComplete}:null})),accountFailurePreservesMonitoring:true,noStaleCheckedBuys:true});
+   trace.status='PASS';fs.writeFileSync(path.join(out,'normal-journey.json'),JSON.stringify(trace,null,2)+'\n');console.log('PASS: actual production-sized Home/App workload, strict global proof reuse, thin quotes and safe account-failure monitoring.');return;
+  }
   if(r6){
    const buyText='/Buy \\d+ shares/.test(document.body.innerText)';
    await wait('document.body.innerText.includes("Watch")&&document.body.innerText.includes("Weekly formation or native source collection is pending")','pending source retains monitoring');
@@ -497,7 +540,9 @@ async function main(){
    await control(null);await settledReload();
    await control(null,{release:true});
    await wait(`document.querySelector('[aria-label="Verify stop now for LLL"]').closest('li').querySelector('[role="status"]')?.textContent.includes('Current price is above the recorded stops.')`,'An identical-account refresh completes one bounded fresh quote recheck');
-   assert.equal(requests.slice(refreshCursor).filter(r=>r.path==='/api/c1-stop-quote').length,2,'One new quote request follows the superseded response; no retry loop');
+   assert.equal(requests.slice(refreshCursor).filter(r=>r.path==='/api/c1-stop-quote'&&r.quotePurpose==='stop-verification').length,2,'One new quote request follows the superseded response; no retry loop');
+   assert.equal(requests.slice(refreshCursor).filter(r=>r.path==='/api/c1-stop-quote'&&r.quotePurpose==='holding-display').length,1,'The ordinary Reload adds exactly one holding-price read; it is not a stop-verification retry');
+   assert.equal(requests.slice(refreshCursor).filter(r=>r.path==='/api/c1-stop-quote').length,3,'All quote requests are accounted for by two stop checks and one ordinary holding read');
    await settledReload();
    assert(!await js(`document.querySelector('[aria-label="C1 stop verification"]').textContent.includes('Holding details changed')`),'Ordinary refresh cannot claim that holdings changed');
    assert.equal(JSON.stringify(api.fixture.account),baseline,'Refresh recovery preserves all account records');
@@ -603,8 +648,8 @@ async function main(){
    trace.activeCase='quote-body-timeout';await click('My Portfolio');await wait('document.querySelector("header button")?.textContent==="Reload"','Mobile portfolio ready');
    await control('quote-body-hold');cursor=requests.length;started=Date.now();await click('Reload');
    for(let i=0;i<200&&!state.held.length;i++)await pause(25);assert(state.held.length,'Held quote delivered headers with stalled JSON body');
-   await wait('document.querySelector("header button")?.textContent==="Reload"','15s API body deadline settles mobile portfolio',25000);
-   elapsedMs=Date.now()-started;text=await js('document.body.innerText');assert(elapsedMs>=14000&&elapsedMs<25000);
+   await wait('document.querySelector("header button")?.textContent==="Reload"','Existing12s quote/body deadline settles mobile portfolio',25000);
+   elapsedMs=Date.now()-started;text=await js('document.body.innerText');assert(elapsedMs>=11000&&elapsedMs<25000);
    assert(text.includes('provider verification failed; no new data accepted.'),'Mobile refresh has a visible bounded quote result');
    assert.equal(JSON.stringify(api.fixture.account),baseline,'Read failure cannot rewrite ownership/history');
    await control(null,{release:true});await pause(200);assert((await js('document.body.innerText')).includes('provider verification failed; no new data accepted.'),'Late body cannot overwrite failure result');
@@ -647,7 +692,7 @@ async function main(){
    trace.activeCase='frame-publication';await click('My Portfolio');await wait('document.querySelector("header button")?.textContent==="Reload"','Initial Portfolio for frame check');
    const previousPrice=await js('document.querySelector(".mobilePortfolio .portfolioItem .mobileNumbers b")?.textContent');
    await control('opening-hold',{prices:{LLL:107}});const cursor=requests.length;await click('Reload');for(let i=0;i<200&&!state.held.length;i++)await pause(25);
-   assert(state.held.length,'Matching opening review reached its delay boundary');await requestSeen(cursor,r=>r.path==='/api/performance'&&r.finished,'Current screen acquired');await requestSeen(cursor,r=>r.path==='/api'&&r.finished,'Current held quote acquired');await pause(150);
+   assert(state.held.length,'Matching opening review reached its delay boundary');await requestSeen(cursor,r=>r.path==='/api/performance'&&r.finished,'Current screen acquired');await requestSeen(cursor,r=>r.path==='/api/c1-stop-quote'&&r.finished,'Current held quote acquired');await pause(150);
    assert.equal(await js('document.querySelector(".mobilePortfolio .portfolioItem .mobileNumbers b")?.textContent'),previousPrice,'The current quote waits for the matching account/screen/opening publication');
    await control(null,{release:true});await wait('document.querySelector("header button")?.textContent==="Reload"','Complete frame settled');
    assert.equal(await js('document.querySelector(".mobilePortfolio .portfolioItem .mobileNumbers b")?.textContent'),'$107.00');assert.equal(JSON.stringify(api.fixture.account),baseline);
@@ -722,10 +767,10 @@ async function main(){
   if(actualScreen){trace.screen={sources:actualScreen.sources(),providerCalls:actualScreen.calls,conditionalWrites:actualScreen.writes,ledgerRecordCount:actualScreen.ledger()?.records.length||0,storageHash:actualScreen.storageHash(),mockedBoundaries:['provider HTTP transport','accepted book/snapshot reads','Blob memory backend'],realModules:['top5 handler','quote/fundamental/event/timing providers','scoring/selection/gates','performanceStore','performanceLedger','strongBuyPersistence']};assert(actualScreen.writes.some(row=>row.name==='screener-performance-ledger.json'),'Actual screen path persists its synthetic observation through the real performance store');}
   assert.deepEqual(trace.browserErrors,[],'Actual application rendering must recover without browser exceptions');
   trace.status='PASS';trace.browser=(await send('Browser.getVersion')).product;trace.requests=requests;fs.writeFileSync(path.join(out,'normal-journey.json'),JSON.stringify(trace,null,2)+'\n');console.log('PASS: actual Home/App normal Reload retains account and suppresses/recovers quantities across '+trace.cases.length+' HTTP failures; no automatic mutation retry or live request.');
- }finally{trace.accountRecordIdentical=accountRecordUnchanged();trace.syntheticAccountWrites=coreCash?.state.writes??api.fixture.writes;state.held.splice(0).forEach(release=>release());try{socket?.close();}catch{}await new Promise(resolve=>{if(chrome.exitCode!==null||chrome.signalCode!==null)resolve();else{chrome.once('exit',resolve);chrome.kill('SIGTERM');}});server.closeAllConnections();await new Promise(r=>server.close(r));fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});fs.writeFileSync(path.join(out,'normal-journey.json'),JSON.stringify(trace,null,2)+'\n');}
+ }finally{trace.accountRecordIdentical=accountRecordUnchanged();if(accountFunction){trace.accountFunction=await accountFunction.snapshot();trace.accountFunction.proofs=accountFunction.proofs;}trace.syntheticAccountWrites=accountFunction?trace.accountFunction.writes:coreCash?.state.writes??api.fixture.writes;state.held.splice(0).forEach(release=>release());try{socket?.close();}catch{}await new Promise(resolve=>{if(chrome.exitCode!==null||chrome.signalCode!==null)resolve();else{chrome.once('exit',resolve);chrome.kill('SIGTERM');}});server.closeAllConnections();await new Promise(r=>server.close(r));if(accountFunction)await accountFunction.close();fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});fs.writeFileSync(path.join(out,'normal-journey.json'),JSON.stringify(trace,null,2)+'\n');}
 }
 main().then(()=>{
- if(process.env.C1_NORMAL_BROWSER_CORE_CASH||process.env.C1_NORMAL_BROWSER_R6)return;
+ if(process.env.C1_NORMAL_BROWSER_CORE_CASH||process.env.C1_NORMAL_BROWSER_R6||process.env.C1_NORMAL_BROWSER_REFRESH_WORKLOAD)return;
  if(!process.env.C1_NORMAL_BROWSER_ACCOUNT_POLICY&&!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
   require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_ACCOUNT_POLICY:'1',C1_NORMAL_BROWSER_ACTUAL_SCREEN:'1',C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'account-policy-v2')},timeout:120000});
  if(!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
@@ -738,4 +783,6 @@ main().then(()=>{
   for(const order of ['receipt','projection'])require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_CORE_CASH:'1',C1_NORMAL_BROWSER_DELAYED_RECORD:order,C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'delayed-record-'+order)},timeout:120000});
  if(!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
   require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_R6:'1',C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'rank-six-active')},timeout:180000});
+ if(!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
+  require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_REFRESH_WORKLOAD:'1',C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'production-sized-refresh')},timeout:180000});
 }).catch(error=>{trace.status='FAIL';trace.failure=error.message;fs.writeFileSync(path.join(out,'normal-journey.json'),JSON.stringify(trace,null,2)+'\n');console.error(error);process.exitCode=1;});

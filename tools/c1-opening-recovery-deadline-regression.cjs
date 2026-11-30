@@ -50,10 +50,13 @@ function harness(fetcher, isCurrent = () => true) {
     elapseWithoutTimers(to) { now = to; },
   };
   const original = Object.getOwnPropertyDescriptor(global, 'performance');
-  const { setTimeout, clearTimeout } = global;
+  const { setTimeout, clearTimeout, Date: NativeDate } = global;
   Object.defineProperty(global, 'performance', {configurable:true, value:clock});
   global.setTimeout = clock.setTimeout;
   global.clearTimeout = clock.clearTimeout;
+  // Continuation uses Date.now(); its timer and elapsed clock must advance
+  // together rather than mixing a real wall tick with simulated timers.
+  global.Date = class extends NativeDate { static now() { return clock.now(); } };
   let read;
   try {
     read = createResearchModuleLoader(process.cwd()).load(file).readC1OpeningReview;
@@ -61,6 +64,7 @@ function harness(fetcher, isCurrent = () => true) {
     Object.defineProperty(global, 'performance', original);
     global.setTimeout = setTimeout;
     global.clearTimeout = clearTimeout;
+    global.Date = NativeDate;
   }
   const at = (time, action) => new Promise((resolve, reject) => {
     clock.setTimeout(() => {

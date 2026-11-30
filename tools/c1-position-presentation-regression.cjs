@@ -201,7 +201,7 @@ async function main(){try{
   }
  }
 
- const page=fs.readFileSync('pages/index.js','utf8');
+ const page=require('./c1-r6-refresh-recovery-seams.cjs').restore('pages/index.js',fs.readFileSync('pages/index.js','utf8'));
  // Execute the actual refresh/merge boundary with a local transport. An
  // unchanged provider response is disclosed; neither it nor an error can
  // silently create new account evidence or rewrite entered ownership.

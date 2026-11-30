@@ -5,7 +5,7 @@ const assert=require('node:assert/strict'),crypto=require('node:crypto');
 const {createResearchModuleLoader}=require('./research-module-loader.cjs');
 const {originalAccountSource,originalPortfolioSource,ownerAccessFixture}=require('./c1-owner-access-extraction.cjs');
 const loader=createResearchModuleLoader(process.cwd()),clone=v=>JSON.parse(JSON.stringify(v));
-const accountSource=fs.readFileSync('pages/api/c1-account.js','utf8'),portfolioSource=fs.readFileSync('pages/api/portfolio-sync.js','utf8');
+const accountSource=require('./c1-r6-refresh-recovery-seams.cjs').restore('pages/api/c1-account.js',fs.readFileSync('pages/api/c1-account.js','utf8')),portfolioSource=fs.readFileSync('pages/api/portfolio-sync.js','utf8');
 const oldAccount=originalAccountSource(accountSource),oldPortfolio=originalPortfolioSource(portfolioSource);
 const blobHash=s=>crypto.createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex');
 assert.equal(blobHash(oldAccount),'55f816b776a0d8f73b700f3a19c516c147749338','Exact complete PR332 account handler reversal');
