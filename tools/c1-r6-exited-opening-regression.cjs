@@ -40,10 +40,12 @@ async function main(){
   const saved=await api.request('POST',{operation:'record-intraday',preferSaleReceipt:true,ticket:sale,expectedRevision:account().revision});
   assert.equal(saved.status,200,saved.body.error);
  }
+ const reviewTime=api.fixture.now;
  const control=await review(),snapshot=history(),exits=['T35','T85','T20'];
  assert.equal(control.openingError,null);assert(buyOrders(control).length>0);
  assert(exits.every(s=>!control.decision.positions.some(p=>p.symbol===s)));
  revise(exits);
+ api.fixture.now=reviewTime;
  const corrected=await review();assert.equal(corrected.openingError,null);
  assert.equal(JSON.stringify(buyOrders(corrected)),JSON.stringify(buyOrders(control)),'Exact R2 order identities, shares, prices, stops and budgets');
  assert.equal(corrected.decision.actualCash,control.decision.actualCash);
