@@ -21,7 +21,7 @@ import {collectC1HoldingCoverage,missingC1HoldingPrices} from '../../lib/c1Holdi
 import {collectC1AccountOpening} from '../../lib/c1AccountOpeningProvider';
 import {prepareC1AccountExecution} from '../../lib/c1AccountExecutionView';
 import {deriveC1CompletedAccount,deriveC1AccountAnalysis,importC1PositionContext,correctC1AccountOpenedAt,reconcileC1BrokerCash,updateC1BrokerageCash,adoptC1Account,evaluateC1Account,appendC1AccountSession} from '../../lib/c1AccountService';
-import {correctC1IntradayTradeTime,correctC1IntradayTradeDetails} from '../../lib/c1IntradayActivity';
+import {recordC1IntradayActivity,correctC1IntradayTradeTime,correctC1IntradayTradeDetails} from '../../lib/c1IntradayActivity';
 import {reviewC1SaleAttribution,correctC1SaleAttribution} from '../../lib/c1SaleAttributionRecovery';
 import {applyC1SaleAttributionHold,assertC1SaleAttributionHold} from '../../lib/c1SaleAttributionHold';
 import {applyC1ApprovedAccountRepair} from '../../lib/c1ApprovedAccountRepair';
@@ -83,6 +83,24 @@ function completedAnalysisView({account,book,now,holdingReviewError=null}){
  const attributionReview=recording?reviewC1SaleAttribution({account,now}):null;
  if(attributionReview)recording.saleAttributionReview=attributionReview;
  return applyC1SaleAttributionHold({account,now,view:{decision,pendingSession:null,pendingSessions:[],intradaySession:recording,...(account.cashAccountingCorrections?{cashAccountingStatus:c1BrokerCashJournalStatus(account)}:{}),...(account.issuedC1Entries?.length?{retainedTradeSessions:c1RetainedTradeSessions({account,now})}:{}),openingPlan:null,openingError:null,manualRecommendations:buildC1ManualRecommendations({decision,now}),holdingReviewError}});
+}
+
+// An actual sale from the account's stored, already issued weekly plan can
+// be booked without preparing another market opening. Never accept a plan
+// or allocation from the request. The existing recorder validates ownership,
+// remaining quantities, order IDs, execution time and the original fill split.
+function savedWeeklySalePlan(account,ticket,now){
+ const activity=account.intradayActivity,plan=activity?.plan,context=currentC1WeeklyContext(),clock=easternMarketClock(now);
+ if(!clock?.isSessionDay||clock.minutes<570||clock.minutes>=marketSessionCloseMinutes(clock.key))return null;
+ if(!context||ticket?.side!=='sell'||ticket.recordingReason||ticket.saleSelection?.kind!=='planned'||
+    activity?.date!==clock.key||plan?.date!==activity.date||
+    plan?.providerVerified!==true||plan.recordingOnly||!plan.researchFullWeeklyConstruction?.DSeal||
+    !context.admittedOpenings.has(plan.date)||!context.discretionAllowed(plan.date))return null;
+ const ids=ticket.saleSelection.orderIds;
+ if(!Array.isArray(ids)||!ids.length||!ids.every(id=>plan.orders.some(order=>order.id===id&&
+    order.symbol===ticket.symbol&&order.side==='sell'&&!order.condition&&order.fullWeeklySale)))return null;
+ context.verifyConstruction(plan);
+ return plan;
 }
 
 // Missing daily holding prices must be verified before they can be displayed
@@ -223,7 +241,28 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
    if(operation==='prepare-execution'||operation==='record-intraday'){
     if(operation==='record-intraday')assertC1SaleAttributionHold({account:saved.record,ticket:body.ticket,now});
     account=await withCoreCashFreshness({account,key,readPortfolio});
-    account=await verifyAccountHoldingPrices({account,book,now,collectHoldings:checkedHoldings});
+    const receiptRequested=operation==='record-intraday'&&body.preferSaleReceipt===true&&body.ticket?.side==='sell'&&body.ticket.saleSelection?.kind==='planned';
+    const savedPlan=receiptRequested&&savedWeeklySalePlan(account,body.ticket,now);
+    if(savedPlan){
+     const ticket=body.ticket,activity=account.intradayActivity;
+     const sameFill=!activity.tickets.some(row=>row.id===ticket.id)&&activity.tickets.some(row=>row.side===ticket.side&&row.symbol===ticket.symbol&&
+      row.shares===ticket.shares&&row.price===ticket.price&&row.fee===ticket.fee&&Date.parse(row.executedAt)===Date.parse(ticket.executedAt));
+     if(sameFill)return res.status(422).json({error:'A matching sale is already in Saved completed trades. Check its receipt before recording another fill.'});
+     phase('saved-sale-validation');
+     const next=recordC1IntradayActivity({account,plan:savedPlan,ticket,expectedRevision:body.expectedRevision,now});
+     const view=completedAnalysisView({account:next,book,now});
+     const savedTradeTicket=view.intradaySession?.tickets.find(row=>row.id===ticket.id);
+     if(!savedTradeTicket)throw new Error('Saved trade receipt is unavailable');
+     if(next!==account){
+      phase('account-save');
+      await saveC1AccountUpdate({store:checkedStore,path,saved,account:withoutCoreCashFreshness(next,saved.record),operation,book,now});
+     }
+     return res.status(200).json({...view,savedTradeTicket,recordedFromSavedWeeklyPlan:true});
+    }
+    // No intervening closed session can need a price supplement. The normal
+    // opening path below still runs the complete account/source validation.
+    if(!receiptRequested||sourceSessionDate!==(account.records.at(-1)?.date||account.adoption.sourceSessionDate))
+     account=await verifyAccountHoldingPrices({account,book,now,collectHoldings:checkedHoldings});
     if(operation==='record-intraday'&&['owner-confirmed-completed-add','recorded-issued-buy'].includes(body.ticket?.recordingReason)){
      const record=body.ticket.recordingReason==='recorded-issued-buy'?recordC1IssuedBuy:recordC1CompletedAddRecovery;
      const next=record({account,book,ticket:body.ticket,expectedRevision:body.expectedRevision,now});
