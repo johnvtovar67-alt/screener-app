@@ -5,6 +5,23 @@ const allocationName={base:'Base',cooldown15:'15-session allocation',sector40:'4
 const completedAddReason='owner-confirmed-completed-add';
 const money=value=>Number.isFinite(value)?'$'+value.toFixed(2):'Unavailable';
 
+function tradeChoiceLabel(choice,plan,policy){
+ const retained=policy==='R6'?'Retained':'Retained C1';
+ switch(choice.kind){
+  case 'retained-sale':return retained+' sale (record only if already filled)';
+  case 'issued':return retained+' buy (record only if already filled)';
+  case 'completed-add':return 'Recover an already filled addition';
+  case 'owner-exit':return 'Other completed sale (filled)';
+  case 'stop':return (policy==='R6'?'Recorded':'C1')+' stop-triggered sale (record only if filled)';
+ }
+ const weekly=policy==='R6'&&choice.orderIds.length>0&&choice.orderIds.every(id=>{
+  const order=plan.orders.find(row=>row.id===id);
+  return order?.fullWeeklySale||order?.fullWeeklyPurchase;
+ });
+ const prefix=weekly?'Planned R6':policy==='C1'?'Planned C1':'Planned';
+ return prefix+' '+(choice.side==='sell'?'sale':'buy')+' (record only if filled)';
+}
+
 function SaleAttributionReview({review,onConfirm,busy}){
  const [confirmedId,setConfirmedId]=useState(null),[error,setError]=useState(''),[receipt,setReceipt]=useState(null);
  if(!review)return null;
@@ -117,7 +134,7 @@ export default function C1IntradayActivity({session,policy='C1',onSave,onCorrect
   <SaleAttributionReview review={session.saleAttributionReview} onConfirm={onCorrectAttribution} busy={busy}/>
   {session.recordingBlockedReason&&<p role="status">{session.recordingBlockedReason}</p>}
   <form onSubmit={submit}>
-   <label>Completed trade <select aria-label="Completed trade" value={selection} onChange={e=>{setAllocationShares({});edit(setSelection,e.target.value);}}><option value="">Select a trade</option>{choices.map(c=><option key={c.key} value={c.key}>{c.kind==='retained-sale'?(policy==='R6'?'Retained sale (record only if already filled)':'Retained C1 sale (record only if already filled)'):c.kind==='issued'?(policy==='R6'?'Retained buy (record only if already filled)':'Retained C1 buy (record only if already filled)'):c.kind==='completed-add'?'Recover an already filled addition':c.kind==='owner-exit'?'Other completed sale (filled)':c.kind==='stop'?`${policy} stop-triggered sale (record only if filled)`:c.side==='sell'?`Planned ${policy} sale (record only if filled)`:`Planned ${policy} buy (record only if filled)`}: {c.symbol}{c.kind!=='completed-add'&&<> · up to {c.shares} shares</>}</option>)}</select></label>
+   <label>Completed trade <select aria-label="Completed trade" value={selection} onChange={e=>{setAllocationShares({});edit(setSelection,e.target.value);}}><option value="">Select a trade</option>{choices.map(c=><option key={c.key} value={c.key}>{tradeChoiceLabel(c,session.plan,policy)}: {c.symbol}{c.kind!=='completed-add'&&<> · up to {c.shares} shares</>}</option>)}</select></label>
    {choice?.kind==='issued'&&<p>This buy was retained when the screener issued it. Record only the shares Schwab already filled. A retained entry remains recordable after refresh or withdrawal; it is not current permission to buy.</p>}
    <div className="inputs"><label>Shares filled<input aria-label="Shares filled" type="number" min="1" step="1" value={shares} onChange={e=>edit(setShares,e.target.value)}/></label><label>Execution price<input aria-label="Execution price" type="number" min="0" step="any" value={price} onChange={e=>edit(setPrice,e.target.value)}/></label><label>Fee ($)<input aria-label="Fee" type="number" min="0" step="any" value={fee} onChange={e=>edit(setFee,e.target.value)}/></label><label>Execution time (your local time)<input aria-label="Execution time" type="datetime-local" step="1" value={time} onChange={e=>edit(setTime,e.target.value)}/></label></div>
    {choice?.kind==='completed-add'&&<fieldset className="c1RecoveryAllocation"><legend>Where to record the added shares inside {policy}</legend><p>This only assigns the shares you already bought. It does not change earlier purchases or place another order.</p>{choice.allocations.length===1?<p>Record this addition in {allocationName[choice.allocations[0].sleeve]}, the group already holding these shares. The existing purchase date and stop are retained.</p>:<><p>The original action’s split is unavailable. Fill the three boxes below so they total <b>{shares||'the number of'} added shares</b>. Enter 0 for a group receiving none.</p><button type="button" disabled={busy||!Number.isSafeInteger(+shares)||+shares<=0} onClick={proposeAllocation}>Propose using existing holding proportions</button><p>Review the proposed split, then check the confirmation below. This is your recovery attribution, not a verified reconstruction of the original action.</p><div className="c1RecoveryFields">{choice.allocations.map(row=><label key={row.sleeve}><span>{allocationName[row.sleeve]} <small>({row.shares} shares already held)</small></span><input aria-label={`Filled shares for ${allocationName[row.sleeve]}`} type="number" min="0" step="1" value={allocationShares[row.sleeve]||''} onChange={e=>edit(setAllocationShares,{...allocationShares,[row.sleeve]:e.target.value})}/></label>)}</div></>}</fieldset>}
