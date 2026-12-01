@@ -8,7 +8,8 @@ const money=value=>Number.isFinite(value)?'$'+value.toFixed(2):'Unavailable';
 function tradeChoiceLabel(choice,plan,policy){
  const retained=policy==='R6'?'Retained':'Retained C1';
  switch(choice.kind){
-  case 'retained-sale':return retained+' sale (record only if already filled)';
+  // This recording-only choice exists only for a retained pre-R6 sale.
+  case 'retained-sale':return 'Retained C1 sale (record only if already filled)';
   case 'issued':return retained+' buy (record only if already filled)';
   case 'completed-add':return 'Recover an already filled addition';
   case 'owner-exit':return 'Other completed sale (filled)';
