@@ -244,7 +244,9 @@ async function main(){
    }
    assert.equal(requests.slice(cursor).filter(r=>r.operation==='record-intraday').length,2,'A lost reply never repeats a financial POST');
    assert(requests.slice(cursor).some(r=>r.method==='GET'&&r.path==='/api/c1-account'),'Lost reply recovered from the durable account');
-   assert.deepEqual(api.fixture.account.intradayActivity.tickets.map(t=>[t.symbol,t.shares]),[['T20',13],['T35',24],['T85',5]]);
+   const secondPost=requests.findIndex((r,i)=>i>=cursor&&r.operation==='record-intraday'),lastPost=requests.findLastIndex(r=>r.operation==='record-intraday');
+   assert.equal(requests.slice(secondPost+1,lastPost).filter(r=>r.operation==='prepare-execution').length,0,'No opening review interrupts the next sale after a recovered receipt');
+   assert.deepEqual(JSON.parse(JSON.stringify(api.fixture.account.intradayActivity.tickets.map(t=>[t.symbol,t.shares]))),[['T20',13],['T35',24],['T85',5]]);
    assert.deepEqual(trace.browserErrors,[]);
    trace.status='PASS';trace.cases.push({case:'two-saved-weekly-sales-with-lost-first-receipt',recordingPosts:2});
    console.log('PASS: actual Home recorder saved two sales, recovered a lost reply, and displayed both receipts without reposting.');

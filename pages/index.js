@@ -400,7 +400,7 @@ export default function Home(){
           // R6 still owes these sales a receipt. A normal Reload can always
           // request a fresh review. Start one automatically after the batch.
           const session=d.intradaySession;
-          const remaining=d.recordedFromSavedWeeklyPlan&&session?.plan.orders.some(order=>order.fullWeeklySale&&!order.condition&&
+          const remaining=session?.plan?.weeklyPolicy?.engine===d.decision.weeklyPolicy.contract&&session?.plan?.orders.some(order=>order.fullWeeklySale&&!order.condition&&
             order.shares>session.fills.filter(fill=>fill.orderId===order.id).reduce((sum,fill)=>sum+fill.shares,0));
           if(!remaining)void analyze(updated).catch(()=>{
             if(localStorage.getItem(SYNC_KEY)===input.key&&localStorage.getItem(KEY)===JSON.stringify(updated))
