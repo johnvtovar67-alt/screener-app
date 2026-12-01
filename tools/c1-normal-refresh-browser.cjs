@@ -247,6 +247,25 @@ async function main(){
    const secondPost=requests.findIndex((r,i)=>i>=cursor&&r.operation==='record-intraday'),lastPost=requests.findLastIndex(r=>r.operation==='record-intraday');
    assert.equal(requests.slice(secondPost+1,lastPost).filter(r=>r.operation==='prepare-execution').length,0,'No opening review interrupts the next sale after a recovered receipt');
    assert.deepEqual(JSON.parse(JSON.stringify(api.fixture.account.intradayActivity.tickets.map(t=>[t.symbol,t.shares]))),[['T20',13],['T35',24],['T85',5]]);
+   const beforeReview=state.openingReviews.length,opening=api.fixture.opening.bind(api.fixture);
+   api.fixture.opening=()=>{
+    const frame=opening();
+    for(const symbol of ['T35','T85']){
+     const native=frame.nativeQuotes.find(q=>q.symbol===symbol);
+     native.open+=.15;native.high=Math.max(native.high,native.open);
+     frame.prices.find(q=>q.symbol===symbol).open=native.open;
+    }
+    return frame;
+   };
+   await click('Reload');
+   for(let i=0;i<400&&state.openingReviews.length===beforeReview;i++)await pause(50);
+   assert(state.openingReviews.length>beforeReview,'Reload performed a new post-sale opening review');
+   assert.equal(state.openingReviews.at(-1).manualStatus,'ready');
+   assert.equal(state.openingReviews.at(-1).providerVerified,true);
+   await wait('document.querySelector("header button")?.textContent==="Reload"&&!document.querySelector("header button").disabled','post-sale review rendered');
+   assert(!await js('document.body.innerText.includes("Opening checks unavailable")'));
+   assert.equal(requests.slice(cursor).filter(r=>r.operation==='record-intraday').length,2);
+   console.log('PASS: Home Reload completed the verified opening review after corrections to both sold names.');
    assert.deepEqual(trace.browserErrors,[]);
    trace.status='PASS';trace.cases.push({case:'two-saved-weekly-sales-with-lost-first-receipt',recordingPosts:2});
    console.log('PASS: actual Home recorder saved two sales, recovered a lost reply, and displayed both receipts without reposting.');

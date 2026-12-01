@@ -1,0 +1,12 @@
+{
+  "lib/c1WeeklyEngine.js": {
+    "beforeHash": "52442b6f1d9c8aaae631d858008fcf064113ddd3",
+    "afterHash": "9edf8beb96a5a551acf51600b27ddf176deba1f8",
+    "chunks": [
+      {
+        "before": "  context.currentOpening=opening;\n  if(context.openingPending.length)return;\n  if(prior&&prior.openingPrices.some(([symbol,price])=>native.has(symbol)&&native.get(symbol).open!==price))throw new Error('A frozen opening cannot change after issuance');\n  const frozen=(prior?.openingNativeQuotes||[]).filter(row=>!native.has(row.symbol)&&!required.includes(row.symbol));\n  const frame={date:opening.date,prices:[...opening.nativeQuotes,...frozen]};context.verifiedOpeningFrames??=new WeakSet();context.verifiedOpeningFrames.add(frame);\n  bindC1WeeklyVerifiedOpening(frame);\n };\n",
+        "after": "  context.currentOpening=opening;\n  if(context.openingPending.length)return;\n  // An original holding can still be quoted after its final sale. For that\n  // exited non-target, replay the issued D observation just as when the feed\n  // omits it. All current holdings and targets still require exact live opens.\n  const archived=new Map((prior?.openingNativeQuotes||[]).map(row=>[row.symbol,row]));\n  const replayRows=new Map();\n  for(const [symbol,price] of prior?.openingPrices||[]){\n   if(!native.has(symbol)||native.get(symbol).open===price)continue;\n   const original=archived.get(symbol);\n   const sold=activity?.date===opening.date&&activity.fills.some(fill=>fill.symbol===symbol&&fill.side==='sell'&&fill.shares>0);\n   if(required.includes(symbol)||!sold||!c1WeeklyNativeQuoteValid(original,opening.date)||original.nativeUnitsQualified!==true||original.open!==price)\n    throw new Error('Opening price changed after issuance for '+symbol+'; R6 requires a matching opening reference.');\n   replayRows.set(symbol,original);\n  }\n  const frozen=[...archived.values()].filter(row=>!native.has(row.symbol)&&!required.includes(row.symbol));\n  const frame={date:opening.date,prices:[...opening.nativeQuotes.map(row=>replayRows.get(row.symbol)||row),...frozen]};context.verifiedOpeningFrames??=new WeakSet();context.verifiedOpeningFrames.add(frame);\n  bindC1WeeklyVerifiedOpening(frame);\n };\n"
+      }
+    ]
+  }
+}
