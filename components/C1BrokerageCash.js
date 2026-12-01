@@ -23,16 +23,16 @@ export default function C1BrokerageCash({decision,onSave,busy=false}){
    <button ref={updateButton} type="button" aria-expanded={expanded} aria-controls={editorId} disabled={busy||!decision} onClick={()=>setExpanded(!expanded)}>Update</button>
   </div>
   {decision?.brokerageCashObservedAt&&<p className="sub">Broker balance observed {new Date(decision.brokerageCashObservedAt).toLocaleString()} · {decision.brokerageCashCurrent?'Current':'Update required'}</p>}
-  {!decision?.brokerageCashCurrent&&<p role="status">{decision?.brokerageCashReason||'Enter a current brokerage balance before a new C1 purchase.'}</p>}
+  {!decision?.brokerageCashCurrent&&<p role="status">{decision?.brokerageCashReason||'Enter a current brokerage balance before a new purchase.'}</p>}
   <div id={editorId} className="brokerageCashEditor" hidden={!expanded}>
-   <p className="sub">Manually enter cash available to trade shown at Schwab after any account activity. C1 has no live Schwab connection. Recorded fills after this observation adjust this value once. Historical sleeve accounting is retained.</p>
+   <p className="sub">Manually enter cash available to trade shown at Schwab after any account activity. The screener has no live Schwab connection. Recorded fills after this observation adjust this value once. Historical sleeve accounting is retained.</p>
    <form className="inputs" onSubmit={submit}>
     <label>Actual brokerage cash <input ref={input} aria-label="Actual brokerage cash" type="number" min="0" step="0.01" value={balance} onChange={event=>{setBalance(event.target.value);setSaved(false);}} disabled={busy||!decision}/></label>
     <button type="submit" disabled={busy||!decision}>{busy?'Saving brokerage cash…':'Update Brokerage Cash'}</button>
    </form>
   </div>
-  {!decision&&<p role="status">Connect and load the saved C1 account to update brokerage cash.</p>}
+  {!decision&&<p role="status">Connect and load the saved account to update brokerage cash.</p>}
   {error&&<p role="alert">{error}</p>}
-  {saved&&<p role="status">Brokerage cash saved. C1 strategy accounting is unchanged.</p>}
+  {saved&&<p role="status">Brokerage cash saved. Strategy accounting is unchanged.</p>}
  </section>;
 }
