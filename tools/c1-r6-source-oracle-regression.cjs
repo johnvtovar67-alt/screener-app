@@ -10,7 +10,7 @@ for(const [archived,original]of Object.entries({'c1-account-api-41a8.js':'pages/
  assert.equal(inverse.blob(fs.readFileSync('tools/fixtures/'+archived,'utf8')),fixture.files[original].beforeHash,'Exact published reader/handler: '+archived);
 assert.equal(sha('lib/c1AccountSimulator.js'),'f03619319ea43465d2625e24866b70fffd811a8f1bfeccfa2582d7b49b6b9bd9');
 assert.equal(sha('tools/generate-c1-account-simulator.cjs'),'0ec09e5cbf339ca5407683c527c655cd59625af424f3ce5d9edf28b3dd3a5728');
-for(const generator of ['generate-c1-r6-native.cjs','generate-c1-r6-selection.cjs','generate-c1-r6-account-recovery-seams.cjs','generate-c1-r6-first-source-seams.cjs','generate-c1-r6-first-f-completion-seams.cjs'])execFileSync(process.execPath,['tools/'+generator,'--check'],{stdio:'inherit'});
+for(const generator of ['generate-c1-r6-native.cjs','generate-c1-r6-selection.cjs','generate-c1-r6-account-recovery-seams.cjs','generate-c1-r6-first-source-seams.cjs','generate-c1-r6-first-f-completion-seams.cjs','generate-c1-r6-opening-revision-seams.cjs'])execFileSync(process.execPath,['tools/'+generator,'--check'],{stdio:'inherit'});
 for(const [file,row]of Object.entries(require('./fixtures/c1-r6-native-live-transports-v1.json').files)){
  let text=recovery.restore(file,fs.readFileSync(file,'utf8'));assert.equal(createHash('sha256').update(text).digest('hex'),row.liveSHA256);
  for(const {before,after}of [...row.completeInverse].reverse()){assert.equal(text.split(after).length,2,file);text=text.replace(after,()=>before);}

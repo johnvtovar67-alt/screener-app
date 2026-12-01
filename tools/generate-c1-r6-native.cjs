@@ -102,7 +102,22 @@ for(const [file,ref] of Object.entries(proof.files)){
   once('quotes:opening.prices,\n      priorRuns:priorContext.runs,purchaseFundingIndependent','quotes:opening.prices,referenceSlippageBps:referenceOptions.base.slippageBps,\n      priorRuns:priorContext.runs,purchaseFundingIndependent');
   once('purchaseBlocks:eligibility.purchaseBlocks,purchaseEligibilityComplete','purchaseBlocks:{...fullWeeklyPermissionBlocks,...eligibility.purchaseBlocks},purchaseEligibilityComplete');
   text+="\nfunction c1R6ReferenceOptions(original,date){return c1WeeklyPolicyApplies(date)?Object.fromEntries(Object.entries(original).map(([id,config])=>[id,{...config,slippageBps:2.25}])):original;}\n";
-  text+="\nconst __c1R6OriginalProjection=projectC1AccountSession;\nprojectC1AccountSession=function(input){const context=currentC1WeeklyContext();if(!c1WeeklyPolicyApplies(input.opening?.date))return __c1R6OriginalProjection(input);const prepared=context.prepareProjection(input);return context.captureProjection(__c1R6OriginalProjection(prepared),prepared);};\n";
+  text+=String.raw`
+const __c1R6OriginalProjection=projectC1AccountSession;
+projectC1AccountSession=function(input){
+ const context=currentC1WeeklyContext();
+ if(!c1WeeklyPolicyApplies(input.opening?.date))return __c1R6OriginalProjection(input);
+ const prepared=context.prepareProjection(input);
+ let plan=context.captureProjection(__c1R6OriginalProjection(prepared),prepared);
+ // The first all-sleeve D seal completes the account-wide exit restrictions.
+ // Publish and compare only after the same original input sees that fixed D.
+ if(!prepared._weeklyPermission?.DSeal&&plan.researchFullWeeklyConstruction?.DSeal){
+  const finalized=context.prepareProjection(input);
+  plan=context.captureProjection(__c1R6OriginalProjection(finalized),finalized);
+ }
+ return plan;
+};
+`;
  }
  if(file.endsWith('/c1AccountPurchaseEligibility.js')){
   once('priorRuns=null,purchaseFundingIndependent=false}={}){','priorRuns=null,purchaseFundingIndependent=false,referenceSlippageBps=12}={}){');

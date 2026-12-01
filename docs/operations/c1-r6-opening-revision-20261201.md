@@ -1,0 +1,36 @@
+# First-opening price revision comparison
+
+The owner's December1 regular-session screen on dd014765 reports an opening
+price comparison failure in the held OKTA entry-review reason. Production
+telemetry confirms OPENING/entryReviews/reason; November30 source acquisition
+is complete321/321. The separately stale brokerage observation remains a real
+purchase restriction.
+
+The invented500-peer actual-handler reproduction uses a genuine adopted held
+target and a repeat-verified revision that preserves its recorded financial
+basis. The original projection creates the first all-sleeve D seal. The revised
+replay then sees that seal's positive-exit restrictions, changing the held
+entry-review reason even on unchanged financial inputs. The original strict
+comparison properly rejects these inconsistent contracts.
+
+Finalize the first unissued original projection once after its fixed D becomes
+available. Reprepare the original input and call the unchanged native projector
+and capture once more. Subsequent original/revised comparisons begin with the
+same D. There is no loop, changed-price acceptance exception, new reference,
+recomputed D target or financial mutation. Missing native and existing-D paths
+keep one projection. The matching generator emits the exact wrapper.
+
+Focused checks exercise initial/repeated native opening, preserved held price
+revision, overweight selected holding and no conflicting Add, immutable F/D,
+strict protected-review/quantity negatives, stale cash, missing held native and
+unverified revision rejection. All138 earlier fixture bytes and unchanged
+financial/native/price-comparator bodies remain pinned through the full dd
+source inverse. Original failed reproduction and discarded malformed fixture
+setup are preserved as preparation evidence, not evidence of market outcomes.
+
+The owner needs only normal app use after release and an actual current broker
+cash observation for purchases. No actual account/provider canary, financial
+write, new strategy run, credential/service or cron alteration is performed.
+All four exact-head and main CI jobs and READY preview/canonical production are
+required. Deployment alone does not certify authenticated current opening
+publication or private brokerage parity.

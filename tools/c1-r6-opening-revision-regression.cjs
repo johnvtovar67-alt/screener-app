@@ -1,0 +1,34 @@
+// Actual API handlers, genuine calendar, invented500-peer source/account only.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const f=require('./fixtures/c1-r6-first-source.cjs').createFirstSourceFixture();
+f.selection.book=f.original.book;
+const clone=x=>JSON.parse(JSON.stringify(x)),service=f.loader.load('lib/c1AccountService.js'),governor=f.loader.load('lib/portfolioGovernor.js'),compare=f.loader.load('lib/c1OpeningPlanComparison.js').compareC1OpeningPlans;
+const mark=f.original.input.session.prices.find(p=>p.symbol==='T496').close,checks=[];
+function create({quantity=10,revised=true,staleCash=false,missingNative=false,badRevision=false}={}){
+ const api=f.createApi(),portfolio=[{symbol:'T496',role:'Swing',shares:quantity,avgCost:mark,openedAt:f.original.date},{symbol:'CASH',role:'Swing',shares:35000-quantity*mark,avgCost:1}];
+ const account=service.adoptC1Account({portfolio,capitalRecord:{version:2,highWater:35000,portfolioSignature:governor.portfolioCompositionSignature(portfolio),reconciliationRequired:false},book:f.original.book,now:new Date(f.original.observedAt)});
+ account.brokerageCash={balance:Math.floor((35000-quantity*mark)*100)/100,observedAt:staleCash?'2026-11-30T14:30:00.000Z':'2026-12-01T14:30:00.000Z',source:'manual-broker-balance'};api.fixture.setStored(account);
+ const original=api.fixture.opening.bind(api.fixture);api.fixture.opening=()=>{const o=original();if(revised){const bar=f.original.input.session.prices.find(p=>p.symbol==='T496');o.receipt.previousAdjustedClosesUnchanged=false;o.priceBasisRevisions=[{symbol:'T496',savedClose:bar.close,rechecked:!badRevision,observedBar:{...bar,close:bar.close*.999,low:Math.min(bar.low,bar.close*.999)}}];}if(missingNative)o.nativeQuotes=o.nativeQuotes.filter(p=>p.symbol!=='T496');return o;};
+ return api;
+}
+const checked=r=>(r.body.manualRecommendations?.orders||[]).filter(o=>!o.condition),quantities=r=>checked(r).map(o=>[o.sleeve,o.symbol,o.side,o.shares,o.reason]);
+async function prepare(api){const r=await api.request('POST',{operation:'prepare-execution'});assert.equal(r.status,200,r.body.error);return r;}
+async function stableCase(options,label){
+ const api=create(options),records=JSON.stringify(api.fixture.account.records),adoption=JSON.stringify(api.fixture.account.adoption),book=JSON.stringify(f.original.book);
+ const first=await prepare(api);assert.equal(first.body.openingError,null);assert.equal(first.body.weeklyPolicy.status,'ACTIVE');const saved=clone(api.fixture.account),d=saved.weeklyState.DSeals[0],ff=saved.weeklyState.FSeals[0];assert(d&&ff);
+ const repeated=await prepare(api);assert.equal(repeated.body.openingError,null);assert.deepEqual(quantities(repeated),quantities(first));assert.equal(api.fixture.account.weeklyState.DSeals[0].fingerprint,d.fingerprint);assert.equal(api.fixture.account.weeklyState.FSeals[0].fingerprint,ff.fingerprint);
+ assert.equal(JSON.stringify(api.fixture.account.records),records);assert.equal(JSON.stringify(api.fixture.account.adoption),adoption);assert.equal(JSON.stringify(f.original.book),book);
+ const buys=new Set(checked(first).filter(o=>o.side==='buy').map(o=>o.symbol));assert(checked(first).filter(o=>o.side==='sell').every(o=>!buys.has(o.symbol)),'A positive fixed-D exit cannot conflict with a checked Buy');
+ checks.push({case:label,passed:true,checkedQuantities:quantities(first),immutableF:ff.fingerprint,immutableD:d.fingerprint});return first;
+}
+(async()=>{
+ await stableCase({revised:false},'first and repeated genuine opening have stable authority without price revisions');
+ const fresh=await stableCase({},'repeat-verified held-source correction preserves first/repeated authority, records and immutable F/D');assert(checked(fresh).some(o=>o.side==='buy'),'Fresh-cash control has checked purchases');
+ const trimmed=await stableCase({quantity:200},'overweight selected holding: exact protected-reason failure repaired, same trims and no conflicting Add');assert(checked(trimmed).some(o=>o.symbol==='T496'&&o.side==='sell'));
+ const original=trimmed.body.openingPlan;assert(original,'Actual opening plan is returned');const changed=clone(original);changed.entryReviews.push({sleeve:'base',symbol:'T496',reason:'already-held'});assert.equal(compare(original,changed).equivalent,false,'Protected held entry-review changes remain rejected');const changedQuantity=clone(original);changedQuantity.orders.find(o=>o.symbol==='T496'&&o.side==='sell'&&!o.condition).shares++;assert.equal(compare(original,changedQuantity).equivalent,false,'Changed actual sale quantities remain rejected');checks.push({case:'strict original comparator still rejects protected reason and actual quantity changes',passed:true});
+ const stale=await prepare(create({staleCash:true}));assert(!checked(stale).some(o=>o.side==='buy'));checks.push({case:'yesterday brokerage cash blocks purchases that the otherwise identical fresh-cash control offers',passed:true});
+ const staleSells=await prepare(create({quantity:200,staleCash:true}));assert(!checked(staleSells).some(o=>o.side==='buy'));assert(checked(staleSells).some(o=>o.side==='sell'));checks.push({case:'stale cash retains verified rotation sales without granting a conflicting purchase',passed:true});
+ const missingApi=create({missingNative:true}),missing=await prepare(missingApi);assert.equal(missing.body.weeklyPolicy.status,'PENDING_OPENING');assert(!checked(missing).some(o=>o.side==='buy'));assert.equal(missingApi.fixture.account.weeklyState.DSeals.length,0);checks.push({case:'missing held native evidence creates no D seal or checked Buy',passed:true});
+ const badApi=create({badRevision:true}),bad=await prepare(badApi);assert.match(bad.body.openingError,/Price revision requires review/);assert.equal(checked(bad).length,0);assert.equal(badApi.fixture.account.weeklyState.DSeals.length,0);checks.push({case:'unverified provider revision remains rejected without issued D',passed:true});
+ const out=path.resolve('work/r6-opening-revision');fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'qualification.json'),JSON.stringify({contract:'c1-r6-opening-same-D-qualification-v1',passed:true,checks,sourcePins:['lib/c1R6AccountProjection.js','tools/generate-c1-r6-native.cjs','lib/c1OpeningPriceReview.js','lib/c1OpeningPlanComparison.js'].map(file=>({file,sha256:crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')})),scope:'Actual handlers with invented500-peer source; no actual private/provider/financial write or historical strategy run.'},null,2)+'\n');console.log('PASS: '+checks.length+' actual opening revision/stability and unchanged negative guards.');
+})().catch(e=>{fs.mkdirSync('work/r6-opening-revision',{recursive:true});fs.writeFileSync('work/r6-opening-revision/failure.json',JSON.stringify({error:e.stack,checks},null,2));console.error(e.stack);process.exitCode=1;});
