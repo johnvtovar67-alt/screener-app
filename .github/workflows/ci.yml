@@ -13,8 +13,8 @@ on:
     - cron: '7 13 * * 1-5'
 
 concurrency:
-  group: screener-ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: screener-ci-${{ github.event_name }}-${{ github.ref }}-${{ github.event.schedule }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 permissions:
   contents: read
@@ -22,7 +22,7 @@ permissions:
 jobs:
   build-and-regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: ${{ github.event_name == 'schedule' && 20 || 25 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -75,4 +75,6 @@ jobs:
           path: |
             work/normal-refresh-browser/normal-journey.json
             work/normal-refresh-browser/chromium.log
+            work/normal-refresh-browser/saved-weekly-sales/normal-journey.json
+            work/normal-refresh-browser/saved-weekly-sales/chromium.log
           retention-days: 7

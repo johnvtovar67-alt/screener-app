@@ -74,8 +74,8 @@ function withCoreCashDecision(decision,account,now){
  return {...decision,brokerageCashCurrent,executableCash,brokerageCashStatus,brokerageCashReason};
 }
 
-function completedAnalysisView({account,book,now,holdingReviewError=null}){
- const analysis=deriveC1AccountAnalysis({account,book,now}),decision=withCoreCashDecision(analysis.decision,account,now);
+function completedAnalysisView({account,book,now,holdingReviewError=null,analysis=deriveC1AccountAnalysis({account,book,now})}){
+ const decision=withCoreCashDecision(analysis.decision,account,now);
  const activity=account.intradayActivity,clock=easternMarketClock(now);
  const intradaySession=activity?.date===clock?.key?{date:activity.date,revision:account.revision,plan:activity.plan,fills:activity.fills||[],tickets:activity.tickets||[],...(activity.plan.recordingOnly?{sellOnly:true}:{}),...(clock.minutes>=marketSessionCloseMinutes(clock.key)?{afterClose:true}:{})}:null;
  const available=intradaySession||(clock?.key>='2026-11-16'?c1CompletedAddRecordingSession({account,book,now}):null);
@@ -106,6 +106,10 @@ function savedWeeklySalePlan(account,ticket,now){
 // Missing daily holding prices must be verified before they can be displayed
 // as a completed close. Display reads derive these supplements in memory.
 async function verifyAccountHoldingPrices({account,book,now,collectHoldings}){
+ // With a recorded close at the tip there are no later holding prices to collect.
+ // Full source and ownership validation still runs in the account analysis.
+ const through=account.records?.at(-1)?.date||account.adoption?.sourceSessionDate;
+ if(through&&through===book.model.sessions.at(-1)?.date&&book.model.sessions.every(session=>session.date<=through))return account;
  const previous=evaluateC1Account({account,book,now});
  for(const next of book.model.sessions.filter(s=>s.date>previous.sourceSessionDate)){
   if(!missingC1HoldingPrices(previous.positions.map(p=>({...p,role:'Swing'})),next).length)continue;
@@ -126,7 +130,8 @@ async function refreshAccountInputs({account,book,now,collectHoldings,collectRan
 }
 
 async function reviewAccountHoldings({account,book,now,collectRanks}){
- const {decision}=deriveC1AccountAnalysis({account,book,now}),through=decision.sourceSessionDate;
+ const reviewedAccount=account,analysis=deriveC1AccountAnalysis({account,book,now});
+ const {decision}=analysis,through=decision.sourceSessionDate;
  const input=c1AccountBook(book,account.holdingCoverages||account.holdingCoverage),baseline=input.model.sessions.find(s=>s.date===through);
  const reviews=account.holdingRankReviews||[],existing=reviews.find(r=>r.sourceSessionDate===through);
  const symbols=decision.positions.filter(p=>p.inheritedRiskOnly&&!existing?.rows.some(r=>r.symbol===p.symbol)).map(p=>p.symbol);
@@ -146,7 +151,7 @@ async function reviewAccountHoldings({account,book,now,collectRanks}){
    holdingReviewError='Holding momentum history is unavailable; recorded prices and stops remain under review.';
   }
  }else if(symbols.length)console.warn('C1_HELD_RANK_VERIFICATION',JSON.stringify({code:'ACCOUNT_SESSION_BEHIND',stage:'account-review'}));
- return {account,holdingReviewError};
+ return {account,holdingReviewError,reviewedAccount,analysis};
 }
 
 export function createC1AccountHandler({store=storage,readPortfolio=readAdoptionPortfolio,readBook=readStoredC1DatedBook,clock=()=>new Date(),collectOpening=collectC1AccountOpening,collectHoldings=collectC1HoldingCoverage,collectRanks=collectC1HeldRankReviews,environment=process.env.VERCEL_ENV||'local',commit=process.env.VERCEL_GIT_COMMIT_SHA||'local',approvedRepairConfiguration=process.env.C1_OWNER_APPROVED_ACCOUNT_REPAIR_V1}={}){
@@ -194,7 +199,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
    phase('account-analysis');
    return await withC1WeeklyAccountResponse({account:saved?.record,book,firstSelectionSource,now,clock,res,store:checkedStore,path,saved,operation,
     reloadWinner:(account,at=now)=>completedAnalysisView({account,book,now:at})},async(weeklyAccount,res)=>{
-   let account=weeklyAccount,holdingReviewError=null;
+   let account=weeklyAccount,holdingReviewError=null,inputReview;
    if(account?.adoption?.nonCashHoldings?.length)verifyC1NonCashReceipts(account);
    let approvedAccountRepairReceipt=null,approvedRepairView=null;
    if(['refresh-analysis','prepare-execution'].includes(operation)&&environment==='production'&&approvedRepairConfiguration){
@@ -337,7 +342,10 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
      ({account,holdingReviewError}=await reviewAccountHoldings({account,book,now,collectRanks}));
      break;
     }
-    case 'refresh-account-inputs':({account,holdingReviewError}=await refreshAccountInputs({account,book,now,collectHoldings:checkedHoldings,collectRanks}));break;
+    case 'refresh-account-inputs':
+     inputReview=await refreshAccountInputs({account,book,now,collectHoldings:checkedHoldings,collectRanks});
+     ({account,holdingReviewError}=inputReview);
+     break;
     case 'record-position-context':account=importC1PositionContext({account,context:body.context,expectedRevision:body.expectedRevision,book,now});break;
     case 'correct-opening-date':account=correctC1AccountOpenedAt({account,symbol:body.symbol,openedAt:body.openedAt,expectedRevision:body.expectedRevision,book,now});break;
     case 'correct-intraday-details':account=correctC1IntradayTradeDetails({account,ticketId:body.ticketId,price:body.price,fee:body.fee,executedAt:body.executedAt,expectedRevision:body.expectedRevision,now});break;
@@ -363,7 +371,9 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
    phase('account-save');
    account=await saveC1AccountUpdate({store:checkedStore,path,saved,account,operation,context:body.context,book,now});
    phase('saved-account-analysis');
-   return res.status(200).json(completedAnalysisView({account,book,now,holdingReviewError}));
+   // Rank enrichment or a competing writer changes the account identity.
+   const analysis=inputReview?.reviewedAccount===account?inputReview.analysis:undefined;
+   return res.status(200).json(completedAnalysisView({account,book,now,holdingReviewError,analysis}));
    });
   }catch(error){
    const {status,...failure}=c1AccountApiFailure(error,{operation:stage==='approved-account-repair'?'approved-account-repair':operation,stage});

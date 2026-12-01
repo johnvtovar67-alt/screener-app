@@ -46,13 +46,13 @@ assert(start>=0&&end>start,'The actual Home PortfolioRow is available');
 const rowSource=page.slice(start,end);
 assert.equal(rowSource.split('portfolioSectorLabel({stock:s,decision:accountDecision,position,openingPlan:accountView?.openingPlan})').length,2,'Both layouts share the actual metadata helper call');
 const {c1PositionPresentation:present}=loader.load('lib/c1PositionPresentation.js');
-const {c1PlainDecisionReason,c1HoldingTiming}=loader.load('lib/c1DecisionCopy.js');
+const {accountPolicyName,accountPolicyCopy,c1PlainDecisionReason,c1HoldingTiming}=loader.load('lib/c1DecisionCopy.js');
 const {c1HoldPillLabel,c1HoldPillStyle}=loader.load('lib/c1HoldPill.js');
 class Clock extends Date{constructor(...args){super(...(args.length?args:['2026-11-20T16:00:00Z']));}static now(){return Date.parse('2026-11-20T16:00:00Z');}}
 const position=freeze({symbol:'MTD',shares:10,avgCost:100,totalCost:1000,openedAt:'2026-11-10',stops:[{sleeve:'base',shares:10,price:88}],exits:[{sleeve:'base',shares:10,reason:'recent-momentum-deterioration'}],reviewRules:[]});
 const accountView=freeze({decision:{contract:'c1-account-decision-v1',sourceSessionDate:date,current:true,revision:1,brokerageCash:600,positions:[position],stockScreen:{sourceSessionDate:date,candidates:[]}}});
 const seen={labels:[],presentations:[]};
-const scope={React,Date:Clock,accountView,manualRecommendations:accountView.manualRecommendations,stopOwnershipCurrent:true,accountHoldingMismatch:false,CASH:['CASH'],displayedPortfolioValue:2600,
+const scope={React,accountPolicyCopy,policyName:accountPolicyName(accountView.decision.weeklyPolicy?.contract),Date:Clock,accountView,manualRecommendations:accountView.manualRecommendations,stopOwnershipCurrent:true,accountHoldingMismatch:false,CASH:['CASH'],displayedPortfolioValue:2600,
  sym:s=>String(s.symbol||s.ticker||'').trim().toUpperCase(),pd:s=>({source:'c1-actual-account',action:'Hold',openedAt:s.openedAt,reason:'Fictional existing holding reason.'}),
  portfolioSectorLabel:input=>{seen.labels.push(input);return portfolioSectorLabel(input);},
  c1PositionPresentation:input=>{seen.presentations.push(input);return present(input);},

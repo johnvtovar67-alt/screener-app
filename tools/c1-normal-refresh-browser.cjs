@@ -223,12 +223,14 @@ async function main(){
   async function input(label,value){await js(`(()=>{const e=document.querySelector('[aria-label='+JSON.stringify(${JSON.stringify(label)})+']');if(!e)throw Error('Missing input');const proto=e.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}));})()`);}
   async function shot(name){const {cssContentSize:s}=await cdp('Page.getLayoutMetrics');const r=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:{x:0,y:0,width:Math.min(s.width,1440),height:s.height,scale:1}});fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(r.data,'base64'));}
   await cdp('Page.navigate',{url});
-  await wait('document.querySelector("header button")?.textContent==="Reload"&&document.querySelector("[aria-label=\\"C1 account opportunities\\"]")','normal signed-in synthetic page',workload?90000:10000);
+  const opportunitiesSelector='[aria-label="'+(r6?'R6':'C1')+' account opportunities"]';
+  await wait(`document.querySelector("header button")?.textContent==="Reload"&&document.querySelector(${JSON.stringify(opportunitiesSelector)})`,'normal signed-in synthetic page',workload?90000:10000);
   if(!r6)await wait('/Buy \\d+ shares/.test(document.body.innerText)','initial checked quantity');
   await wait('document.querySelector("header button")?.textContent==="Reload"','initial reload settled');
   if(saleRecorder){
    await click('Account settings');
    await wait('document.querySelector(".savedTrades")?.innerText.includes("Sold 13 T20")','first durable sale loaded');
+   assert(!/\bC1\b/.test(await js('document.querySelector(".c1TradeRecorder form").innerText')),'The active R6 recorder uses its current policy');
    const cursor=requests.length;
    await control(null,{advanceMs:3000});
    for(const [symbol,shares,price] of [['T35',24,196.41],['T85',5,1709.68]]){
@@ -239,8 +241,8 @@ async function main(){
     await input('Fee','0.18');
     await input('Execution time',api.fixture.now.toISOString().slice(0,19));
     await js('document.querySelector(".c1TradeRecorder form input[type=checkbox]").click()');
-    await click('Save trade and update C1');
-    await wait('[...document.querySelectorAll(".c1TradeRecorder [role=status]")].some(row=>row.textContent.includes("Saved in C1: Sold '+shares+' '+symbol+'"))','saved receipt for '+symbol,45000);
+    await click('Save completed trade');
+    await wait('[...document.querySelectorAll(".c1TradeRecorder [role=status]")].some(row=>row.textContent.includes("Trade saved: Sold '+shares+' '+symbol+'"))','saved receipt for '+symbol,45000);
    }
    assert.equal(requests.slice(cursor).filter(r=>r.operation==='record-intraday').length,2,'A lost reply never repeats a financial POST');
    assert(requests.slice(cursor).some(r=>r.method==='GET'&&r.path==='/api/c1-account'),'Lost reply recovered from the durable account');
@@ -290,7 +292,7 @@ async function main(){
    const getCursor=requests.length;await control('account-failure');await click('Reload');await requestSeen(getCursor,r=>r.path==='/api/c1-account','Explicit account failure reached actual HTTP boundary');
    await wait('document.querySelector("header button")?.textContent==="Reload"','Failed account read settles independent monitoring',90000);
    assert(requests.slice(getCursor).some(r=>r.path==='/api/top5'&&r.finished),'Account failure cannot prevent the full monitoring request');
-   assert.equal(await js('/Buy \\d+ shares|Add \\d+ shares/.test(document.querySelector("[aria-label=\\"C1 account opportunities\\"]")?.innerText||"")'),false,'Failed/mismatched account cannot borrow prior checked capital instructions');
+   assert.equal(await js('/Buy \\d+ shares|Add \\d+ shares/.test(document.querySelector("[aria-label=\\"R6 account opportunities\\"]")?.innerText||"")'),false,'Failed/mismatched account cannot borrow prior checked capital instructions');
    trace.cases.push({failure:'production-sized-52-record-full-source-refresh',actualHome:true,actualAccountHandler:true,actualScreenProvider:true,heldSymbols:6,fullSymbolAnalysisRequests:0,mergerProofRequests:14,wire:actualScreen.wire.map(({scan,...row})=>({...row,scan:scan?{total:scan.total,scanned:scan.completed??scan.scanned,pending:scan.pending,complete:scan.complete,evidenceComplete:scan.evidenceComplete}:null})),accountFailurePreservesMonitoring:true,noStaleCheckedBuys:true});
    trace.status='PASS';fs.writeFileSync(path.join(out,'normal-journey.json'),JSON.stringify(trace,null,2)+'\n');console.log('PASS: actual production-sized Home/App workload, strict global proof reuse, thin quotes and safe account-failure monitoring.');return;
   }
@@ -310,10 +312,11 @@ async function main(){
    await wait('[...document.querySelectorAll(".buyGrid article")].some(e=>e.querySelector("h3")?.textContent==="T496"&&/Add \\d+ shares/.test(e.innerText))','actual retained held Add visible in Opportunities');
    const stored=JSON.parse(JSON.stringify(api.fixture.account)),beforeShares=10;
    await click('My Portfolio');await wait('document.body.innerText.includes("T496")','activated holding display');await wait('/Add \\d+ shares/.test(document.body.innerText)','actual held Add quantity visible in Portfolio');
+   await wait(`(()=>{const panel=document.querySelector('[aria-label="R6 action summary"]');return panel&&/Add \\d+ shares/i.test(panel.innerText)&&!/\\bC1\\b/.test(panel.innerText);})()`,'settled R6 portfolio action and checked quantity');
    await click('Account settings');await wait('document.querySelector(".c1TradeRecorder")&&!document.querySelector(".c1TradeRecorder").closest("[hidden]")','actual R6 recorder');
    const option=await js('[...document.querySelector("[aria-label=\\"Completed trade\\"]").options].find(o=>o.value.includes("T496")&&/buy|add/i.test(o.textContent))?.value');assert(option,'Server checked held Add is recordable despite old six-close unavailability');
    await input('Completed trade',option);await input('Shares filled','1');await input('Execution price',String(checked.find(o=>o.symbol==='T496').estimatedPrice));await input('Fee','0.01');await control(null,{advanceMs:2000});await input('Execution time',new Date(Math.max(...api.fixture.account.issuedC1Entries.map(e=>Date.parse(e.issuedAt)))+100).toISOString().replace('Z',''));
-   await js('document.querySelector(".c1TradeRecorder form input[type=checkbox]").click()');await click('Save trade and update C1');
+   await js('document.querySelector(".c1TradeRecorder form input[type=checkbox]").click()');await click('Save completed trade');
    await wait('document.querySelector(".c1TradeRecorder")?.innerText.includes("Saved")||document.body.innerText.includes("Trade saved")','actual saved weekly Add',20000);
    assert.equal(api.fixture.account.intradayActivity.fills.reduce((n,f)=>n+f.shares,0),1);assert.equal(JSON.stringify(api.fixture.account.adoption),JSON.stringify(stored.adoption));
    await click('Back to My Portfolio');await click('Opportunities');await wait('document.querySelector("header button")?.textContent==="Reload"&&!document.querySelector("header button").disabled','normal app refresh settled');await click('Reload');await wait(buyText,'saved fill reload uses frozen D and current remaining authority',20000);

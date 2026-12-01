@@ -110,8 +110,26 @@ const overlap=({page})=>page===0?base:[base[999]];
     if(mode==='malformed')return {error:bodySecret};
    }
    return dataset.slice(page*limit,page*limit+limit);
-  }}),risk=await h.run();assert.equal(h.state(risk),'UNVERIFIED',mode+' never establishes replacement coverage');assert(mergerCalls(h).length<=24);assert.doesNotMatch(JSON.stringify(h.logs),new RegExp(secret+'|'+bodySecret+'|financialmodelingprep'));
+  }}),risk=await h.run();
+  if(mode==='overlap'){
+   assert.equal(h.state(risk),'VERIFIED_CLEAR');
+   assert.deepEqual(source(risk).partitionCoverage.pageSizes,[991,887],'An overlapping grid contributes no clearance; two other complete scans must agree');
+  }else assert.equal(h.state(risk),'UNVERIFIED',mode+' never establishes replacement coverage');
+  assert(mergerCalls(h).length<=24);assert.doesNotMatch(JSON.stringify(h.logs),new RegExp(secret+'|'+bodySecret+'|financialmodelingprep'));
  }
+ // December 1: both the default and 997-row boundaries overlapped. A target
+ // present only on a rejected page still blocks the issuer after recovery.
+ const damaged=({page,limit})=>{
+  const rows=dataset.slice(page*limit,(page+1)*limit);
+  if(page===1&&[1000,997].includes(limit)){rows[limit===1000?1:0]=dataset[limit-1];if(limit===997)rows[2]=target;}
+  return rows;
+ };
+ const recoveredTarget=harness({mergers:damaged}),targetRisk=await recoveredTarget.run();
+ assert.equal(recoveredTarget.state(targetRisk),'VERIFIED_BLOCKED');
+ assert.deepEqual(source(targetRisk).partitionCoverage.pageSizes,[991,887]);
+ const disagree=harness({mergers:args=>args.limit===887?dataset.slice(1).slice(args.page*887,(args.page+1)*887):damaged(args)});
+ assert.equal(disagree.state(await disagree.run()),'UNVERIFIED','Two complete replacement scans disagree');
+ assert(!mergerCalls(disagree).some(call=>call.limit===769),'Never vote away a conflicting complete scan');
  const inclusive=harness({mergers:({page,limit})=>dataset.slice(page*(limit-1),page*(limit-1)+limit)});assert.equal(inclusive.state(await inclusive.run()),'UNVERIFIED','Even a single boundary overlap in a replacement remains rejected');
  const secondAttempt=harness({mergers:({page,limit,calls})=>brokenGrid(calls.length===3?[target,...dataset.slice(1)]:dataset,page,limit)}),secondRisk=await secondAttempt.run();assert.equal(secondAttempt.state(secondRisk),'VERIFIED_BLOCKED','Target first observed on retry cannot disappear after replacement');
  console.log('PASS: original poisoned-cache and live-shaped inconsistent-grid failures; complete disjoint997/991 replacement equality; six target positions including omitted source record; raw multiplicity/key-order equality; four complete-set mismatches and eight coverage failures; unchanged deadlines/caps/healthy parity and private-safe diagnostics.');

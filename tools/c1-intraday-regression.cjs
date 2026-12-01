@@ -64,6 +64,14 @@ const html=renderToStaticMarkup(React.createElement(record.exports.default,{sess
 assert.equal((html.match(/Planned C1 sale \(record only if filled\): T4/g)||[]).length,1,'One broker fill form aggregates sleeve orders');
 assert.match(html,/Other completed sale \(filled\): T4/);assert.match(html,/up to 3 shares/);assert.match(html,/Save trade and update C1/);assert.match(html,/This trade has filled at Schwab/);
 assert.match(fs.readFileSync(file,'utf8'),/Saved in C1:/,'The form must show an explicit authoritative trade receipt');
+const renderWeekly=orders=>renderToStaticMarkup(React.createElement(record.exports.default,{
+ policy:'R6',session:{date:plan.date,plan:{...plan,orders},fills:[],tickets:[],revision:0},onSave(){}}));
+const inherited=renderWeekly(plan.orders);
+assert.match(inherited,/Planned sale \(record only if filled\): T4/);
+assert.doesNotMatch(inherited,/Planned R6 sale|Planned C1 sale/,'Selecting R6 does not change the source of an inherited sale');
+const weeklySale=renderWeekly(plan.orders.map(o=>o.symbol==='T4'&&o.side==='sell'&&!o.condition?{...o,fullWeeklySale:{sourceDate:baseline.date}}:o));
+assert.match(weeklySale,/Planned R6 sale \(record only if filled\): T4/);
+assert.match(weeklySale,/Save completed trade/);
 const savedHtml=renderToStaticMarkup(React.createElement(record.exports.default,{session:{date:plan.date,plan,fills:saved.intradayActivity.fills,tickets:saved.intradayActivity.tickets,revision:1},onSave(){},onCorrectDetails(){}}));
 assert.match(savedHtml,/Saved completed trades/);assert.match(savedHtml,/Sold 3 T4/);assert.match(savedHtml,/Correct details/);
 assert.match(fs.readFileSync(file,'utf8'),/Shares are locked/);assert.match(fs.readFileSync(file,'utf8'),/Save corrected details/);

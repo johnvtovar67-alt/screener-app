@@ -5,8 +5,7 @@ const {createHash}=require('node:crypto');
 const files=require('./fixtures/c1-saved-weekly-sale-inverse.json');
 const blob=text=>createHash('sha1').update('blob '+Buffer.byteLength(text)+'\0').update(text).digest('hex');
 
-function restore(file,source){
- const pin=files[file]||require('./fixtures/c1-r6-exited-opening-inverse.json')[file];
+function undo(file,source,pin){
  if(!pin||blob(source)!==pin.afterHash)return source;
  for(const {before,after} of [...pin.chunks].reverse()){
   assert.equal(source.split(after).length,2);
@@ -14,5 +13,9 @@ function restore(file,source){
  }
  assert.equal(blob(source),pin.beforeHash,file);
  return source;
+}
+function restore(file,source){
+ source=undo(file,source,require('./fixtures/c1-r6-preopen-hardening-inverse.json')[file]);
+ return undo(file,source,files[file]||require('./fixtures/c1-r6-exited-opening-inverse.json')[file]);
 }
 module.exports={restore};
