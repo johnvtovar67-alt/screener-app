@@ -10,6 +10,19 @@ async arguments, synchronous cwd and nonzero exit behavior on LinuxNode24.
 No Windows execution claim, forced upgrade, audit bypass or shared dependency
 installation is used. Fresh head/main gates remain required.
 
+Head1e642e6 completed289/291 regressions; all three browser jobs passed.
+Two provenance assertions need explicit exact inverses for this authorized
+repair. The storage test validates the complete new cross-spawn entry and
+inverts only that block before its unchanged Undici inverse and original
+released-lock hash. The current workload differs from the exact projection
+inverse baseline at exactly two response paths: intradaySession.plan and
+openingPlan researchFullWeeklyPermission.DSeal now contain the fixed D instead
+of null. Validate each complete D against construction and saved D, its F and
+source/opening dates, then null only these two fields in a comparison copy.
+Keep the original full golden hashes and all138 fixture bytes unchanged.
+Actual current response timing, wire bytes, counts, ACTIVE and F/D assertions
+remain on current source. No broad ignored-field list or assertion waiver.
+
 The owner's December1 regular-session screen on dd014765 reports an opening
 price comparison failure in the held OKTA entry-review reason. Production
 telemetry confirms OPENING/entryReviews/reason; November30 source acquisition

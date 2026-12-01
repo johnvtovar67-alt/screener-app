@@ -6,6 +6,11 @@ The exact-head release audit exposed a critical advisory in locked cross-spawn
 the compatible CommonJS 7.1.2 lock entry (version, tarball and integrity only).
 Keep the audit gate and every other package unchanged; verify its actual execa5
 parent API in isolation and rerun the required exact-head/main release jobs.
+Preserve the old storage lock and workload golden hashes with exact bounded
+test-only inverses: strictly validate/invert the full new spawn entry, and
+validate both full current permission D copies against constructed/saved D
+before nulling just those two fields in a comparison copy. Keep current source
+for workload time/bytes/behavior and all138 fixture bytes unchanged.
 The owner's normal regular-session Reload on dd014765 rejects with
 entryReviews OKTA reason despite complete November30 source. Actual500-peer
 handler reproduction with a genuine adopted overweight held target produces
