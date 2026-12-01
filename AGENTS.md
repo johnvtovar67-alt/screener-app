@@ -1,5 +1,34 @@
 # C1 operating instructions
 
+## First-opening original/revised comparison state — December 1, 2026
+The exact-head release audit exposed a critical advisory in locked cross-spawn
+7.0.6 before regressions ran. Resolve only this necessary release blocker with
+the compatible CommonJS 7.1.2 lock entry (version, tarball and integrity only).
+Keep the audit gate and every other package unchanged; verify its actual execa5
+parent API in isolation and rerun the required exact-head/main release jobs.
+Preserve the old storage lock and workload golden hashes with exact bounded
+test-only inverses: strictly validate/invert the full new spawn entry, and
+validate both full current permission D copies against constructed/saved D
+before nulling just those two fields in a comparison copy. Keep current source
+for workload time/bytes/behavior and all138 fixture bytes unchanged.
+The owner's normal regular-session Reload on dd014765 rejects with
+entryReviews OKTA reason despite complete November30 source. Actual500-peer
+handler reproduction with a genuine adopted overweight held target produces
+the same protected-reason mismatch: the original plan prepares before the
+request-local all-sleeve D seal, while the revised replay sees its completed
+exit restrictions. Finalize the first unissued original projection once under
+that same fixed D before publishing or comparing. Use the original input,
+retain all F/D/reference/quantity fingerprints and the strict held/selected
+price comparison, and do not create a recursion or retry loop. Pending native
+and already-sealed D paths retain one projection. No financial/source/date,
+cash freshness, reference-price, target/rank, stop/profit/12%, issuer/event/gap,
+integer/intent or brokerage-execution change is authorized. Yesterday's cash
+observation remains stale until a genuine new broker observation. Change only
+the generated projection wrapper and its matching generator; preserve all138
+prior fixture bytes through an exact dd inverse, and retain all four head/main
+jobs plus READY preview/production. No new research, provider/private canary,
+service, credential, deadline increase or financial validation write.
+
 ## Confirm actual first-review activity before sealing — November 30, 2026
 A bounded actual-handler reproduction on released6f718cd proves a read can seal
 the first Monday F from transient complete:true carry records while the original
