@@ -5,7 +5,7 @@ const babel=require('next/dist/compiled/babel/core');
 const modules=require('./research-module-loader.cjs').createResearchModuleLoader(process.cwd());
 const page=fs.readFileSync('pages/index.js','utf8');
 const {c1PositionPresentation}=modules.load('lib/c1PositionPresentation.js');
-const {c1PlainDecisionReason,c1CompactMomentumEvidence,c1HoldingTiming}=modules.load('lib/c1DecisionCopy.js');
+const {accountPolicyName,accountPolicyCopy,c1PlainDecisionReason,c1CompactMomentumEvidence,c1HoldingTiming}=modules.load('lib/c1DecisionCopy.js');
 assert.ok(page.includes('<th>Why / Evidence</th>')&&!page.includes('<th>Evidence</th><th>Why</th>'),'Portfolio combines the existing reason and evidence into one column');
 assert.doesNotMatch(page,/momentumEvidenceRows|momentumEvidenceBox|momentumEvidenceCompact|momentumEvidenceItem|Momentum Evidence/,'The redundant momentum summary strip must be absent');
 assert.ok(page.includes('specialSituationBadge'),'Special-situation presentation must remain available');
@@ -27,7 +27,7 @@ const holding={symbol:'AAA',role:'Swing',shares:10,avgCost:100,price:105,value:1
 function render({evidence=unavailable,action='Hold',source='c1-actual-account',mobile=false,row=holding,accountMatches=true,accountHoldingMismatch=false,resolver,current=true,date='2026-09-11',positionData={}}={}){
  const calls=[],resolved=[],position={symbol:row.symbol,momentumEvidence:evidence,action,reason:why,
   exits:['Exit candidate','Sell'].includes(action)?[{reason:'rank-deterioration'}]:[],...positionData},accountView={decision:{contract:'c1-account-decision-v1',positions:[position],current,sourceSessionDate:date}},record={exports:{}};
- const bindings={...modules.load('lib/portfolioSectorLabel.js'),...modules.load('lib/c1HoldPill.js'),accountView,manualRecommendations:accountView.manualRecommendations,accountMatches,accountHoldingMismatch,CASH:['CASH'],displayedPortfolioValue:10000,
+ const bindings={accountPolicyCopy,policyName:accountPolicyName(accountView.decision.weeklyPolicy?.contract),...modules.load('lib/portfolioSectorLabel.js'),...modules.load('lib/c1HoldPill.js'),accountView,manualRecommendations:accountView.manualRecommendations,accountMatches,accountHoldingMismatch,CASH:['CASH'],displayedPortfolioValue:10000,
   stopOwnershipCurrent:accountMatches&&!accountHoldingMismatch,stopQuoteRow:s=>s,c1PositionPresentation,c1PlainDecisionReason,c1CompactMomentumEvidence,c1HoldingTiming,stocks:[row],portfolio:[row],
   c1PortfolioMomentumEvidence:args=>{calls.push(args);const result=resolver?resolver(args):args.position?.momentumEvidence||unavailable;resolved.push(result);return result;},
   pd:()=>({action,source,reason:why,openedAt:row.openedAt}),swingTimeReview:()=>({held:500,stage:'Long Swing Review'}),holdingReason:(s,d)=>d.reason,
