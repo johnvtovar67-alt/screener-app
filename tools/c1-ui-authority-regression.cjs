@@ -23,7 +23,7 @@ assert.equal(box.decide(holding).action,'Refresh required');
 assert.equal(legacyCalls,0,'No unavailable, mismatched, stale or valid Swing account may enter the legacy engine');
 box.decide({...holding,role:'Core'});assert.equal(legacyCalls,1,'Core analysis is retained');
 const fallback=page.slice(page.indexOf('{tab==="opportunities"&&!accountView'),page.indexOf('{tab==="portfolio"&&<>'));
-assert.ok(fallback.includes('C1 analysis is unavailable'));
+assert.ok(fallback.includes('Account analysis is unavailable'));
 assert.doesNotMatch(fallback,/<Card|<OnDeck|opportunityDecision\(/,'Missing account must not show the superseded screener');
 assert.doesNotMatch(page,/over the 35% concentration review level/);
 assert.ok(page.includes('<C1BrokerageCash decision={brokerageCashDecision}'),'Brokerage cash must have a separate editor without suppressing holding decisions');

@@ -48,12 +48,18 @@ function fixture(){
  }).replace(/export const /g,'const ').replace(/export function /g,'function ')
   .replace('export default createC1AccountHandler();','globalThis.factory=createC1AccountHandler;');
  Object.assign(imports,{updateC1BrokerageCash:service.updateC1BrokerageCash,
-  evaluateC1Account:args=>state.realService?state.realService.evaluateC1Account(args):({sourceSessionDate:date,positions:[]}),
+  evaluateC1Account:args=>{
+   state.priceReplays=(state.priceReplays||0)+1;
+   return state.realService?state.realService.evaluateC1Account(args):{sourceSessionDate:date,positions:[]};
+  },
+  c1AccountBook:book=>book,c1AccountReviewBook:book=>book,missingC1HoldingPrices:()=>[],
+
   deriveC1AccountAnalysis:args=>{
+   state.reviewedRevisions=(state.reviewedRevisions||[]).concat(args.account.revision);
    if(state.analysisFailure)throw new TypeError(secret);
    if(state.realService)return state.realService.deriveC1AccountAnalysis(args);
    const {account}=args;
-   return {decision:{current:false,revision:account.revision,sourceSessionDate:date,positions:[]}};
+   return {decision:{current:false,revision:account.revision,sourceSessionDate:date,positions:state.reviewRanks?[{symbol:'AAA',inheritedRiskOnly:true}]:[]}};
   },buildC1ManualRecommendations:()=>({status:'waiting',orders:[]}),
   easternMarketClock:()=>({key:date,minutes:1020}),marketSessionCloseMinutes:()=>960,
   prepareC1AccountExecution:async()=>{if(!state.prepared)throw Error('Unexpected execution request');return state.prepared;},
@@ -67,11 +73,12 @@ function fixture(){
   store:{read:async()=>{state.reads++;if(state.readFailure)throw Error(secret);return {record:state.account,etag:'"fixture-etag"'};},
    write:async(_path,account,etag)=>{
     state.writes++;assert.equal(etag,'"fixture-etag"');
+    if(state.competingAccount){state.account=state.competingAccount;state.conflict=true;}
     if(state.conflict)throw Object.assign(Error(secret),{name:'BlobPreconditionFailedError',status:412});
     if(state.commitBeforeFailure)state.account=account;
     if(state.writeFailure)throw Error(secret);
     state.account=account;
-   }},collectOpening:never,collectHoldings:never,collectRanks:never,readPortfolio:never,
+   }},collectOpening:never,collectHoldings:never,collectRanks:async()=>({rows:[{symbol:'AAA'}],unavailable:[]}),readPortfolio:never,
  });
  return {state,async request(method='GET',body,authorized=true){
   const res={headers:{},setHeader(name,value){this.headers[name]=value;},status(status){this.statusCode=status;return this;},json(value){this.body=value;return this;}};
@@ -86,6 +93,23 @@ function fixture(){
   'Untrusted arbitrary status properties do not forge a recognized dependency failure');
  const conflict=Object.assign(Error('ETag mismatch'),{name:'BlobPreconditionFailedError',status:412});
  await assert.rejects(()=>errors.c1AccountDependency(async()=>{throw conflict;},'storage'),error=>error===conflict);
+ // A current stored account needs one review. Enrichment and a concurrent
+ // writer must both invalidate that result, even with identical revision numbers.
+ const refresh=fixture(),postInputs={operation:'refresh-account-inputs'};
+ Object.assign(refresh.state.account,{records:[],adoption:{sourceSessionDate:date}});
+ refresh.state.book={model:{sessions:[{date}]},captures:[{sessionDate:date,hash:'fixture'}]};
+ assert.equal((await refresh.request('POST',postInputs)).statusCode,200);
+ assert.equal(refresh.state.priceReplays||0,0);assert.deepEqual(refresh.state.reviewedRevisions,[0]);assert.equal(refresh.state.writes,0);
+ refresh.state.reviewRanks=true;refresh.state.reviewedRevisions=[];
+ const updated=await refresh.request('POST',postInputs);
+ assert.equal(updated.statusCode,200);assert.deepEqual(refresh.state.reviewedRevisions,[0,1]);assert.equal(updated.body.decision.revision,1);
+ refresh.state.account={...refresh.state.account,holdingRankReviews:[]};refresh.state.reviewedRevisions=[];
+ refresh.state.competingAccount={...refresh.state.account,revision:1};
+ const winner=await refresh.request('POST',postInputs);
+ assert.equal(winner.statusCode,200);assert.deepEqual(refresh.state.reviewedRevisions,[1,1]);assert.equal(winner.body.decision.revision,1);
+ refresh.state.book.model.sessions.push({date:'2026-10-26'});
+ assert.equal((await refresh.request()).statusCode,200);
+ assert.equal(refresh.state.priceReplays,1,'A later book close still takes the holding verification path');
  const f=fixture(),before=JSON.stringify(f.state.account),payload={operation:'update-brokerage-cash',brokerageCash:1500,expectedRevision:0};
  let response=await f.request('GET',undefined,false);assert.equal(response.statusCode,401);assert.equal(f.state.reads,0);
  response=await f.request();assert.equal(response.statusCode,200);assert.equal(f.state.writes,0);assert.equal(JSON.stringify(f.state.account),before);

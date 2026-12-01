@@ -53,12 +53,6 @@ jobs:
       - name: Rehearse normal account and opening recovery
         if: matrix.journey == 'normal'
         run: node tools/c1-normal-refresh-browser.cjs
-      - name: Rehearse R6 sale receipts and lost-response recovery
-        if: matrix.journey == 'normal'
-        env:
-          C1_NORMAL_BROWSER_SAVED_WEEKLY_SALE: '1'
-          C1_NORMAL_BROWSER_EVIDENCE: work/r6-sale-browser
-        run: node tools/c1-normal-refresh-browser.cjs
       - name: Rehearse actual screen provider and interrupted cash response
         if: matrix.journey == 'actual-screen'
         env:
@@ -81,6 +75,6 @@ jobs:
           path: |
             work/normal-refresh-browser/normal-journey.json
             work/normal-refresh-browser/chromium.log
-            work/r6-sale-browser/normal-journey.json
-            work/r6-sale-browser/chromium.log
+            work/normal-refresh-browser/saved-weekly-sales/normal-journey.json
+            work/normal-refresh-browser/saved-weekly-sales/chromium.log
           retention-days: 7

@@ -1,7 +1,7 @@
 {
   ".github/workflows/ci.yml": {
     "beforeHash": "9962da53317060f08e6c8022ed956ca5a5b476f2",
-    "afterHash": "72e00abdebd79495badf2179dc93eb3d8526a183",
+    "afterHash": "11ed63d854ff535bf4159fff00a0a9b0a90af8e2",
     "chunks": [
       {
         "before": "\nconcurrency:\n  group: screener-ci-${{ github.ref }}\n  cancel-in-progress: true\n\npermissions:\n",
@@ -12,12 +12,8 @@
         "after": "  build-and-regression:\n    runs-on: ubuntu-latest\n    timeout-minutes: ${{ github.event_name == 'schedule' && 20 || 25 }}\n    steps:\n      - uses: actions/checkout@v4\n"
       },
       {
-        "before": "        if: matrix.journey == 'normal'\n        run: node tools/c1-normal-refresh-browser.cjs\n      - name: Rehearse actual screen provider and interrupted cash response\n        if: matrix.journey == 'actual-screen'\n",
-        "after": "        if: matrix.journey == 'normal'\n        run: node tools/c1-normal-refresh-browser.cjs\n      - name: Rehearse R6 sale receipts and lost-response recovery\n        if: matrix.journey == 'normal'\n        env:\n          C1_NORMAL_BROWSER_SAVED_WEEKLY_SALE: '1'\n          C1_NORMAL_BROWSER_EVIDENCE: work/r6-sale-browser\n        run: node tools/c1-normal-refresh-browser.cjs\n      - name: Rehearse actual screen provider and interrupted cash response\n        if: matrix.journey == 'actual-screen'\n"
-      },
-      {
         "before": "            work/normal-refresh-browser/normal-journey.json\n            work/normal-refresh-browser/chromium.log\n          retention-days: 7\n",
-        "after": "            work/normal-refresh-browser/normal-journey.json\n            work/normal-refresh-browser/chromium.log\n            work/r6-sale-browser/normal-journey.json\n            work/r6-sale-browser/chromium.log\n          retention-days: 7\n"
+        "after": "            work/normal-refresh-browser/normal-journey.json\n            work/normal-refresh-browser/chromium.log\n            work/normal-refresh-browser/saved-weekly-sales/normal-journey.json\n            work/normal-refresh-browser/saved-weekly-sales/chromium.log\n          retention-days: 7\n"
       }
     ]
   },

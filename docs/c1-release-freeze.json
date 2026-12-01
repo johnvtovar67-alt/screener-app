@@ -271,7 +271,7 @@
     "pages/api/c1-journey-observation.js": "9f086cb1ad28fcb1cce7d6008cd6b00bc6b17b34",
     "pages/api/c1-readiness.js": "86d7d3c65ace1aa3accd6a36ece4be5c6ab45e94",
     "next.config.mjs": "8246835b23004fbeb516714d49f9329893525c67",
-    ".github/workflows/ci.yml": "72e00abdebd79495badf2179dc93eb3d8526a183",
+    ".github/workflows/ci.yml": "11ed63d854ff535bf4159fff00a0a9b0a90af8e2",
     "lib/c1StopVerification.js": "9364f4642f784aa8f0c24340b92de0ec79176173",
     "lib/c1SwingStopPolicy.js": "04017086dbcf4475703ac9577177b0719844ad9c",
     "pages/api/c1-stop-quote.js": "fe53f9ee0adf700256a8a4b70e7cdba3377823f8",

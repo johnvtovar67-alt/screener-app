@@ -68,7 +68,7 @@ async function exerciseCashEditor(decision){
  assert.deepEqual(calls,[[400.01,decision.revision]],'Save preserves the amount and expected revision arguments');
  assert.equal(editor(harness).props.hidden,true,'A confirmed save collapses the editor');
  assert.equal(updateButton(harness).props['aria-expanded'],false);
- status(harness,'Brokerage cash saved. C1 strategy accounting is unchanged.');
+ status(harness,'Brokerage cash saved. Strategy accounting is unchanged.');
  assert.match(content(harness.tree),/Schwab cash available to trade \$400\.01/);
  assert.doesNotMatch(content(harness.tree),/C1 strategy cash|Available to deploy/);
 
@@ -94,11 +94,11 @@ async function exerciseCashEditor(decision){
  assert.equal(one(pending,node=>node.type==='button'&&node.props.type==='submit'&&content(node)==='Saving brokerage cash…').props.disabled,true);
  resolveSave();await saving;pending.render({busy:false});
  assert.deepEqual(pendingCalls,[[363.36,decision.revision]]);assert.equal(editor(pending).props.hidden,true);
- status(pending,'Brokerage cash saved. C1 strategy accounting is unchanged.');
+ status(pending,'Brokerage cash saved. Strategy accounting is unchanged.');
 
  const missing=cashHarness({onSave:()=>{throw new Error('Missing account must not save');}});
  assert.equal(updateButton(missing).props.disabled,true);assert.equal(cashInput(missing,false).props.disabled,true);
- status(missing,'Connect and load the saved C1 account to update brokerage cash.');
+ status(missing,'Connect and load the saved account to update brokerage cash.');
  const stale=cashHarness({decision:{...decision,brokerageCashCurrent:false,brokerageCashReason:'Brokerage cash is from an earlier Eastern date.'},onSave:()=>{}});
  status(stale,'Brokerage cash is from an earlier Eastern date.');
  one(stale,node=>node.type==='p'&&content(node).startsWith('Broker balance observed ')&&content(node).endsWith(' · Update required'));
@@ -121,7 +121,7 @@ async function main(){
  assert.match(cash,/aria-label="Actual brokerage cash"/);assert.match(cash,/Update Brokerage Cash/);
  assert.match(cash,/aria-expanded="false"/);assert.match(cash,/hidden=""/);assert.doesNotMatch(cash,/<h2/);
  const missing=renderToStaticMarkup(React.createElement(Cash,{onSave:()=>{}}));
- assert.match(missing,/Connect and load the saved C1 account/);assert.match(missing,/<input[^>]*disabled/);assert.match(missing,/<button[^>]*disabled/);
+ assert.match(missing,/Connect and load the saved account/);assert.match(missing,/<input[^>]*disabled/);assert.match(missing,/<button[^>]*disabled/);
  assert.match(renderCash({brokerageCashCurrent:false,brokerageCashReason:'Brokerage cash is from an earlier Eastern date.'}),/Brokerage cash is from an earlier Eastern date/);
  for(const balance of [363.36,0]){
   const current={...decision,brokerageCash:balance,executableCash:balance};
