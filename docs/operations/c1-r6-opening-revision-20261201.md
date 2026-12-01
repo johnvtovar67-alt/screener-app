@@ -1,5 +1,15 @@
 # First-opening price revision comparison
 
+The first candidate cf98f909 failed the existing critical dependency audit in
+CI run46672528859 before regressions. The only dependency change is the locked
+cross-spawn7.0.6 to compatible CommonJS7.1.2, within its parent's existing
+^7.0.3 range. Its version, tarball and integrity are the only lock changes.
+Critical audit now reports zero; existing noncritical advisories remain outside
+this repair. An isolated install verifies the unchanged actual execa5 parent
+async arguments, synchronous cwd and nonzero exit behavior on LinuxNode24.
+No Windows execution claim, forced upgrade, audit bypass or shared dependency
+installation is used. Fresh head/main gates remain required.
+
 The owner's December1 regular-session screen on dd014765 reports an opening
 price comparison failure in the held OKTA entry-review reason. Production
 telemetry confirms OPENING/entryReviews/reason; November30 source acquisition

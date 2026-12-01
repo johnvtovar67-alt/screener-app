@@ -1,6 +1,11 @@
 # C1 operating instructions
 
 ## First-opening original/revised comparison state — December 1, 2026
+The exact-head release audit exposed a critical advisory in locked cross-spawn
+7.0.6 before regressions ran. Resolve only this necessary release blocker with
+the compatible CommonJS 7.1.2 lock entry (version, tarball and integrity only).
+Keep the audit gate and every other package unchanged; verify its actual execa5
+parent API in isolation and rerun the required exact-head/main release jobs.
 The owner's normal regular-session Reload on dd014765 rejects with
 entryReviews OKTA reason despite complete November30 source. Actual500-peer
 handler reproduction with a genuine adopted overweight held target produces
