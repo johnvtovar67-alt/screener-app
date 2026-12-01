@@ -228,9 +228,6 @@ async function main(){
   if(!r6)await wait('/Buy \\d+ shares/.test(document.body.innerText)','initial checked quantity');
   await wait('document.querySelector("header button")?.textContent==="Reload"','initial reload settled');
   if(saleRecorder){
-   await click('My Portfolio');
-   await wait('document.querySelector("[aria-label=\\"R6 action summary\\"]")','R6 portfolio actions');
-   assert(!/\bC1\b/.test(await js('document.querySelector("[aria-label=\\"R6 action summary\\"]").innerText')),'R6 sale scope, stops, fill instructions and remaining cash identify the right policy');
    await click('Account settings');
    await wait('document.querySelector(".savedTrades")?.innerText.includes("Sold 13 T20")','first durable sale loaded');
    assert(!/\bC1\b/.test(await js('document.querySelector(".c1TradeRecorder form").innerText')),'The active R6 recorder uses its current policy');
@@ -315,6 +312,7 @@ async function main(){
    await wait('[...document.querySelectorAll(".buyGrid article")].some(e=>e.querySelector("h3")?.textContent==="T496"&&/Add \\d+ shares/.test(e.innerText))','actual retained held Add visible in Opportunities');
    const stored=JSON.parse(JSON.stringify(api.fixture.account)),beforeShares=10;
    await click('My Portfolio');await wait('document.body.innerText.includes("T496")','activated holding display');await wait('/Add \\d+ shares/.test(document.body.innerText)','actual held Add quantity visible in Portfolio');
+   await wait(`(()=>{const panel=document.querySelector('[aria-label="R6 action summary"]');return panel&&/Add \\d+ shares/i.test(panel.innerText)&&!/\\bC1\\b/.test(panel.innerText);})()`,'settled R6 portfolio action and checked quantity');
    await click('Account settings');await wait('document.querySelector(".c1TradeRecorder")&&!document.querySelector(".c1TradeRecorder").closest("[hidden]")','actual R6 recorder');
    const option=await js('[...document.querySelector("[aria-label=\\"Completed trade\\"]").options].find(o=>o.value.includes("T496")&&/buy|add/i.test(o.textContent))?.value');assert(option,'Server checked held Add is recordable despite old six-close unavailability');
    await input('Completed trade',option);await input('Shares filled','1');await input('Execution price',String(checked.find(o=>o.symbol==='T496').estimatedPrice));await input('Fee','0.01');await control(null,{advanceMs:2000});await input('Execution time',new Date(Math.max(...api.fixture.account.issuedC1Entries.map(e=>Date.parse(e.issuedAt)))+100).toISOString().replace('Z',''));

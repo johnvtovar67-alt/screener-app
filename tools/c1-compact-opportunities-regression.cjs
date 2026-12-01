@@ -244,6 +244,11 @@ try{
  assert.match(noQuantity,/keep the proceeds unallocated pending a verified C1 Buy/);
  assert.match(noQuantity,/DELL: SELL — STOP TRIGGERED/);assert.match(noQuantity,/Recorded holding: 10 shares/);assert.match(noQuantity,/Verify the exit quantity against the recorded sleeve holdings/);
  assert.doesNotMatch(noQuantity,/sell \d+ shares|Buy \d+ shares|Add \d+ shares/,'A recorded signal alone cannot authorize any quantity');
+ const weeklyDecision={...mixedDecision,weeklyPolicy:{contract:'c1-r6-feasible-weekly-retain-six-v1',status:'ACTIVE'}};
+ const weeklyNoQuantity=summary(render({...noQuantityProps,decision:weeklyDecision,executionDecision:weeklyDecision,view:'portfolio'}));
+ assert.match(weeklyNoQuantity,/R6 action summary/);assert.match(weeklyNoQuantity,/pending a verified R6 Buy/);
+ assert.match(weeklyNoQuantity,/DELL: SELL — STOP TRIGGERED/);assert.match(weeklyNoQuantity,/Recorded holding: 10 shares/);
+ assert.doesNotMatch(weeklyNoQuantity,/\bC1\b|sell \d+ shares|Buy \d+ shares|Add \d+ shares/);
  const duplicatedStopDecision={...mixedDecision,positions:[{...stopRow,stops:[{price:468.85},{price:468.85}]}]};
  const duplicateStops=summary(render({...noQuantityProps,decision:duplicatedStopDecision,executionDecision:duplicatedStopDecision,view:'portfolio'}));
  assert.equal((duplicateStops.match(/\$468\.85/g)||[]).length,1,'Repeated recorded sleeve stops display the original level once');
