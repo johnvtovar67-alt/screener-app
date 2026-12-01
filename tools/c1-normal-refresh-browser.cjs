@@ -20,7 +20,8 @@ async function main(){
  await new Promise((resolve,reject)=>w.webpack({mode:'development',target:'web',devtool:false,plugins,entry:path.resolve('tools/fixtures/c1-normal-refresh-browser.jsx'),output:{path:out,filename:'client.js'},resolve:{modules:[path.join(root,'node_modules')],alias:{'@babel/runtime':path.join(path.dirname(require.resolve('next/package.json')),'dist/compiled/@babel/runtime')}},module:{rules:[{test:/\.jsx?$/,exclude:/node_modules/,use:[{loader:path.join(root,'tools/fixtures/c1-normal-refresh-babel-loader.cjs')},{loader:path.join(root,'tools/fixtures/c1-normal-refresh-quote-role-loader.cjs')}]},{test:/\.css$/,type:'asset/source'}]}}).run((error,stats)=>error?reject(error):stats.hasErrors()?reject(Error(stats.toString({all:false,errors:true}))):resolve()));
  const workload=process.env.C1_NORMAL_BROWSER_REFRESH_WORKLOAD==='1';
  const firstSourceMode=process.env.C1_NORMAL_BROWSER_FIRST_SOURCE==='1';
- const r6=process.env.C1_NORMAL_BROWSER_R6==='1'||workload||firstSourceMode;
+ const saleRecorder=process.env.C1_NORMAL_BROWSER_SAVED_WEEKLY_SALE==='1';
+ const r6=process.env.C1_NORMAL_BROWSER_R6==='1'||workload||firstSourceMode||saleRecorder;
  const sourceGate=process.env.C1_NORMAL_BROWSER_SOURCE_GATE==='1';
  const accountPolicy=process.env.C1_NORMAL_BROWSER_ACCOUNT_POLICY==='1';
  const qualified=process.env.C1_NORMAL_BROWSER_QUALIFIED==='1'||sourceGate||accountPolicy;
@@ -42,7 +43,8 @@ async function main(){
  if(firstFixture)await firstFixture.produce();
  const firstApi=firstFixture?.createApi();
  if(firstApi)firstApi.fixture.setSourcePending=value=>{firstFixture.selection.value=value?null:firstFixture.data.get(firstFixture.firstPath).record;};
- const api=firstApi||(workload?require('./fixtures/c1-r6-refresh-workload.cjs').createR6RefreshWorkload({heldQuoteCount:6}):r6?require('./fixtures/c1-r6-live-workflow-api.cjs').createR6WorkflowApi():null)||coreApi||createWorkflowApi('buy',qualified?{baselineDate:accountPolicy?'2026-11-10':'2026-11-09',portfolio:[{symbol:'CASH',role:'Swing',shares:100000,avgCost:1}],...(accountPolicy?{collectOpening:async()=>{
+ const saleApi=saleRecorder?(await require('./c1-saved-weekly-sale-regression.cjs').fixture()).api:null;
+ const api=saleApi||firstApi||(workload?require('./fixtures/c1-r6-refresh-workload.cjs').createR6RefreshWorkload({heldQuoteCount:6}):r6?require('./fixtures/c1-r6-live-workflow-api.cjs').createR6WorkflowApi():null)||coreApi||createWorkflowApi('buy',qualified?{baselineDate:accountPolicy?'2026-11-10':'2026-11-09',portfolio:[{symbol:'CASH',role:'Swing',shares:100000,avgCost:1}],...(accountPolicy?{collectOpening:async()=>{
   const opening=api.fixture.opening();
   if(!accountPolicyRevisionInjected){
    accountPolicyRevisionInjected=true;const bar=api.fixture.book.model.sessions.at(-1).prices.find(row=>row.symbol==='X20');
@@ -84,6 +86,16 @@ async function main(){
   const json=(data,status=200)=>{if(entry){entry.status=status;entry.bytes=Buffer.byteLength(JSON.stringify(data));entry.quoteStatus=data.stock?.quoteVerification?.status;entry.code=data.code||null;}res.writeHead(status,{'content-type':'application/json','x-fixture-clock':api.fixture.now.toISOString()});res.end(JSON.stringify(data));};
   if(url.pathname==='/__control'){if(accountFunction)await accountFunction.control(body);if(r6&&Object.hasOwn(body,'weeklySourcePending'))api.fixture.setSourcePending(body.weeklySourcePending);if(Object.hasOwn(body,'eventEvidenceUnavailable'))api.fixture.setEventEvidence(body.eventEvidenceUnavailable?[]:null);state.fail=body.fail;if(Object.hasOwn(body,'shadowOwnership'))state.shadowOwnership=body.shadowOwnership;if(body.now)api.fixture.now=new Date(body.now);if(body.publishNext){const session=api.fixture.sessions[221];assert.equal(session.date,'2026-10-30');api.fixture.book.model.sessions.push(session);api.fixture.book.captures.push({sessionDate:session.date,hash:'synthetic-workflow:'+session.date,observedAt:session.decisionAt});}if(body.versionCommit)state.versionCommit=body.versionCommit;if(body.advanceMs)api.fixture.now=new Date(api.fixture.now.getTime()+body.advanceMs);if(actualScreen){actualScreen.state.mode=['provider-outage','provider-invalid-json','quote-malformed'].includes(body.fail)?body.fail:null;if(body.resetScreen||body.expireScreen)actualScreen.expire();if(body.resetScreen)actualScreen.resetRuntime();}if(body.prices)for(const [symbol,value]of Object.entries(body.prices))api.fixture.setQuote(symbol,value);if(body.release)state.held.splice(0).forEach(release=>release());return json({ok:true});}
   if(url.pathname.startsWith('/api')){const record={path:url.pathname,method:req.method,operation:body?.operation||null,review:url.searchParams.get('review'),symbol:url.searchParams.get('symbol'),quotePurpose:['holding-display','stop-verification'].includes(req.headers['x-fixture-quote-purpose'])?req.headers['x-fixture-quote-purpose']:null,finished:false,startedAt:performance.now(),wallTime:Date.now()};entry=record;requests.push(record);res.on('finish',()=>{record.finished=true;record.finishedAt=performance.now();});}
+  if(saleRecorder&&url.pathname==='/api/c1-account'&&body?.operation==='record-intraday'){
+   const result=await api.request(req.method,body,req.headers.authorization==='Bearer '+syncKey);
+   assert.equal(result.status,200,result.body.error);
+   assert.equal(result.body.recordedFromSavedWeeklyPlan,true);
+   if(body.ticket.symbol==='T35'){
+    // The financial write has completed; corrupt only delivery of its receipt.
+    res.writeHead(200,{'content-type':'application/json'});res.end('{"decision":');return;
+   }
+   return json(result.body,result.status);
+  }
   if(delayedRecord&&url.pathname==='/api/c1-account'&&body?.operation==='record-intraday'){
    const mode=state.fail,result=await api.request(req.method,body,req.headers.authorization==='Bearer '+syncKey);
    assert.equal(result.status,200,JSON.stringify(result.body));
@@ -214,6 +226,30 @@ async function main(){
   await wait('document.querySelector("header button")?.textContent==="Reload"&&document.querySelector("[aria-label=\\"C1 account opportunities\\"]")','normal signed-in synthetic page',workload?90000:10000);
   if(!r6)await wait('/Buy \\d+ shares/.test(document.body.innerText)','initial checked quantity');
   await wait('document.querySelector("header button")?.textContent==="Reload"','initial reload settled');
+  if(saleRecorder){
+   await click('Account settings');
+   await wait('document.querySelector(".savedTrades")?.innerText.includes("Sold 13 T20")','first durable sale loaded');
+   const cursor=requests.length;
+   await control(null,{advanceMs:3000});
+   for(const [symbol,shares,price] of [['T35',24,196.41],['T85',5,1709.68]]){
+    await wait('!document.querySelector(".c1TradeRecorder select").disabled','recorder available');
+    await input('Completed trade','planned:sell:'+symbol);
+    await input('Shares filled',String(shares));
+    await input('Execution price',String(price));
+    await input('Fee','0.18');
+    await input('Execution time',api.fixture.now.toISOString().slice(0,19));
+    await js('document.querySelector(".c1TradeRecorder form input[type=checkbox]").click()');
+    await click('Save trade and update C1');
+    await wait('[...document.querySelectorAll(".c1TradeRecorder [role=status]")].some(row=>row.textContent.includes("Saved in C1: Sold '+shares+' '+symbol+'"))','saved receipt for '+symbol,45000);
+   }
+   assert.equal(requests.slice(cursor).filter(r=>r.operation==='record-intraday').length,2,'A lost reply never repeats a financial POST');
+   assert(requests.slice(cursor).some(r=>r.method==='GET'&&r.path==='/api/c1-account'),'Lost reply recovered from the durable account');
+   assert.deepEqual(api.fixture.account.intradayActivity.tickets.map(t=>[t.symbol,t.shares]),[['T20',13],['T35',24],['T85',5]]);
+   assert.deepEqual(trace.browserErrors,[]);
+   trace.status='PASS';trace.cases.push({case:'two-saved-weekly-sales-with-lost-first-receipt',recordingPosts:2});
+   console.log('PASS: actual Home recorder saved two sales, recovered a lost reply, and displayed both receipts without reposting.');
+   return;
+  }
   if(workload){
    trace.activeCase='production-sized-refresh';
    trace.accountFunction=await accountFunction.snapshot();
@@ -778,7 +814,7 @@ async function main(){
  }finally{trace.accountRecordIdentical=accountRecordUnchanged();if(accountFunction){trace.accountFunction=await accountFunction.snapshot();trace.accountFunction.proofs=accountFunction.proofs;}trace.syntheticAccountWrites=accountFunction?trace.accountFunction.writes:coreCash?.state.writes??api.fixture.writes;state.held.splice(0).forEach(release=>release());try{socket?.close();}catch{}await new Promise(resolve=>{if(chrome.exitCode!==null||chrome.signalCode!==null)resolve();else{chrome.once('exit',resolve);chrome.kill('SIGTERM');}});server.closeAllConnections();await new Promise(r=>server.close(r));if(accountFunction)await accountFunction.close();fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});fs.writeFileSync(path.join(out,'normal-journey.json'),JSON.stringify(trace,null,2)+'\n');}
 }
 main().then(()=>{
- if(process.env.C1_NORMAL_BROWSER_CORE_CASH||process.env.C1_NORMAL_BROWSER_R6||process.env.C1_NORMAL_BROWSER_FIRST_SOURCE||process.env.C1_NORMAL_BROWSER_REFRESH_WORKLOAD)return;
+ if(process.env.C1_NORMAL_BROWSER_SAVED_WEEKLY_SALE||process.env.C1_NORMAL_BROWSER_CORE_CASH||process.env.C1_NORMAL_BROWSER_R6||process.env.C1_NORMAL_BROWSER_FIRST_SOURCE||process.env.C1_NORMAL_BROWSER_REFRESH_WORKLOAD)return;
  if(!process.env.C1_NORMAL_BROWSER_ACCOUNT_POLICY&&!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
   require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_ACCOUNT_POLICY:'1',C1_NORMAL_BROWSER_ACTUAL_SCREEN:'1',C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'account-policy-v2')},timeout:120000});
  if(!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
@@ -791,6 +827,8 @@ main().then(()=>{
   for(const order of ['receipt','projection'])require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_CORE_CASH:'1',C1_NORMAL_BROWSER_DELAYED_RECORD:order,C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'delayed-record-'+order)},timeout:120000});
  if(!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
   require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_R6:'1',C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'rank-six-active')},timeout:180000});
+ if(!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
+  require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_SAVED_WEEKLY_SALE:'1',C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'saved-weekly-sales')},timeout:180000});
  if(!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
   require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_FIRST_SOURCE:'1',C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'rank-six-first-source')},timeout:180000});
  if(!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)

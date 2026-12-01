@@ -225,7 +225,8 @@ export default function Home(){
         }
         if(r.status===404&&!body){observeStopOwnership(null);publish({view:null,absent:true,verified:false});return null;}
         if([401,403].includes(r.status)){observeStopOwnership(null);publish({view:null,absent:false,verified:false});}
-        throw new Error(recovered?'Your saved account was reloaded. Please retry the change.':r.status===409&&body?.operation==='update-brokerage-cash'?'The saved account changed. Reload before updating brokerage cash.':d.error||"C1 account refresh failed.");
+        const failure=new Error(recovered?'Your saved account was reloaded. Please retry the change.':r.status===409&&body?.operation==='update-brokerage-cash'?'The saved account changed. Reload before updating brokerage cash.':d.error||"C1 account refresh failed.");
+        failure.uncertainTradeWrite=r.status>=500&&body?.operation==='record-intraday';throw failure;
       }
       observeStopOwnership(d.decision);
       if(c1ApprovedRepairReceipt(d)){
@@ -333,7 +334,7 @@ export default function Home(){
     return {key:localStorage.getItem(SYNC_KEY),signature:localStorage.getItem(KEY)||'[]',revision:syncRevision.current};
   }
 
-  async function syncC1RecordedPortfolio(decision,input,accountOwner){
+  async function syncC1RecordedPortfolio(decision,input,accountOwner,afterSync){
     const queue=syncQueue.current;
     await queue;
     const isCurrent=()=>input.key&&input.key===localStorage.getItem(SYNC_KEY)&&accountOwner===accountRequestId.current;
@@ -359,7 +360,10 @@ export default function Home(){
     const updatedSignature=JSON.stringify(updated);
     localStorage.setItem(KEY,updatedSignature);setPortfolio(updated);setResults([]);setAnalysisCapitalReady(false);
     const synced=await pushCloudPortfolio(updated,input.key,revision.c1ControlState,{revision,isCurrent});
-    if(synced&&isCurrent()&&localStorage.getItem(KEY)===updatedSignature)await analyze(updated);
+    if(synced&&isCurrent()&&localStorage.getItem(KEY)===updatedSignature){
+      if(afterSync)afterSync(updated);
+      else await analyze(updated);
+    }
     return synced;
   }
 
@@ -375,14 +379,35 @@ export default function Home(){
   async function saveC1Intraday(ticket,expectedRevision){
     setAccountBusy(true);setErr('');
     try{
-      const input=captureC1PortfolioInput(),request=refreshC1Account({operation:'record-intraday',ticket,expectedRevision});
-      const accountOwner=accountRequestId.current,d=await request;
+      const input=captureC1PortfolioInput(),plannedSale=ticket.side==='sell'&&ticket.saleSelection?.kind==='planned';
+      const request=refreshC1Account({operation:'record-intraday',ticket,expectedRevision,...(plannedSale?{preferSaleReceipt:true}:{})});
+      let accountOwner=accountRequestId.current,d;
+      try{d=await request;}catch(error){
+        // An interrupted reply can follow a committed write. Only read the
+        // same account and accept its exact ticket. Never replay the POST.
+        const uncertain=error.uncertainTradeWrite||error.code==='FINANCIAL_REQUEST_UNCONFIRMED'||error.name==='TypeError'||String(error.code||'').startsWith('ACCOUNT_RESPONSE_');
+        if(!plannedSale||!uncertain||accountOwner!==accountRequestId.current||input.key!==localStorage.getItem(SYNC_KEY))throw error;
+        const read=refreshC1Account();accountOwner=accountRequestId.current;
+        d=await read;
+        if(!d?.intradaySession?.tickets.some(row=>row.id===ticket.id&&JSON.stringify(row)===JSON.stringify(ticket)))throw error;
+      }
       if(!d)throw new Error('Trade save was interrupted. Reload the saved account before retrying.');
       const savedTicket=d.savedTradeTicket||d.intradaySession?.tickets?.find(row=>row.id===ticket.id);
       if(!savedTicket)throw new Error('C1 did not confirm the trade was retained. Reload the saved account before retrying.');
       let warning='';
       try{
-        if(!await syncC1RecordedPortfolio(d.decision,input,accountOwner))warning='The trade is saved. Portfolio sync needs a retry; do not enter this trade again.';
+        const afterSync=plannedSale&&d.decision.weeklyPolicy?updated=>{
+          // R6 still owes these sales a receipt. A normal Reload can always
+          // request a fresh review. Start one automatically after the batch.
+          const session=d.intradaySession;
+          const remaining=d.recordedFromSavedWeeklyPlan&&session?.plan.orders.some(order=>order.fullWeeklySale&&!order.condition&&
+            order.shares>session.fills.filter(fill=>fill.orderId===order.id).reduce((sum,fill)=>sum+fill.shares,0));
+          if(!remaining)void analyze(updated).catch(()=>{
+            if(localStorage.getItem(SYNC_KEY)===input.key&&localStorage.getItem(KEY)===JSON.stringify(updated))
+              setErr('Trade saved. Reload to refresh recommendations.');
+          });
+        }:null;
+        if(!await syncC1RecordedPortfolio(d.decision,input,accountOwner,afterSync))warning='The trade is saved. Portfolio sync needs a retry; do not enter this trade again.';
       }catch(error){warning='The trade is saved. Account analysis needs a refresh; do not enter this trade again.';}
       if(warning)setErr(warning);
       return {view:d,ticket:savedTicket,warning};
