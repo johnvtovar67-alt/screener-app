@@ -604,7 +604,17 @@ export default function Home(){
       if(requestId===screenRequestId.current)view.setResults(prior=>holdings.map(p=>holdingQuoteRow(p,quoteRows.get(sym(p)),prior.find(row=>sym(row)===sym(p)))));
       return {holdings,quoteRows};
     })():null;
-    let openingReview=null,portfolioPrepared=false;
+    let openingReview=null,portfolioPrepared=false,account=null;
+    let portfolioAttempted=false;
+    async function preparePortfolio(account,screen,screenError=null){
+      if(portfolioAttempted||t!=='opportunities'||account?.decision?.weeklyPolicy?.contract!=='c1-r6-feasible-weekly-retain-six-v1')return;
+      portfolioAttempted=true;
+      const held=await holdingQuotes;
+      if(!held||requestId!==screenRequestId.current||accountOwner!==accountRequestId.current)return;
+      const entered=account.decision.nonCashAdoptions?.length?resolveC1NonCashPortfolio(held.holdings,account.decision):held.holdings;
+      await analyze(entered,{shared:{requestId,frame,accountOwner,account,screen,screenError,quoteRows:held.quoteRows}});
+      portfolioPrepared=true;
+    }
     // Candidate names affect transport coverage only. Continuations can include
     // the freshly read account without blocking initial market monitoring.
     let monitoringSymbols=(accountView?.decision?.stockScreen?.candidates||[]).map(row=>row.symbol);
@@ -613,7 +623,6 @@ export default function Home(){
     try{
       const accountRequest=t==="opportunities"?refreshC1Account(null,{sharedReview:true,publish:accountPublish,publishPortfolio:portfolioPublish}):null;
       if(t==="opportunities")accountOwner=accountRequestId.current;
-      let account=null;
       try{account=await accountRequest;}catch(error){if(requestId!==screenRequestId.current)return;view.setErr(error.message);}
       if(account)monitoringSymbols=(account.decision?.stockScreen?.candidates||[]).map(row=>row.symbol);
       if(requestId!==screenRequestId.current)return;
@@ -632,17 +641,11 @@ export default function Home(){
       if(account&&screenSymbols.some(symbol=>!(d.stocks||[]).some(row=>sym(row)===symbol)))
         d=await fetchScreen(t,verificationPass+1,{screenSymbols,isCurrent:()=>requestId===screenRequestId.current&&(accountOwner===null||accountOwner===accountRequestId.current)});
       if(requestId!==screenRequestId.current)return;
-      if(t==='opportunities'&&account?.decision?.weeklyPolicy?.contract==='c1-r6-feasible-weekly-retain-six-v1'){
-        const held=await holdingQuotes;
-        if(!held||requestId!==screenRequestId.current||accountOwner!==accountRequestId.current)return;
-        const entered=account.decision.nonCashAdoptions?.length?resolveC1NonCashPortfolio(held.holdings,account.decision):held.holdings;
-        await analyze(entered,{shared:{requestId,frame,accountOwner,account,screen:d,quoteRows:held.quoteRows}});
-        portfolioPrepared=true;
-      }
+      await preparePortfolio(account,d);
       const health=screenHealth(d.meta,d.performance);
       if(t==="opportunities"){if(!portfolioPrepared)view.setStocks(d.stocks||[]);view.setFeedHealth(health);view.setMarketScope(d.meta||null);view.setMarketRadar((d.meta?.marketCycleRadar?.length?d.meta.marketCycleRadar:(d.themeLeadership||[])).slice(0,6));}else{view.setThemeStocks(d.stocks||[]);view.setThemeFeedHealth(health);}
       const asOf=new Date(d.meta?.snapshotAsOf||Date.now());view.setLastUpdated(Number.isFinite(asOf.getTime())?asOf:new Date());
-    }catch(e){if(requestId!==screenRequestId.current)return;view.setErr(e.message);if(t==="opportunities"){view.setStocks(pausePriorRows);view.setFeedHealth(h=>({...h,status:"unavailable"}));}else{view.setThemeStocks(pausePriorRows);view.setThemeFeedHealth(h=>({...h,status:"unavailable"}));}}
+    }catch(e){if(requestId!==screenRequestId.current)return;await preparePortfolio(account,null,e);view.setErr(e.message);if(t==="opportunities"){view.setStocks(pausePriorRows);view.setFeedHealth(h=>({...h,status:"unavailable"}));}else{view.setThemeStocks(pausePriorRows);view.setThemeFeedHealth(h=>({...h,status:"unavailable"}));}}
     finally{await Promise.allSettled([holdingQuotes,openingReview]);const remaining=650-(Date.now()-started);if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));if(requestId===screenRequestId.current){const published=frame.publish();setReloading(false);if(published){setApplicationRefreshAt(new Date());if(portfolioPrepared){
           openedTabs.current.add('portfolio');
           if(Number.isFinite(startedAt))requestAnimationFrame(()=>requestAnimationFrame(()=>{
@@ -813,7 +816,7 @@ export default function Home(){
     if(!shared){setLoading(true);setReloading(false);setErr("");setAnalysisCapitalReady(false);}
     try{
       let freshAccount=shared?.account||null,accountRefreshFailed=false;if(!shared)try{const accountRequest=refreshC1Account({operation:'refresh-account-inputs'},{publish:accountPublish,publishPortfolio:portfolioPublish});accountOwner=accountRequestId.current;freshAccount=await accountRequest;if(requestId!==screenRequestId.current)return;accountRefreshFailed=freshAccount===undefined;if(freshAccount)openingReview=prepareC1Execution(freshAccount,{publish:accountPublish});}catch(e){if(requestId!==screenRequestId.current)return;accountRefreshFailed=true;view.setErr(e.message);}if(freshAccount?.decision?.nonCashAdoptions?.length)analysisPortfolio=resolveC1NonCashPortfolio(analysisPortfolio,freshAccount.decision);view.setAnalysisCapitalReady(false);view.setHoldingsComparison(null);const rows=[];let snapshot=[],performance=[],timingBySymbol=new Map(),screenLive=false,screenLoaded=false,currentProductionPolicy={};
-      try{const sd=shared?.screen||await fetchScreen("opportunities",0,{screenSymbols:freshAccount?.decision?.stockScreen?.candidates?.map(c=>c.symbol)||[],isCurrent:()=>requestId===screenRequestId.current&&(accountOwner===null||accountOwner===accountRequestId.current)});if(requestId!==screenRequestId.current)return;screenLoaded=true;snapshot=sd.stocks||[];performance=sd.performance.records;currentProductionPolicy=sd.meta?.productionPolicy||{};screenLive=!sd.meta?.clientSnapshotFallback&&String(sd.meta?.quoteFeedStatus||"live")==="live";view.setFeedHealth(screenHealth(sd.meta,sd.performance));view.setMarketScope(sd.meta||null);view.setMarketRadar((sd.meta?.marketCycleRadar?.length?sd.meta.marketCycleRadar:(sd.themeLeadership||[])).slice(0,6));}
+      try{if(shared?.screenError)throw shared.screenError;const sd=shared?.screen||await fetchScreen("opportunities",0,{screenSymbols:freshAccount?.decision?.stockScreen?.candidates?.map(c=>c.symbol)||[],isCurrent:()=>requestId===screenRequestId.current&&(accountOwner===null||accountOwner===accountRequestId.current)});if(requestId!==screenRequestId.current)return;screenLoaded=true;snapshot=sd.stocks||[];performance=sd.performance.records;currentProductionPolicy=sd.meta?.productionPolicy||{};screenLive=!sd.meta?.clientSnapshotFallback&&String(sd.meta?.quoteFeedStatus||"live")==="live";view.setFeedHealth(screenHealth(sd.meta,sd.performance));view.setMarketScope(sd.meta||null);view.setMarketRadar((sd.meta?.marketCycleRadar?.length?sd.meta.marketCycleRadar:(sd.themeLeadership||[])).slice(0,6));}
       catch(e){if(requestId!==screenRequestId.current)return;view.setErr(`Portfolio positions were analyzed, but fresh-capital allocation is paused because the broad screen failed: ${e.message}`);view.setFeedHealth(h=>({...h,status:"unavailable"}));}
       let heldTimingVerified=true;
       try{const heldSymbols=analysisPortfolio.filter(p=>role(p.symbol,p.role)==="Swing").map(p=>sym(p)).filter(s=>s&&!CASH.includes(s));if(heldSymbols.length){const tr=await fetch(`/api/entry-timing?symbols=${encodeURIComponent(heldSymbols.join(','))}`,{cache:'no-store'}),td=await tr.json();if(requestId!==screenRequestId.current)return;if(!tr.ok||!td.timing||typeof td.timing!=="object")throw new Error(td.error||"holding timing verification failed");timingBySymbol=new Map(Object.entries(td.timing));heldTimingVerified=heldSymbols.every(symbol=>timingBySymbol.has(symbol));if(!heldTimingVerified)throw new Error("holding timing verification was incomplete");}}catch(e){if(requestId!==screenRequestId.current)return;heldTimingVerified=false;screenLive=false;view.setErr(`Portfolio positions remain visible, but all capital actions are paused because held-position verification failed: ${e.message}`);}

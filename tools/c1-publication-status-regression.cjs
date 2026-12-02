@@ -85,7 +85,7 @@ const FixedDate=class extends Date{constructor(...args){super(...(args.length?ar
 const earlierResponse={decision:{sourceSessionDate:'2026-11-02',current:false,updateReason:'Confirm completed-session activity in Account settings.'}},earlierBefore=JSON.stringify(earlierResponse);
 const unknown=classifyHome(earlierResponse,status,FixedDate);
 assert.equal(unknown.code,'SOURCE_UNAVAILABLE');assert.equal(unknown.sourceSessionDate,null);assert.equal(unknown.analysisSessionDate,'2026-11-02');assert.equal(unknown.expectedSessionDate,'2026-11-03');assert.match(unknown.message,/unknown/);assert.doesNotMatch(unknown.message,/overdue|server update is unavailable/);assert.equal(JSON.stringify(earlierResponse),earlierBefore);
-const code=babel.transformSync('import React from "react";function Banner({tab,accountView,applicationRefreshAt,quoteRefreshStatus,publicationStatus}){return ('+expression+');}module.exports=Banner;',{
+const code=babel.transformSync('import React from "react";function Banner({tab,accountView,applicationRefreshAt,quoteRefreshStatus,publicationStatus,sharedLoadSeconds=null}){return ('+expression+');}module.exports=Banner;',{
  filename:'publication-banner-regression.jsx',babelrc:false,configFile:false,presets:[[require.resolve('next/babel'),{'preset-env':{modules:'commonjs'}}]]}).code;
 new Function('require','module','exports',code)(name=>require(name.startsWith('@babel/runtime/')?'next/dist/compiled/'+name:name),record,record.exports);
 for(const tab of ['opportunities','portfolio'])for(const width of [390,1280])for(const publicationStatus of [grace.publicationStatus,late.publicationStatus,activity,unknown]){

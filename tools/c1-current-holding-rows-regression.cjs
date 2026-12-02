@@ -25,7 +25,7 @@ async function boot(local,synced) {
     localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},
     role:(_symbol,role)=>role,winnerHistoryFor:()=>({}),setPortfolio:rows=>{entered=rows;},setSyncInput(){},setSyncKey(){},
     pullCloudPortfolio:async()=>{await gate;if(synced!==null){entered=synced;storage.set('positions',JSON.stringify(synced));}return synced!==null;},
-    load:(_tab,_pass,{pricePortfolio})=>{priced=pricePortfolio;}});
+    performance,loadAccountTabs:(_pass,pricePortfolio,startedAt)=>{assert(Number.isFinite(startedAt));priced=pricePortfolio;}});
   assert(priced,'The screen starts independently of the portfolio sync');
   finish();return {priced:JSON.parse(JSON.stringify(await priced)),entered:JSON.parse(JSON.stringify(entered))};
 }
