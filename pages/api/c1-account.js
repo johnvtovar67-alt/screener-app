@@ -58,6 +58,7 @@ async function withCoreCashFreshness({account,key,readPortfolio}){
   if(!Array.isArray(record?.portfolio))throw new Error('Saved portfolio identity unavailable');
   return record;
  },'portfolio');
+ currentC1WeeklyContext()?.observeMembershipPortfolio?.(portfolioRecord.portfolio);
  const changes=c1CoreCashChangeTimes(portfolioRecord);
  return changes.length?{...account,coreCashObservationRequired:changes}:withoutCoreCashFreshness(account);
 }
