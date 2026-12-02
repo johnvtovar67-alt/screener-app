@@ -22,8 +22,14 @@ function harness(baseline,{failure=null,hops=1,throwLogger=false}={}){
    if(failure==='transport')throw new TypeError('offline transport');
    const status=typeof failure==='number'?failure:200;
    return{ok:status>=200&&status<300,status,headers:{get:()=>failure===429?'2':null},
-    text:()=>delay(endpoint+':text',()=>{if(failure==='text')throw new Error('offline text');return 'PRIVATE_PROVIDER_SENTINEL';}),
-    json:()=>delay(endpoint+':json',()=>{
+    text:()=>{
+     if(status===200 && endpoint==='ratios-ttm-bulk')return delay(endpoint+':body',()=>{
+      if(failure==='json')throw new SyntaxError('offline JSON');
+      return JSON.stringify([{symbol:'AAA',grossProfitMarginTTM:.4,operatingProfitMarginTTM:.2,debtToEquityRatioTTM:.3}]);
+     });
+     return delay(endpoint+':text',()=>{if(failure==='text')throw new Error('offline text');return 'PRIVATE_PROVIDER_SENTINEL';});
+    },
+    json:()=>delay(endpoint+(endpoint==='ratios-ttm-bulk'?':body':':json'),()=>{
      if(failure==='json')throw new SyntaxError('offline JSON');
      if(failure==='malformed')return{malformed:true};
      if(endpoint==='quote')return[{symbol,price:quotePrice,open:100,timestamp:epoch/1000,exchange:'NYSE'}];

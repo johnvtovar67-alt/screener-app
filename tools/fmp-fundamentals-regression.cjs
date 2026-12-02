@@ -32,6 +32,7 @@ let src=fs.readFileSync('lib/fmpFundamentals.js','utf8')
   .replace(/import\s+\{put,list,get\}\s+from\s+'@vercel\/blob';/,'')
   .replace(/^import .*top5Diagnostics.*$/gm,'')
   .replace(/^import .*fmpSymbols.*$/gm,'')
+  .replace(/^import .*fmpBulkRows.*$/gm,'')
   .replace(/^import .*fmpTransport.*$/gm,'')
   .replace(/export async function /g,'async function ')
   .replace(/export function /g,'function ');
