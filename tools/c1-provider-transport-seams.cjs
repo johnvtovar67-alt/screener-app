@@ -218,6 +218,12 @@ const changes={
   }
 };
 function restoreProviderTransport(file,source){
+ if(file==='lib/fmpFundamentals.js'){
+  source=source.replace("import {parseFmpBulkRows} from './fmpBulkRows';\n",'')
+   .replace('parseFmpBulkRows(await response.text())','await readFmpJsonResponse(response)')
+   .replace("  if (!await persistFundamentalCache()) throw new Error('Bulk fundamentals cache write failed');","  await persistFundamentalCache();")
+   .replace("  console.info('FMP_BULK_FUNDAMENTALS_SAVED', {complete, partial, providerCalls: 1 + quarters.length});\n",'');
+ }
  if(file==='lib/eventRisk.js')source=require('./c1-merger-recovery-seams.cjs').restore(source);
  const change=changes[file];assert(change,'Known provider source');
  for(const [after,before]of change.parts){assert.equal(source.split(after).length,2,'Unique complete transport inversion: '+file);source=source.replace(after,before);}
@@ -227,6 +233,7 @@ function restoreProviderTransport(file,source){
 }
 function installProviderTransport(sandbox){
  // Existing stripped-import provider VMs exercise the genuine old/default context.
+ Object.assign(sandbox,require('./research-module-loader.cjs').createResearchModuleLoader(process.cwd()).load('lib/fmpBulkRows.js'));
  Object.assign(sandbox,require('./research-module-loader.cjs').createResearchModuleLoader(process.cwd()).load('lib/c1WeeklyDispatch.js'));
  const source=(fs.readFileSync('lib/fmpTransport.js','utf8')+'\n'+fs.readFileSync('lib/fmpSymbols.js','utf8')).replace(/export (async )?function /g,'$1function ');
  const run=new vm.Script('(function(){'+source+';return {fetchFmpResponse,readFmpJsonResponse,fmpApiKey,fromFmpSymbol};})()');

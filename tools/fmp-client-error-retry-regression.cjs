@@ -12,11 +12,11 @@ function load(source,responses){
  class Clock extends Date{constructor(...args){super(...(args.length?args:['2026-10-23T16:00:00Z']));}static now(){return Date.parse('2026-10-23T16:00:00Z');}}
  const sandbox={module:{exports:{}},process:{env:{FMP_API_KEY:'offline-fixture'}},Date:Clock,
   URL,URLSearchParams,Response,Map,Set,Math,Number,String,Object,Array,Boolean,AbortController,
-  console:{warn:(...args)=>logs.push(args)},setTimeout(fn,ms){timers.push(ms);if(ms===450)queueMicrotask(fn);return timers.length;},clearTimeout(){},
+  console:{warn:(...args)=>logs.push(args),info:(...args)=>logs.push(args)},setTimeout(fn,ms){timers.push(ms);if(ms===450)queueMicrotask(fn);return timers.length;},clearTimeout(){},
   toFmpSymbol:s=>String(s||'').replace('.','-').toUpperCase().trim(),assertTop5Active(){},isTop5Deadline:e=>e?.code==='TOP5_TIMEOUT',
   top5Phase:(_name,task)=>task(),top5Count(){},
   list:async()=>({blobs:[]}),get:async()=>{throw Error('Unexpected storage get');},put:async(...args)=>{writes.push(args);return{};},
-  top5Fetch:async(url,options)=>{calls.push({url,signal:options.signal});const row=responses[Math.min(index++,responses.length-1)];if(row.error)throw row.error;return {ok:row.status>=200&&row.status<300,status:row.status,headers:new Headers(row.headers||{}),json:async()=>{if(row.parseError)throw row.parseError;return structuredClone(row.body);},text:async()=>row.text||'offline response'};},
+  top5Fetch:async(url,options)=>{calls.push({url,signal:options.signal});const row=responses[Math.min(index++,responses.length-1)];if(row.error)throw row.error;return {ok:row.status>=200&&row.status<300,status:row.status,headers:new Headers(row.headers||{}),json:async()=>{if(row.parseError)throw row.parseError;return row.text === undefined ? structuredClone(row.body) : JSON.parse(row.text);},text:async()=>row.text ?? (row.body ? JSON.stringify(row.body) : 'offline response')};},
  };
  sandbox.Headers=Headers;
  const code=source.replace(/^import .*;\n/gm,'').replace(/export (async )?function /g,'$1function ')+'\nmodule.exports={fetchJson,fetchBulkJson,fetchFmpFundamentals,refreshAllFmpFundamentalsBulk};';
@@ -27,6 +27,33 @@ function load(source,responses){
 const json=x=>JSON.parse(JSON.stringify(x));
 async function failed(module){try{await module.fetchJson('https://provider.invalid/offline');assert.fail('Expected failure');}catch(e){return e;}}
 (async()=>{
+ const ratioCsv='\uFEFF"symbol","grossProfitMarginTTM","operatingProfitMarginTTM","description"\r\n"AAA","0.4","0.2","Example, Inc. ""Class A"""\r\n';
+ const growthCsv='symbol,date,growthRevenue,growthEPS\nAAA,2026-09-30,0.1,0.2\n';
+ const wire=text=>({status:200,text,headers:{'content-type':'application/octet-stream'}});
+ const originalCsv=load(original,[wire(ratioCsv)]);
+ await assert.rejects(originalCsv.refreshAllFmpFundamentalsBulk(['AAA']), SyntaxError);
+ const bulk=load(current,[wire(ratioCsv),wire(growthCsv)]);
+ const receipt=await bulk.refreshAllFmpFundamentalsBulk(['AAA']);
+ assert.equal(receipt.complete,1);
+ assert.equal(receipt.partial,0);
+ assert.equal(bulk.calls.length,6);
+ assert.equal(bulk.writes.length,1);
+ const saved=JSON.parse(bulk.writes[0][1]).rows[0].data;
+ assert.equal(saved.symbol,'AAA');
+ assert.equal(saved.grossMargin,40);
+ assert.equal(saved.revenueGrowth,10);
+ assert.equal(saved.fundamentalDataVerified,true);
+ const readback=await bulk.fetchFmpFundamentals(['AAA']);
+ assert.equal(readback.get('AAA').earningsGrowth,20);
+ assert.equal(bulk.calls.length,6,'Warm read uses the recorded fundamentals');
+ for (const invalid of ['symbol,symbol\nAAA,AAA','symbol,growthRevenue\nAAA','symbol,growthRevenue\nAAA,"unfinished','error\nTemporarily unavailable']) {
+  const broken=load(current,[wire(ratioCsv),wire(invalid)]);
+  await assert.rejects(broken.refreshAllFmpFundamentalsBulk(['AAA']),/CSV/);
+  assert.equal(broken.writes.length,0,'Incomplete downloads do not overwrite stored fundamentals');
+ }
+ const badWrite=load(current,[wire(ratioCsv),wire(growthCsv)]);
+ badWrite.sandbox.put=async()=>{throw new Error('fixture write failure');};
+ await assert.rejects(badWrite.refreshAllFmpFundamentalsBulk(['AAA']),/cache write failed/);
  const old=load(original,[{status:404}]);assert.equal((await failed(old)).status,404);assert.equal(old.calls.length,2,'Frozen source reproduces duplicate permanent-failure request');assert.ok(old.timers.includes(450));
  for(const status of [400,401,404,405,410,422]){
   const before=load(original,[{status}]),after=load(current,[{status}]);
