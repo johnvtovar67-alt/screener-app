@@ -9,7 +9,7 @@ assert.equal(createHash('sha256').update(fixtureBytes).digest('hex'), 'b1dd9daae
 const fixture = JSON.parse(fixtureBytes);
 assert.equal(fixture.baselineCommit, 'f375986f006a59d6dd9fc15ed7b49268731b5099');
 const file = 'lib/c1OpeningReviewRead.js';
-const current = readFileSync(file, 'utf8');
+const current = require('./c1-saved-weekly-sale-inverse.cjs').restoreOpeningTransport(file, readFileSync(file, 'utf8'));
 const prior = restore(file, current);
 assert.equal(blob(current), fixture.files[file].afterHash);
 assert.equal(blob(prior), fixture.files[file].beforeHash);

@@ -77,6 +77,8 @@ async function main(){
   // Inject provider acquisition facts, never a precomputed verification result.
   return {...row,_fmpQuoteRequest:{requestedAt:api.fixture.now.toISOString(),refreshRequested:options.forceRefresh===true,providerAttempted:true,newDataAccepted:changed,refreshStatus:changed?'provider-updated':'provider-unchanged'}};
  }});
+ const {compactC1OpeningResponse}=require('./research-module-loader.cjs').createResearchModuleLoader(root).load('lib/c1RefreshResponse.js');
+ const openingWire=[];
  const requests=[],state={fail:null,shadowOwnership:false,portfolioPuts:0,held:[],versionCommit:clientCommit,documentLoads:0,openingReviews:[]};trace.requests=requests;
  const screenPayload=()=>({stocks:api.fixture.screenRows(),meta:{snapshotAsOf:api.fixture.now.toISOString(),quoteFeedStatus:'live',fundamentalFeedStatus:'healthy',coveragePct:100,fundamentalCoveragePct:100},themeLeadership:[]});
  const versionPayload=()=>reliability?{commit:state.versionCommit.slice(0,7),buildCommit:state.versionCommit,clientProtocol:1,environment:'production',project:'screener-app-cq5t',release:'fixture'}:{commit:'synthetic-only',project:'localhost',release:'fixture'};
@@ -148,7 +150,14 @@ async function main(){
    else return json({error:'Synthetic verification unavailable',detail:'Synthetic verification unavailable'},mode==='account-inputs-conflict'?409:503);
   }
   if(url.pathname==='/api/c1-journey-observation'){let status=200,value;await observationHandler({method:req.method,headers:req.headers,body},{setHeader(){},status(code){status=code;return this;},json(data){value=data;return this;}});return json(value,status);}
-  if(url.pathname==='/api/c1-account'){const result=await api.request(req.method,body,req.headers.authorization==='Bearer '+syncKey,Object.fromEntries(url.searchParams));if(body?.operation==='prepare-execution')state.openingReviews.push({manualStatus:result.body.manualRecommendations?.status,providerVerified:result.body.openingPlan?.providerVerified,receipt:result.body.openingPlan?.sourceReceipt,orders:result.body.manualRecommendations?.orders||[],...(coreCash||r6?{cashStatus:result.body.decision?.brokerageCashStatus,executableCash:result.body.decision?.executableCash}:{})});if(state.shadowOwnership&&req.method==='GET'&&result.status===200)result.body={...result.body,decision:{...result.body.decision,revision:result.body.decision.revision+1,positions:result.body.decision.positions.map(position=>position.symbol==='LLL'?{...position,shares:5,stops:position.stops.map(stop=>({...stop,shares:5}))}:position)}};for(const[name,value]of Object.entries(result.headers))res.setHeader(name,value);return json(result.body,result.status);}
+  if(url.pathname==='/api/c1-account'){const result=await api.request(req.method,body,req.headers.authorization==='Bearer '+syncKey,Object.fromEntries(url.searchParams));if(body?.operation==='prepare-execution')state.openingReviews.push({manualStatus:result.body.manualRecommendations?.status,providerVerified:result.body.openingPlan?.providerVerified,receipt:result.body.openingPlan?.sourceReceipt,orders:result.body.manualRecommendations?.orders||[],...(coreCash||r6?{cashStatus:result.body.decision?.brokerageCashStatus,executableCash:result.body.decision?.executableCash}:{})});if(state.shadowOwnership&&req.method==='GET'&&result.status===200)result.body={...result.body,decision:{...result.body.decision,revision:result.body.decision.revision+1,positions:result.body.decision.positions.map(position=>position.symbol==='LLL'?{...position,shares:5,stops:position.stops.map(stop=>({...stop,shares:5}))}:position)}};for(const[name,value]of Object.entries(result.headers))res.setHeader(name,value);const isOpening=body?.operation==='prepare-execution'||url.searchParams.get('review')==='opening';
+   if(isOpening&&result.status===200&&req.headers['x-c1-opening-copies']==='1'){
+    const compact=compactC1OpeningResponse(result.body);
+    openingWire.push({original:Buffer.byteLength(JSON.stringify(result.body)),sent:Buffer.byteLength(JSON.stringify(compact))});
+    return json(compact,result.status);
+   }
+   return json(result.body,result.status);
+  }
   if(url.pathname==='/api/top5'){const result=await readScreen(Object.fromEntries(url.searchParams));for(const[name,value]of Object.entries(result.headers))res.setHeader(name,value);return json(result.body,result.status);}
   if(url.pathname==='/api/performance')return json({records:actualScreen?.ledger()?.records||[],persistentStorage:true});
   if(url.pathname==='/api/entry-timing')return json({timing:Object.fromEntries(api.fixture.screenRows().map(row=>[row.symbol,row.entryTiming]))});
@@ -275,6 +284,8 @@ async function main(){
   }
   if(workload){
    trace.activeCase='production-sized-refresh';
+   assert(openingWire.some(row=>row.sent<row.original*.85),'Actual browser negotiated a smaller opening response and accepted it');
+   trace.openingResponseBytes=openingWire;
    trace.accountFunction=await accountFunction.snapshot();
    assert.equal(trace.accountFunction.initializations,1,'One account function owns the full journey');
    assert.equal(new Set(accountFunction.proofs.map(p=>p.threadId)).size,1,'Every actual account request uses the same worker/store');

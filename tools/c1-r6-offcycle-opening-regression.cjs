@@ -1,0 +1,94 @@
+// Real opening reader, account handler, weekly state and opening provider.
+// Only storage, clock and external provider responses use invented data.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {fixture} = require('./c1-saved-weekly-sale-regression.cjs');
+const {createOperationalModuleLoader} = require('./fixtures/c1-operational-modules.cjs');
+const {currentEventEvidenceFor} = require('./fixtures/c1-trading-workflow.cjs');
+
+(async()=>{
+ const {source,api} = await fixture();
+ const {loader,original} = source;
+ const members=original.members.map(row=>row.symbol==='T1'?{...row,symbol:'AES'}:{...row});
+ const histories=structuredClone(original.histories);
+ histories.AES=histories.T1;delete histories.T1;
+ for(const bars of Object.values(histories))bars.push({...bars.at(-1),date:'2026-12-01'});
+ const observedAt='2026-12-01T21:32:00Z';
+ const input=loader.load('lib/c1LiveInput.js').compileC1LiveInput({universe:'sp500',members,histories,observedAt,
+  fromDate:histories.SPY[0].date,includeWeeklyPublicFacts:true});
+ input.sourceReceipt={...original.input.sourceReceipt,throughDate:'2026-12-01',priceResponsesSha256:source.hash(histories)};
+ input.priorSessionPrices={date:original.date,closes:Object.fromEntries(original.input.session.prices.map(row=>[row.symbol,row.close]))};
+ const book=loader.load('lib/c1DatedBook.js').acceptC1DatedInput(original.book,input,new Date(observedAt));
+ const now=new Date('2026-12-02T16:39:00Z');
+ const noIO=()=>{throw Error('External I/O disabled');};
+ const owner=require('./c1-owner-access-extraction.cjs').ownerAccessFixture();
+ const file=path.resolve('pages/api/c1-account.js');
+ const overrides={'@vercel/blob':{get:noIO,put:noIO},'../../lib/c1DatedBookStore':{readStoredC1DatedBook:noIO},'../../lib/c1OwnerAccess':owner};
+ for(const [,dependency] of fs.readFileSync(file,'utf8').matchAll(/\bfrom\s+['"]([^'"]+)['"]/g)){
+  if(!overrides[dependency])overrides[dependency]=loader.load(dependency,file);
+ }
+ const factory=createOperationalModuleLoader(process.cwd(),overrides).load('pages/api/c1-account.js').createC1AccountHandler;
+ const NativeDate=Date;
+ global.Date=class extends NativeDate{
+  constructor(...args){super(...(args.length?args:[now.getTime()]));}
+  static now(){return now.getTime();}
+ };
+ let collect;
+ try{
+  collect=require('./research-module-loader.cjs').createResearchModuleLoader(process.cwd(),{
+   'lib/c1WeeklyDispatch.js':loader.load('lib/c1WeeklyDispatch.js'),'lib/c1LiveInput.js':loader.load('lib/c1LiveInput.js'),
+   'lib/eventRisk.js':{fetchEventRiskMap:noIO},'lib/c1OpeningAnchorStore.js':{createC1OpeningAnchorStore:noIO}
+  }).load('lib/c1AccountOpeningProvider.js').collectC1AccountOpening;
+ }finally{global.Date=NativeDate;}
+ const {readC1OpeningReview}=loader.load('lib/c1OpeningReviewRead.js');
+ const portfolio=structuredClone(api.fixture.portfolio);
+ let saved=structuredClone(api.fixture.rawStored),rev=1,reads=0,sector='Consumer Cyclical',wireBytes=0;
+ const handler=factory({environment:'test',clock:()=>now,readBook:async()=>({record:book}),readPortfolio:async()=>({portfolio}),
+  store:{read:async()=>({record:structuredClone(saved),etag:String(rev)}),write:async(_path,record,etag)=>{
+   assert.equal(etag,String(rev));saved=structuredClone(record);rev++;
+  }},
+  collectOpening:args=>collect({...args,now,apiKey:'offline',anchorStore:null,
+   collectEvents:async symbols=>new Map(currentEventEvidenceFor(symbols,now).map(row=>[row.symbol,row])),
+   fetcher:async url=>{
+    const u=new URL(url),price=symbol=>args.baseline.prices.find(row=>row.symbol===symbol).close;
+    if(u.pathname.endsWith('/sp500-constituent')){
+     reads++;return Response.json(members.map(row=>row.symbol==='AES'?{...row,symbol:'SN',sector}:row));
+    }
+    if(u.pathname.endsWith('/batch-quote'))return Response.json(u.searchParams.get('symbols').split(',').map(symbol=>{
+     const p=price(symbol);return {symbol,open:p,price:p,dayHigh:p,dayLow:p,volume:50000,timestamp:now.getTime()/1000};
+    }));
+    assert(u.pathname.endsWith('/historical-price-eod/dividend-adjusted'));
+    const symbol=u.searchParams.get('symbol'),p=price(symbol);
+    return Response.json([{symbol,date:args.baseline.date,adjOpen:p,adjHigh:p,adjLow:p,adjClose:p,volume:50000}]);
+   }})});
+ const decode=loader.load('lib/c1WeeklyAccountBoundary.js').decodeC1WeeklyAccount;
+ const economics=value=>JSON.stringify([value.revision,value.adoption,value.records,value.intradayActivity?.fills,
+  value.intradayActivity?.tickets,value.brokerageCash,value.cashAccountingCorrections]);
+ const priorEconomics=economics(decode(saved));
+ async function review(){
+  const before=reads;
+  const {execution}=await readC1OpeningReview(api.key,()=>true,async(url,init)=>{
+   const headers=new Headers();let status=200,body;
+   await handler({method:init.method,headers:init.headers,query:{},body:JSON.parse(init.body)},{
+    setHeader:(k,v)=>headers.set(k,v),status(n){status=n;return this;},json(v){body=v;}
+   });
+   assert.equal(status,200);assert(body.openingWireCopies,'Actual handler negotiated the compact response');
+   wireBytes=Buffer.byteLength(JSON.stringify(body));return Response.json(body,{status,headers});
+  });
+  assert.equal(reads-before,2);
+  assert.equal(execution.weeklyPolicy.status,'OFF_CYCLE');assert.equal(execution.decision.current,true);
+  assert(!execution.manualRecommendations.orders.some(o=>o.side==='buy'&&!o.condition));
+  return execution;
+ }
+ const full=await review();assert.equal(full.openingError,null);const bytes=Buffer.byteLength(JSON.stringify(full));
+ assert(wireBytes<bytes*.65,'Opening wire omits repeated evidence');const healthyBytes=wireBytes;
+ sector='Utilities';assert.match((await review()).openingError,/provider sector does not match/);
+ sector='Consumer Discretionary';
+ for(const symbol of ['SN','AES']){
+  portfolio.push({symbol,role:'Core',shares:1,avgCost:100});
+  assert.match((await review()).openingError,/changed member is in the saved portfolio/);portfolio.pop();
+ }
+ assert.equal(economics(decode(saved)),priorEconomics);
+ console.log('PASS: dated 500-member off-cycle account, both provider sector labels, wrong sector and either held member, double collection, real mobile response negotiation; bytes '+bytes+' -> '+healthyBytes+'.');
+})().catch(error=>{console.error(error);process.exitCode=1;});

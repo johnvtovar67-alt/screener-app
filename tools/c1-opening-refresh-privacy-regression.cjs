@@ -4,8 +4,9 @@ const {createWorkflowFixture}=require('./fixtures/c1-trading-workflow.cjs');
 const file=path.resolve('lib/c1AccountExecutionView.js'),current=fs.readFileSync(file,'utf8');
 const before="    console.warn('C1_OPENING_UNAVAILABLE',JSON.stringify({reason:openingError}));";
 const after="    try{console.warn('C1_OPENING_UNAVAILABLE',JSON.stringify({code:'OPENING_REVIEW_UNAVAILABLE',stage:'opening-review'}));}catch{}";
-assert.equal(current.split(after).length,2);
-const original=require('./c1-opening-quote-repair-seams.cjs').restore('lib/c1AccountExecutionView.js',current).replace(after,before),hash=source=>crypto.createHash('sha1').update('blob '+Buffer.byteLength(source)+'\0').update(source).digest('hex');
+const previous=require('./c1-saved-weekly-sale-inverse.cjs').restoreOpeningTransport('lib/c1AccountExecutionView.js',current);
+assert.equal(previous.split(after).length,2);
+const original=require('./c1-opening-quote-repair-seams.cjs').restore('lib/c1AccountExecutionView.js',previous).replace(after,before),hash=source=>crypto.createHash('sha1').update('blob '+Buffer.byteLength(source)+'\0').update(source).digest('hex');
 assert.equal(hash(require('./c1-initial-swing-stop-seams.cjs').restoreInitialSwingStopPolicy(original,'lib/c1AccountExecutionView.js')),'7c304640ea8130e8e33e9168a9f9636e671c96e9','Only the diagnostic line changes; exact PR333 opening implementation retained');
 function prepare(source,fixture,log){
  const imported={};source=source.replace(/import\s*{([^}]+)}\s*from\s*['"]([^'"]+)['"];?/g,(_,names,request)=>{
@@ -22,7 +23,7 @@ async function main(){
    collectOpening:async()=>{calls[index]++;if(failure)throw Error(sentinel);return fixture.opening();}}));
   assert.deepEqual(clone(outcomes[1]),clone(outcomes[0]),'Entire opening response, decisions, orders, error copy and evidence unchanged');
   assert.equal(calls[0],calls[1]);assert.equal(JSON.stringify(fixture.account),account,'No account record modification');
-  if(failure){assert(JSON.stringify(logs[0]).includes(sentinel),'Original raw-log defect reproduced');assert(!JSON.stringify(logs[1]).includes(sentinel));assert.deepEqual(logs[1],[['C1_OPENING_UNAVAILABLE',JSON.stringify({code:'OPENING_REVIEW_UNAVAILABLE',stage:'opening-review'})]]);}
+  if(failure){assert(JSON.stringify(logs[0]).includes(sentinel),'Original raw-log defect reproduced');assert(!JSON.stringify(logs[1]).includes(sentinel));assert.deepEqual(logs[1],[['C1_OPENING_UNAVAILABLE',JSON.stringify({code:'OPENING_REVIEW_UNAVAILABLE',stage:'opening-review',reason:'OTHER_OPENING_CHECK'})]]);}
   else assert.deepEqual(logs[1],logs[0]);
  }
  const fixture=createWorkflowFixture('buy'),account=JSON.stringify(fixture.account),copy='Existing synthetic opening failure';
