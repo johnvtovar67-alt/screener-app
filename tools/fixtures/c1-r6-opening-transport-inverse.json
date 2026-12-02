@@ -1,0 +1,140 @@
+{
+  "components/C1AccountOpportunitiesView.js": {
+    "beforeHash": "d6ed8aef5878dd90390012a9b1192bc40c3e465e",
+    "afterHash": "32c8de61499f4a2c21e0b0a8d14f5039dc6c4c13",
+    "chunks": [
+      {
+        "before": "  <h2>{portfolioOnly?'Portfolio Action':'Opportunities'}</h2>\n  {weekly&&<p role=\"status\" aria-label=\"Weekly strategy status\"><b>R6 weekly momentum</b> — {decision.current!==true?'Last returned status: ':''}{weekly.status==='ACTIVE'?'Weekly review available.':weekly.status==='PENDING_SOURCE'?'Weekly review pending.':weekly.status==='PENDING_OPENING'?'Waiting for verified opening checks.':weekly.status==='OFF_CYCLE'?'Between scheduled weekly reviews.':'Weekly instructions paused.'} {weekly.reason}</p>}\n  {selectionEvidence?.evidenceComplete===false&&<p role=\"status\" aria-label=\"Current candidate evidence\">Current candidate evidence is incomplete. Only independently checked quantities for verified stocks are authorized. Refresh to complete missing quote, event or history checks.</p>}\n",
+        "after": "  <h2>{portfolioOnly?'Portfolio Action':'Opportunities'}</h2>\n  {weekly&&<p role=\"status\" aria-label=\"Weekly strategy status\"><b>R6 weekly momentum</b> — {decision.current!==true?'Last returned status: ':''}{weekly.status==='OFF_CYCLE'?(openingError?'Between scheduled weekly reviews. Today’s opening checks are incomplete.':weekly.reason):<>{weekly.status==='ACTIVE'?'Weekly review available.':weekly.status==='PENDING_SOURCE'?'Weekly review pending.':weekly.status==='PENDING_OPENING'?'Waiting for verified opening checks.':'Weekly instructions paused.'} {weekly.reason}</>}</p>}\n  {selectionEvidence?.evidenceComplete===false&&<p role=\"status\" aria-label=\"Current candidate evidence\">Current candidate evidence is incomplete. Only independently checked quantities for verified stocks are authorized. Refresh to complete missing quote, event or history checks.</p>}\n"
+      }
+    ]
+  },
+  "lib/c1AccountExecutionView.js": {
+    "beforeHash": "b07f56f4b643df48e3f00746e0a126db38b1977f",
+    "afterHash": "c52773152a2b10eff7465744e8a3858ddfa03f2e",
+    "chunks": [
+      {
+        "before": "import {readC1CurrentEventEvidence} from './c1CurrentEventEvidence';\nimport {bindC1WeeklyOpening,admitC1WeeklyOpening,recordC1WeeklyPriorOrdinarySale} from './c1WeeklyDispatch';\nimport {reviewC1OpeningPriceRevisions,verifiedC1OpeningPriceBasis,c1OpeningRevisionSources} from './c1OpeningPriceReview';\n",
+        "after": "import {readC1CurrentEventEvidence} from './c1CurrentEventEvidence';\nimport {currentC1WeeklyContext,bindC1WeeklyOpening,admitC1WeeklyOpening,recordC1WeeklyPriorOrdinarySale} from './c1WeeklyDispatch';\nimport {reviewC1OpeningPriceRevisions,verifiedC1OpeningPriceBasis,c1OpeningRevisionSources} from './c1OpeningPriceReview';\n"
+      },
+      {
+        "before": "import {c1CashAccountingPlanIdentity,c1CashAccountingDecisionContinued,markC1CashAccountingDecision,reconcileC1FinancialIntraday,reconcileC1FinancialCurrentBooks} from './c1CashAccounting';\nconst positiveStop=value=>typeof value==='number'&&Number.isFinite(value)&&value>0;\n",
+        "after": "import {c1CashAccountingPlanIdentity,c1CashAccountingDecisionContinued,markC1CashAccountingDecision,reconcileC1FinancialIntraday,reconcileC1FinancialCurrentBooks} from './c1CashAccounting';\n// Only these categories may enter production logs. Provider text, symbols and\n// account contents stay out even when an upstream exception includes them.\nfunction openingFailureCategory(error){\n const membership=['UNCONFIRMED_CHANGE','REPLACEMENT_SECTOR','ACCOUNT_EVIDENCE_MISSING','PORTFOLIO_POSITION','REQUIRED_OPENING_INPUT','WEEKLY_TARGET_OR_SOURCE','SLEEVE_OWNERSHIP','TODAY_ACTIVITY','ISSUED_ORDER'];\n if(membership.includes(error?.openingMembershipHold))return 'INDEX_'+error.openingMembershipHold;\n const message=String(error?.message||'');\n const checks=[['Fresh opening quote missing','QUOTE_FRESHNESS'],['Index membership changed','INDEX_CHANGED'],\n  ['Index sector classification','SECTOR_CHANGED'],['Account sector classification','ACCOUNT_SECTOR_CHANGED'],\n  ['Adjusted account price basis','PRICE_BASIS'],['Adjusted price revision','PRICE_REVISION'],\n  ['Price revision requires review','PRICE_COMPARISON'],['Opening market-data','PROVIDER_RESPONSE'],\n  ['Full dated-universe','SCAN_INCOMPLETE'],['A current regular-session','SESSION_CLOCK']];\n return checks.find(([prefix])=>message.startsWith(prefix))?.[1]||'OTHER_OPENING_CHECK';\n}\nconst positiveStop=value=>typeof value==='number'&&Number.isFinite(value)&&value>0;\n"
+      },
+      {
+        "before": "     originalSymbols=originalSymbols||projectionSymbols(sessions);\n     const {revised}=c1OpeningRevisionSources({account,sessions,opening});\n",
+        "after": "     originalSymbols=originalSymbols||projectionSymbols(sessions);\n     // On an intervening weekday, an empty revision set describes exactly the\n     // source just projected. Never shortcut the weekly decision or revised prices.\n     const weekly=currentC1WeeklyContext();\n     if(weekly && weekly.completedSourceDate===baseline.date && !weekly.isScheduled(baseline.date) &&\n        Array.isArray(opening.priceBasisRevisions) && opening.priceBasisRevisions.length===0)\n      return [...new Set([...analysis.decision.requiredOpeningSymbols,...originalSymbols])];\n     const {revised}=c1OpeningRevisionSources({account,sessions,opening});\n"
+      },
+      {
+        "before": "     if(error?.code==='C1_SCAN_INCOMPLETE')analysis={...analysis,decision:withFinancialDecision(analysis.decision,{scan:error.scan,opportunities:[],openingScanStatus:'incomplete'})};\n    try{console.warn('C1_OPENING_UNAVAILABLE',JSON.stringify({code:'OPENING_REVIEW_UNAVAILABLE',stage:'opening-review'}));}catch{}\n   }\n",
+        "after": "     if(error?.code==='C1_SCAN_INCOMPLETE')analysis={...analysis,decision:withFinancialDecision(analysis.decision,{scan:error.scan,opportunities:[],openingScanStatus:'incomplete'})};\n    try{console.warn('C1_OPENING_UNAVAILABLE',JSON.stringify({code:'OPENING_REVIEW_UNAVAILABLE',stage:'opening-review',reason:openingFailureCategory(error)}));}catch{}\n   }\n"
+      }
+    ]
+  },
+  "lib/c1AccountOpeningProvider.js": {
+    "beforeHash": "b85fba6e50643411abe635438de91ebde3233d03",
+    "afterHash": "33633464c465a3ad333f261c859e4a6a33b35add",
+    "chunks": [
+      {
+        "before": "  })===true;\n  if(removed.length&&!replacementVerified)throw new Error(`Index membership changed: added ${added.join(',')||'none'}; removed ${removed.join(',')||'none'}`);\n }\n",
+        "after": "  })===true;\n  if(removed.length&&!replacementVerified){\n   const hold=currentC1WeeklyContext()?.openingReplacementHold?.()||'UNCONFIRMED_CHANGE';\n   const reasons={REPLACEMENT_SECTOR:'The provider sector does not match the index notice.',ACCOUNT_EVIDENCE_MISSING:'Account evidence is incomplete.',\n    PORTFOLIO_POSITION:'A changed member is in the saved portfolio.',REQUIRED_OPENING_INPUT:'A changed member is required for opening prices or risk checks.',\n    WEEKLY_TARGET_OR_SOURCE:'The weekly target list includes a changed member or its source could not be verified.',SLEEVE_OWNERSHIP:'Allocation ownership requires review.',\n    TODAY_ACTIVITY:'Today’s activity includes a changed member.',ISSUED_ORDER:'An issued order includes a changed member.'};\n   const error=new Error(`Index membership changed: added ${added.join(',')||'none'}; removed ${removed.join(',')||'none'}`+(reasons[hold]?'. '+reasons[hold]:''));\n   error.openingMembershipHold=hold;\n   throw error;\n  }\n }\n"
+      }
+    ]
+  },
+  "lib/c1OpeningReplacement.js": {
+    "beforeHash": "6b5739cb42c7aa378c7b1a9b293d0012bcf898ce",
+    "afterHash": "e526e1b53631fbec86090c2c88f6a097af2443a2",
+    "chunks": [
+      {
+        "before": "  ['2026-12-02', {\n    added: 'SN', removed: 'AES', sector: 'Consumer Discretionary',\n    source: 'https://press.spglobal.com/2026-11-23-SharkNinja-Set-to-Join-S-P-500-Others-to-Join-S-P-MidCap-400-and-S-P-SmallCap-600'\n",
+        "after": "  ['2026-12-02', {\n    added: 'SN', removed: 'AES', sectors: ['Consumer Discretionary', 'Consumer Cyclical'],\n    source: 'https://press.spglobal.com/2026-11-23-SharkNinja-Set-to-Join-S-P-500-Others-to-Join-S-P-MidCap-400-and-S-P-SmallCap-600'\n"
+      },
+      {
+        "before": "  let accepted;\n  const intersects = (symbols, notice) => symbols.includes(notice.added) || symbols.includes(notice.removed);\n",
+        "after": "  let accepted;\n  let holdReason;\n  const hold = reason => { holdReason = reason; return false; };\n  const intersects = (symbols, notice) => symbols.includes(notice.added) || symbols.includes(notice.removed);\n"
+      },
+      {
+        "before": "    const notice = notices.get(date);\n    if (!notice || added.length !== 1 || removed.length !== 1 ||\n        added[0] !== notice.added || removed[0] !== notice.removed ||\n        membersBefore.find(row => row.symbol === notice.added)?.sector !== notice.sector ||\n        context.completedSourceDate !== baseline.date || date < context.activation.effectiveOpeningDate ||\n        !portfolio || !Array.isArray(essentialSymbols)) return false;\n\n    // symbols includes the original AND revised projection requirements once\n    // the collector has converged. Never admit the new member into close ranks.\n    if (intersects(portfolio, notice) || intersects(symbols, notice) || intersects(essentialSymbols, notice)) return false;\n    const source = context.book.model.sessions.findLast(row => row.date <= baseline.date && context.isScheduled(row.date))?.date;\n",
+        "after": "    const notice = notices.get(date);\n    holdReason = null;\n    if (!notice || added.length !== 1 || removed.length !== 1 ||\n        added[0] !== notice.added || removed[0] !== notice.removed) return hold('UNCONFIRMED_CHANGE');\n    // The S&P GICS and market-provider labels below apply to this dated name only.\n    if (!notice.sectors.includes(membersBefore.find(row => row.symbol === notice.added)?.sector))\n      return hold('REPLACEMENT_SECTOR');\n    if (context.completedSourceDate !== baseline.date || date < context.activation.effectiveOpeningDate ||\n        !portfolio || !Array.isArray(essentialSymbols)) return hold('ACCOUNT_EVIDENCE_MISSING');\n    if (intersects(portfolio, notice)) return hold('PORTFOLIO_POSITION');\n    if (intersects(symbols, notice) || intersects(essentialSymbols, notice)) return hold('REQUIRED_OPENING_INPUT');\n    const source = context.book.model.sessions.findLast(row => row.date <= baseline.date && context.isScheduled(row.date))?.date;\n"
+      },
+      {
+        "before": "        !Array.isArray(seal.review.targetSymbols) || intersects(seal.review.targetSymbols, notice) ||\n        context.invalidatedFSources.has(source) || context.unavailableFSources.has(source)) return false;\n\n",
+        "after": "        !Array.isArray(seal.review.targetSymbols) || intersects(seal.review.targetSymbols, notice) ||\n        context.invalidatedFSources.has(source) || context.unavailableFSources.has(source)) return hold('WEEKLY_TARGET_OR_SOURCE');\n\n"
+      },
+      {
+        "before": "      const positions = context.completedBooks?.[sleeve]?.positions;\n      if (!positions || intersects(Object.keys(positions), notice)) return false;\n    }\n",
+        "after": "      const positions = context.completedBooks?.[sleeve]?.positions;\n      if (!positions || intersects(Object.keys(positions), notice)) return hold('SLEEVE_OWNERSHIP');\n    }\n"
+      },
+      {
+        "before": "      const rows = [...activity.fills, ...activity.plan.orders, ...(activity.entryPlanEvidence?.orders || [])];\n      if (intersects(rows.map(row => row.symbol), notice)) return false;\n    }\n    for (const entry of context.account.issuedC1Entries || []) {\n      if (entry.date === date && intersects(entry.capacities.map(row => row.order.symbol), notice)) return false;\n    }\n",
+        "after": "      const rows = [...activity.fills, ...activity.plan.orders, ...(activity.entryPlanEvidence?.orders || [])];\n      if (intersects(rows.map(row => row.symbol), notice)) return hold('TODAY_ACTIVITY');\n    }\n    for (const entry of context.account.issuedC1Entries || []) {\n      if (entry.date === date && intersects(entry.capacities.map(row => row.order.symbol), notice)) return hold('ISSUED_ORDER');\n    }\n"
+      },
+      {
+        "before": "  }\n  return {observeMembershipPortfolio, acceptsOpeningReplacement};\n}\n",
+        "after": "  }\n  return {observeMembershipPortfolio, acceptsOpeningReplacement, openingReplacementHold: () => holdReason};\n}\n"
+      }
+    ]
+  },
+  "lib/c1OpeningReviewRead.js": {
+    "beforeHash": "6dac2698ad53497d5fed2e725f70ed6740100807",
+    "afterHash": "66e9e523d454b289c7108c671e2e90aee1c9d8aa",
+    "chunks": [
+      {
+        "before": "      method: recover ? 'GET' : 'POST',\n      headers: {authorization: `Bearer ${key}`, ...(recover ? {} : {'content-type':'application/json'})},\n      ...(recover ? {} : {body: JSON.stringify({operation:'prepare-execution'})}),\n",
+        "after": "      method: recover ? 'GET' : 'POST',\n      headers: {authorization: `Bearer ${key}`, 'x-c1-opening-copies':'1', ...(recover ? {} : {'content-type':'application/json'})},\n      ...(recover ? {} : {body: JSON.stringify({operation:'prepare-execution'})}),\n"
+      }
+    ]
+  },
+  "lib/c1RefreshResponse.js": {
+    "beforeHash": "7ef3196e68d67bf93300ec20a333bffc99229973",
+    "afterHash": "d1fba3839b50f94ba4372015e5522184c8f2290f",
+    "chunks": [
+      {
+        "before": "}\nexport async function readC1AccountResponse(response,{stage='account-read'}={}){\n const message='The saved account response could not be verified. Reload the saved account before retrying any changes.';\n const data=await readC1ResponseBody(response,{stage,message});\n if(response.ok&&(!record(data)||!decisionShape(data.decision)||(data.executionDecision!=null&&!decisionShape(data.executionDecision))))\n",
+        "after": "}\n// Opening views can carry three copies of a 500-symbol decision. Only omit an\n// entire JSON value when it is byte-equivalent to the primary decision.\nconst openingCopies=['executionDecision','completedDecision'];\nconst openingFields=['stockScreen','weeklyScreenEvidence'];\nexport function compactC1OpeningResponse(view){\n if(!record(view?.decision)||Object.hasOwn(view,'openingWireCopies'))return view;\n const aliases={}, compact={...view};\n const baseline=new Map(),same=(key,first,other)=>{\n  if(first===other)return true;\n  if(!baseline.has(key))baseline.set(key,JSON.stringify(first));\n  return baseline.get(key)===JSON.stringify(other);\n };\n for(const key of openingCopies){\n  const candidate=view[key];\n  if(!record(candidate))continue;\n  if(same('*',view.decision,candidate)){\n   aliases[key]=['*'];delete compact[key];continue;\n  }\n  const fields=openingFields.filter(field=>record(view.decision[field])&&record(candidate[field])&&same(field,view.decision[field],candidate[field]));\n  if(!fields.length)continue;\n  aliases[key]=fields;compact[key]={...candidate};\n  for(const field of fields)delete compact[key][field];\n }\n return Object.keys(aliases).length?{...compact,openingWireCopies:aliases}:view;\n}\nfunction expandOpeningResponse(data){\n if(!record(data)||!Object.hasOwn(data,'openingWireCopies'))return data;\n const {openingWireCopies:aliases,...view}=data;\n if(!record(aliases)||!decisionShape(view.decision)||!Object.keys(aliases).length)throw Error();\n const clone=value=>JSON.parse(JSON.stringify(value));\n for(const [key,fields] of Object.entries(aliases)){\n  if(!openingCopies.includes(key)||!Array.isArray(fields)||!fields.length||new Set(fields).size!==fields.length)throw Error();\n  if(fields.length===1&&fields[0]==='*'){\n   if(Object.hasOwn(view,key))throw Error();\n   view[key]=clone(view.decision);\n  }else{\n   if(!record(view[key]))throw Error();\n   const copy={...view[key]};\n   for(const field of fields){\n    if(!openingFields.includes(field)||Object.hasOwn(copy,field)||!record(view.decision[field]))throw Error();\n    copy[field]=clone(view.decision[field]);\n   }\n   view[key]=copy;\n  }\n }\n return view;\n}\nexport async function readC1AccountResponse(response,{stage='account-read'}={}){\n const message='The saved account response could not be verified. Reload the saved account before retrying any changes.';\n let data=await readC1ResponseBody(response,{stage,message});\n if(response.ok&&stage==='opening-review')try{data=expandOpeningResponse(data);}\n catch{throw c1RefreshResponseError(response,{message,stage,code:'ACCOUNT_RESPONSE_INVALID'});}\n if(response.ok&&(!record(data)||!decisionShape(data.decision)||(data.executionDecision!=null&&!decisionShape(data.executionDecision))))\n"
+      }
+    ]
+  },
+  "lib/c1WeeklyAccountBoundary.js": {
+    "beforeHash": "bd310e5063d500293c49a28e969ae60a27267434",
+    "afterHash": "f233b321e4d2ac2cf6b7adc50438c9f2016b88be",
+    "chunks": [
+      {
+        "before": " };\n return {...view,decision:decorate(view.decision),...(view.executionDecision?{executionDecision:decorate(view.executionDecision)}:{}),...(view.completedDecision?{completedDecision:decorate(view.completedDecision)}:{}),weeklyPolicy:policy};\n}\n",
+        "after": " };\n // The execution view may intentionally reuse its decision in several fields.\n // Build the 500-symbol presentation once for each distinct input in this response.\n const primary=decorate(view.decision);\n const decorateCopy=value=>value===view.decision?primary:decorate(value);\n return {...view,decision:primary,...(view.executionDecision?{executionDecision:decorateCopy(view.executionDecision)}:{}),\n  ...(view.completedDecision?{completedDecision:decorateCopy(view.completedDecision)}:{}),weeklyPolicy:policy};\n}\n"
+      }
+    ]
+  },
+  "lib/marketSession.js": {
+    "beforeHash": "205db3b465a28e0d74b0cd7b733fc9e50cd41e9c",
+    "afterHash": "7050101394820e1d1b94694fab8375009b374a8c",
+    "chunks": [
+      {
+        "before": "const marketHolidayCache=new Map();\nlet easternClockFormatter;\n",
+        "after": "const marketHolidayCache=new Map();\nconst sessionDistances=new Map();\nlet easternClockFormatter;\n"
+      },
+      {
+        "before": "  const from=String(fromKey||''),to=String(toKey||'');if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(from)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(to)||to<from)return null;\n  let cursor=from,count=0;for(let i=0;i<4000&&cursor<to;i++){cursor=addKeyDays(cursor,1);if(isUsMarketSessionDay(cursor))count++;}\n  return cursor===to?count:null;\n}\n",
+        "after": "  const from=String(fromKey||''),to=String(toKey||'');if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(from)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(to)||to<from)return null;\n  const pair=from+'|'+to;\n  if(sessionDistances.has(pair))return sessionDistances.get(pair);\n  let cursor=from,count=0;for(let i=0;i<4000&&cursor<to;i++){cursor=addKeyDays(cursor,1);if(isUsMarketSessionDay(cursor))count++;}\n  if(cursor!==to)return null;\n  // Only calendar distances are shared. The current clock, market state and\n  // account decisions are always evaluated by their original callers.\n  if(sessionDistances.size>=4096)sessionDistances.delete(sessionDistances.keys().next().value);\n  sessionDistances.set(pair,count);return count;\n}\n"
+      }
+    ]
+  },
+  "pages/api/c1-account.js": {
+    "beforeHash": "1e3fc60215a0dd73de0f09459fbf1702b6844aa6",
+    "afterHash": "17eaeb4236aaf45920c1abd4d69c548c27ec3438",
+    "chunks": [
+      {
+        "before": "import {currentC1WeeklyContext} from '../../lib/c1WeeklyDispatch';\n",
+        "after": "import {compactC1OpeningResponse} from '../../lib/c1RefreshResponse';\nimport {currentC1WeeklyContext} from '../../lib/c1WeeklyDispatch';\n"
+      },
+      {
+        "before": "  res.json=value=>{\n   if(environment==='production')try{phase('response');const context=currentC1WeeklyContext(),entryMemo=context?.entryQualificationMemo,memo=entryMemo?.counts;\n",
+        "after": "  res.json=value=>{\n   if(operation==='prepare-execution'&&req.headers['x-c1-opening-copies']==='1')\n    value=compactC1OpeningResponse(value);\n   if(environment==='production')try{phase('response');const context=currentC1WeeklyContext(),entryMemo=context?.entryQualificationMemo,memo=entryMemo?.counts;\n"
+      },
+      {
+        "before": "     readPortfolio:()=>c1AccountDependency(()=>readPortfolio(key),'portfolio'),validateView:next=>completedAnalysisView({account:next,book,now})});\n    saved=repaired.saved;account=saved.record;approvedAccountRepairReceipt=repaired.receipt;approvedRepairView=repaired.view||null;\n    if(approvedAccountRepairReceipt)console.info('C1_APPROVED_ACCOUNT_REPAIR',JSON.stringify({code:repaired.appliedNow?'APPLIED_AND_READ_VERIFIED':'ALREADY_APPLIED_READ_VERIFIED',\n",
+        "after": "     readPortfolio:()=>c1AccountDependency(()=>readPortfolio(key),'portfolio'),validateView:next=>completedAnalysisView({account:next,book,now})});\n    if(repaired.saved!==saved)account=repaired.saved.record;\n    saved=repaired.saved;approvedAccountRepairReceipt=repaired.receipt;approvedRepairView=repaired.view||null;\n    if(approvedAccountRepairReceipt)console.info('C1_APPROVED_ACCOUNT_REPAIR',JSON.stringify({code:repaired.appliedNow?'APPLIED_AND_READ_VERIFIED':'ALREADY_APPLIED_READ_VERIFIED',\n"
+      }
+    ]
+  }
+}

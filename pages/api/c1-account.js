@@ -1,3 +1,4 @@
+import {compactC1OpeningResponse} from '../../lib/c1RefreshResponse';
 import {currentC1WeeklyContext} from '../../lib/c1WeeklyDispatch';
 import {c1WeeklySourceReadiness} from '../../lib/c1WeeklySourceReadiness';
 import {Buffer} from 'node:buffer';
@@ -172,6 +173,8 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
   const began=Date.now(),phaseTimes={},json=res.json.bind(res);let phaseBegan=began,openingProviderMs=0;
   const phase=next=>{const at=Date.now();phaseTimes[stage]=(phaseTimes[stage]||0)+at-phaseBegan;stage=next;phaseBegan=at;};
   res.json=value=>{
+   if(operation==='prepare-execution'&&req.headers['x-c1-opening-copies']==='1')
+    value=compactC1OpeningResponse(value);
    if(environment==='production')try{phase('response');const context=currentC1WeeklyContext(),entryMemo=context?.entryQualificationMemo,memo=entryMemo?.counts;
     const weekly=value?.weeklyPolicy||value?.decision?.weeklyPolicy,weeklyEngine=weekly?.contract==='c1-r6-feasible-weekly-retain-six-v1'?weekly.contract:null;
     const weeklyStatus=weeklyEngine&&['ACTIVE','PENDING_SOURCE','SOURCE_EVIDENCE_UNAVAILABLE','SOURCE_OR_LEDGER_CHANGED','PAUSED_UNKNOWN','OFF_CYCLE','PENDING_OPENING'].includes(weekly.status)?weekly.status:null;
@@ -207,7 +210,8 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     phase('approved-account-repair');
     const repaired=await applyC1ApprovedAccountRepair({environment,key,saved,path,book,store:checkedStore,now,configuration:approvedRepairConfiguration,
      readPortfolio:()=>c1AccountDependency(()=>readPortfolio(key),'portfolio'),validateView:next=>completedAnalysisView({account:next,book,now})});
-    saved=repaired.saved;account=saved.record;approvedAccountRepairReceipt=repaired.receipt;approvedRepairView=repaired.view||null;
+    if(repaired.saved!==saved)account=repaired.saved.record;
+    saved=repaired.saved;approvedAccountRepairReceipt=repaired.receipt;approvedRepairView=repaired.view||null;
     if(approvedAccountRepairReceipt)console.info('C1_APPROVED_ACCOUNT_REPAIR',JSON.stringify({code:repaired.appliedNow?'APPLIED_AND_READ_VERIFIED':'ALREADY_APPLIED_READ_VERIFIED',
      authorizationId:approvedAccountRepairReceipt.authorizationId,requestId,commit:/^[a-f0-9]{7,40}$/.test(commit)?commit:'local',revision:account.revision,
      realJournalVerified:true,originalRecordsPreserved:true}));
