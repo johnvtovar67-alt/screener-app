@@ -1,0 +1,48 @@
+{
+  "lib/c1WeeklyEngine.js": {
+    "beforeHash": "9edf8beb96a5a551acf51600b27ddf176deba1f8",
+    "chunks": [
+      {
+        "before": "import {AsyncLocalStorage}",
+        "after": "import {createOpeningReplacementReview} from './c1OpeningReplacement';\nimport {AsyncLocalStorage}"
+      },
+      {
+        "before": " function liveReview(input){",
+        "after": " Object.assign(context,createOpeningReplacementReview(context,researchFullWeeklyGetFSeal));\n function liveReview(input){"
+      }
+    ],
+    "afterHash": "3e01e8a1a64029313a120f0fb2d1b9272b50a266"
+  },
+  "pages/api/c1-account.js": {
+    "beforeHash": "da5963184e392658896275278966786d3ca06083",
+    "chunks": [
+      {
+        "before": " const changes=c1CoreCashChangeTimes(portfolioRecord);",
+        "after": " currentC1WeeklyContext()?.observeMembershipPortfolio?.(portfolioRecord.portfolio);\n const changes=c1CoreCashChangeTimes(portfolioRecord);"
+      }
+    ],
+    "afterHash": "1e3fc60215a0dd73de0f09459fbf1702b6844aa6"
+  },
+  "lib/c1AccountOpeningProvider.js": {
+    "beforeHash": "67acc02d7ed0ca20ab4e42b4e2c02eb94ea782cb",
+    "chunks": [
+      {
+        "before": "allowPriceRevisionReview=false,essentialSymbols,now=new Date()",
+        "after": "allowPriceRevisionReview=false,essentialSymbols,requirementsResolved=false,now=new Date()"
+      },
+      {
+        "before": "  if(removed.length)throw new Error(",
+        "after": "  const replacementVerified=removed.length>0 && requirementsResolved && currentC1WeeklyContext()?.acceptsOpeningReplacement?.({\n   date:clock.key,baseline,added,removed,membersBefore,symbols,essentialSymbols\n  })===true;\n  if(removed.length&&!replacementVerified)throw new Error("
+      },
+      {
+        "before": " const opening=validateC1OpeningObservations({baseline,symbols:required",
+        "after": " const opening=validateC1OpeningObservations({requirementsResolved:typeof resolveSymbols==='function',baseline,symbols:required"
+      },
+      {
+        "before": " return {...validateC1OpeningObservations({baseline,symbols:required",
+        "after": " return {...validateC1OpeningObservations({requirementsResolved:typeof resolveSymbols==='function',baseline,symbols:required"
+      }
+    ],
+    "afterHash": "b85fba6e50643411abe635438de91ebde3233d03"
+  }
+}
