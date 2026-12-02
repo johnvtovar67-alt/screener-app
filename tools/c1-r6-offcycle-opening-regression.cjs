@@ -66,11 +66,11 @@ const {currentEventEvidenceFor} = require('./fixtures/c1-trading-workflow.cjs');
  const economics=value=>JSON.stringify([value.revision,value.adoption,value.records,value.intradayActivity?.fills,
   value.intradayActivity?.tickets,value.brokerageCash,value.cashAccountingCorrections]);
  const priorEconomics=economics(decode(saved));
- async function review(){
+ async function review(joined=false){
   const before=reads;
   const {execution}=await readC1OpeningReview(api.key,()=>true,async(url,init)=>{
    const headers=new Headers();let status=200,body;
-   await handler({method:init.method,headers:init.headers,query:{},body:JSON.parse(init.body)},{
+   await handler(joined?{method:'GET',headers:{...init.headers,'x-c1-account-tabs':'1'},query:{}}:{method:init.method,headers:init.headers,query:{},body:JSON.parse(init.body)},{
     setHeader:(k,v)=>headers.set(k,v),status(n){status=n;return this;},json(v){body=v;}
    });
    assert.equal(status,200);assert(body.openingWireCopies,'Actual handler negotiated the compact response');
@@ -83,6 +83,8 @@ const {currentEventEvidenceFor} = require('./fixtures/c1-trading-workflow.cjs');
  }
  const full=await review();assert.equal(full.openingError,null);const bytes=Buffer.byteLength(JSON.stringify(full));
  assert(wireBytes<bytes*.65,'Opening wire omits repeated evidence');const healthyBytes=wireBytes;
+ const joined=await review(true);assert.equal(joined.sharedTabOpening,true);delete joined.sharedTabOpening;
+ assert.equal(JSON.stringify(joined),JSON.stringify(full),'One joined GET must return the identical complete checked opening, portfolio and account outcome');
  sector='Utilities';assert.match((await review()).openingError,/provider sector does not match/);
  sector='Consumer Discretionary';
  for(const symbol of ['SN','AES']){

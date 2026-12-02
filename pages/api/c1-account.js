@@ -168,7 +168,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
   if(rejectUnauthorizedC1Owner(res,{key,environment,surface:'account'}))return;
   const scope=environment==='production'?'production':`preview-${commit}`;
   const path=`c1-accounts-v1/${scope}/${createHash('sha256').update(key).digest('hex')}.json`;
-  const requestId=randomUUID(),body=req.body||{},operation=req.method==='GET'?(req.query?.review==='opening'?'prepare-execution':'refresh-analysis'):body.operation;
+  const requestId=randomUUID(),body=req.body||{};let operation=req.method==='GET'?(req.query?.review==='opening'?'prepare-execution':'refresh-analysis'):body.operation;
   let stage='account-read',sourceSessionDate=null;
   const began=Date.now(),phaseTimes={},json=res.json.bind(res);let phaseBegan=began,openingProviderMs=0;
   const phase=next=>{const at=Date.now();phaseTimes[stage]=(phaseTimes[stage]||0)+at-phaseBegan;stage=next;phaseBegan=at;};
@@ -204,6 +204,18 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
    return await withC1WeeklyAccountResponse({account:saved?.record,book,firstSelectionSource,now,clock,res,store:checkedStore,path,saved,operation,
     reloadWinner:(account,at=now)=>completedAnalysisView({account,book,now:at})},async(weeklyAccount,res)=>{
    let account=weeklyAccount,holdingReviewError=null,inputReview;
+   // A normal joined tab read may return the existing full opening response in
+   // one trip. First admission, weekly review days and legacy clients retain
+   // their original read sequence. The server selects the path from saved state.
+   const joined=req.method==='GET'&&operation==='refresh-analysis'&&req.headers['x-c1-account-tabs']==='1';
+   if(joined&&account?.weeklyState?.FSeals?.length){
+    const context=currentC1WeeklyContext(),market=easternMarketClock(now);
+    if(context&&context.completedSourceDate===sourceSessionDate&&!context.isScheduled(sourceSessionDate)&&
+       market?.isSessionDay&&market.minutes>=570&&market.minutes<marketSessionCloseMinutes(market.key)&&
+       market.key>context.initialOpeningDate){
+     operation='prepare-execution';
+    }
+   }
    if(account?.adoption?.nonCashHoldings?.length)verifyC1NonCashReceipts(account);
    let approvedAccountRepairReceipt=null,approvedRepairView=null;
    if(['refresh-analysis','prepare-execution'].includes(operation)&&environment==='production'&&approvedRepairConfiguration){
@@ -313,6 +325,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     if(attributionReview)view.intradaySession.saleAttributionReview=attributionReview;
     if(preparedAccount.issuedC1Entries?.length)view.retainedTradeSessions=c1RetainedTradeSessions({account:preparedAccount,now});
     view=applyC1SaleAttributionHold({view,account:saved.record,now});
+    if(joined&&operation==='prepare-execution')view={...view,sharedTabOpening:true};
     if(operation==='prepare-execution')try{const completedAt=clock(),context={operation,now:completedAt,requestId,commit},observed={...view,holdingReviewError};logC1AccountOperationalStatus(observed,context);
      const receipt=signC1JourneyObservation(c1AccountOperationalStatus(observed,context),{now:completedAt});if(receipt)res.setHeader('X-C1-Operational-Receipt',receipt);}catch{}
     return res.status(200).json({...view,holdingReviewError,...(approvedAccountRepairReceipt?{approvedAccountRepairReceipt:{...approvedAccountRepairReceipt,revision:view.decision.revision}}:{})});

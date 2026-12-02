@@ -299,6 +299,11 @@ async function main(){
    assert(actualScreen.wire.length&&actualScreen.wire.every(row=>row.bytes<4500000),'Actual compact full-source screen wire fits existing platform body limit');
    assert(actualScreen.wire.some(row=>row.returned>=634),'Actual screen producer handled at least634distinct dynamic peers plus its configured source');
    assert(actualScreen.calls.filter(row=>row.endpoint==='mergers-acquisitions-latest').length===14,'One original strict4641-row global proof supplies all fresh event batches');
+   const beforeTab=requests.length;
+   await click('My Portfolio');await wait('document.querySelector(".analysisTimestamp")','Portfolio prepared during initial load');
+   await wait('document.body.innerText.includes("Opportunities and My Portfolio loaded together")','Device measured the joined page load');
+   await click('Opportunities');await wait(`document.querySelector('[aria-label="R6 account opportunities"]')`,'Opportunities still available');
+   assert(!requests.slice(beforeTab).some(r=>['/api/c1-account','/api/top5','/api/performance','/api/entry-timing'].includes(r.path)),'Switching R6 tabs starts zero account, screen or portfolio analysis requests');
    await shot('production-sized-normal-refresh');
    const getCursor=requests.length;await control('account-failure');await click('Reload');await requestSeen(getCursor,r=>r.path==='/api/c1-account','Explicit account failure reached actual HTTP boundary');
    await wait('document.querySelector("header button")?.textContent==="Reload"','Failed account read settles independent monitoring',90000);
