@@ -219,6 +219,7 @@ const changes={
 };
 function restoreProviderTransport(file,source){
  if(file==='lib/fmpFundamentals.js'){
+  source=source.replace("  const growthPartitions = [];\n  for (const {year, period} of quarters) {\n    // FMP bulk endpoints require ten seconds between requests.\n    await new Promise(resolve => setTimeout(resolve, 10100));\n    growthPartitions.push(await fetchBulkJson(`https://financialmodelingprep.com/stable/income-statement-growth-bulk?year=${year}&period=${period}&apikey=${key}`));\n  }","  const growthPartitions=await mapLimited(quarters,2,({year,period})=>fetchBulkJson(`https://financialmodelingprep.com/stable/income-statement-growth-bulk?year=${year}&period=${period}&apikey=${key}`));");
   source=source.replace("import {parseFmpBulkRows} from './fmpBulkRows';\n",'')
    .replace('parseFmpBulkRows(await response.text())','await readFmpJsonResponse(response)')
    .replace("  if (!await persistFundamentalCache()) throw new Error('Bulk fundamentals cache write failed');","  await persistFundamentalCache();")

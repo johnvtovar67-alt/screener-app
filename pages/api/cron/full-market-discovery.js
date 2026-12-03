@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { refreshFullMarketDiscovery } from "../../../lib/fullMarketDiscovery";
 import { refreshAllFmpFundamentalsBulk } from "../../../lib/fmpFundamentals";
 
-export const config = { maxDuration: 60 };
+export const config = { maxDuration: 240 };
 
 function authorized(req) {
   const secret = process.env.CRON_SECRET;
