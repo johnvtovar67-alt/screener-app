@@ -12,7 +12,7 @@ function load(source,responses){
  class Clock extends Date{constructor(...args){super(...(args.length?args:['2026-10-23T16:00:00Z']));}static now(){return Date.parse('2026-10-23T16:00:00Z');}}
  const sandbox={module:{exports:{}},process:{env:{FMP_API_KEY:'offline-fixture'}},Date:Clock,
   URL,URLSearchParams,Response,Map,Set,Math,Number,String,Object,Array,Boolean,AbortController,
-  console:{warn:(...args)=>logs.push(args),info:(...args)=>logs.push(args)},setTimeout(fn,ms){timers.push(ms);if(ms===450)queueMicrotask(fn);return timers.length;},clearTimeout(){},
+  console:{warn:(...args)=>logs.push(args),info:(...args)=>logs.push(args)},setTimeout(fn,ms){timers.push(ms);if(ms===450||ms===10100)queueMicrotask(fn);return timers.length;},clearTimeout(){},
   toFmpSymbol:s=>String(s||'').replace('.','-').toUpperCase().trim(),assertTop5Active(){},isTop5Deadline:e=>e?.code==='TOP5_TIMEOUT',
   top5Phase:(_name,task)=>task(),top5Count(){},
   list:async()=>({blobs:[]}),get:async()=>{throw Error('Unexpected storage get');},put:async(...args)=>{writes.push(args);return{};},
@@ -37,6 +37,11 @@ async function failed(module){try{await module.fetchJson('https://provider.inval
  assert.equal(receipt.complete,1);
  assert.equal(receipt.partial,0);
  assert.equal(bulk.calls.length,6);
+ assert.equal(bulk.timers.filter(ms=>ms===10100).length,5);
+ const limited=load(current,[wire(ratioCsv),{status:429}]);
+ await assert.rejects(limited.refreshAllFmpFundamentalsBulk(['AAA']),/429/);
+ assert.equal(limited.calls.length,2);
+ assert.equal(limited.writes.length,0);
  assert.equal(bulk.writes.length,1);
  const saved=JSON.parse(bulk.writes[0][1]).rows[0].data;
  assert.equal(saved.symbol,'AAA');

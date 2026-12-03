@@ -60,7 +60,7 @@ assert(src.includes('/stable/income-statement-growth?symbol='),'Stable growth en
 assert(src.includes('/stable/income-statement?symbol='),'Stable statement fallback must remain available');
 assert(!src.includes('/api/v3/'),'Retired v3 endpoints must not return');
 assert(src.includes('refreshAllFmpFundamentalsBulk')&&src.indexOf('ratios-ttm-bulk')>src.indexOf('refreshAllFmpFundamentalsBulk'),'Bulk ratios may exist only in the isolated scheduled cache warmer, never the interactive per-symbol recovery path');
-assert(src.includes('providerCalls:1+quarters.length')&&src.includes('mapLimited(quarters,2'),'Bulk cache warming must have an explicit request count and bounded partition concurrency');
+assert(src.includes('providerCalls:1+quarters.length')&&src.includes('for (const {year, period} of quarters)'),'Bulk cache warming must have an explicit request count and sequential partitions');
 assert(src.includes('setCooldown'),'Rate/subscription failures must activate cooldown rather than request storms');
 assert(src.includes('MAX_NEW_SYMBOLS_PER_RUN=24'),'A cold broad refresh must keep fundamental fanout well below the Premium rate ceiling');
 assert(src.includes('missing.slice(0,MAX_NEW_SYMBOLS_PER_RUN)'),'Only the bounded missing-symbol slice may reach FMP');
