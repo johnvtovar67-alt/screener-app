@@ -242,7 +242,7 @@
     "pages/api/ops/c1-acceptance.js": "f65137d297a6d2dd0a4940ce35daec4f4bf9d1c1",
     "lib/c1PurchaseDiagnostics.js": "5bfb089b71ae673a93c28eb0c1219fb6f0b13423",
     "lib/c1CurrentEventEvidence.js": "6e237dca006813ce4d5068046d88b71503f25a86",
-    "components/C1AccountOpportunitiesView.js": "799a9fd8e60a6ae10b28e40aafc780a8c0cbb97e",
+    "components/C1AccountOpportunitiesView.js": "c716acee86897ad3fa4a314961079850a402a091",
     "lib/blobErrors.js": "7fdd02966515b29acf8a1b36fd2150d2ad5252a9",
     "lib/c1SimulatorAccounting.js": "dacc9188b7e387fa6bd781396b1063f98983c002",
     "lib/c1OpportunitiesProjection.js": "665f21a1a257423d2ff632e3967f60ec089a7825",
