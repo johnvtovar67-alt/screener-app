@@ -1,0 +1,222 @@
+{
+  "components/C1AccountOpportunitiesView.js": {
+    "beforeHash": "c716acee86897ad3fa4a314961079850a402a091",
+    "afterHash": "d92e56758dae305fc2fc839fdf2482dfed1e6ef5",
+    "chunks": [
+      {
+        "before": "order=>order.side!=='buy');\n const cashReason=copy(presentation.cashReason);\n return <><section className={portfolioOnly?\"card rotationBox\":\"card\"} aria-label={portfolioOnly?\"Portfolio actions\":policy+\" account opportunities\"} data-c1-decision-version={decision.actionVersion}>\n  <h2>{portfolioOnly?'Portfolio Action':'Opportunities'}</h2>\n  {weekly&&!portfolioOnly&&ready&&",
+        "after": "order=>order.side!=='buy');\n const isolated=decision.stockScreen?.scan?.isolatedHistorySymbols||[];\n const cashReason=copy(presentation.cashReason);\n return <><section className={portfolioOnly?\"card rotationBox\":\"card\"} aria-label={portfolioOnly?\"Portfolio actions\":policy+\" account opportunities\"} data-c1-decision-version={decision.actionVersion}>\n  <h2>{portfolioOnly?'Portfolio Action':'Opportunities'}</h2>\n  {isolated.length>0&&<p role=\"status\" aria-label=\"Unavailable stock histories\">Price history unavailable for <b>{isolated.join(', ')}</b> on {decision.sourceSessionDate}. R6 excluded {isolated.length===1?'this stock':'these stocks'} from ranking. Other stocks with verified data are shown below.</p>}\n  {weekly&&!portfolioOnly&&ready&&"
+      }
+    ]
+  },
+  "components/C1BrokerCashReview.js": {
+    "beforeHash": "03aa562122a3c20c4df3d2599643c7d8ee0f59e7",
+    "afterHash": "fe4520d85aa40ca9606cbeb9cd23db9e2838fe43",
+    "chunks": [
+      {
+        "before": "okerage cash and statement\">\n  <h3>Review brokerage cash and account activity</h3>\n  <p>Current Schwab cash available to trade: <strong>{money(decision?.brokerageCash)}</strong>.</p>\n  {decision?.brokerageCashObservedAt&&<p className=\"sub\">Broker balance observed {new Date(decision.brokerageCashObservedAt).toLocaleString()} · {decision.brokerageCashCurrent?'Current':'Update required'}</p>}\n  <p>Use your Schwab activity export to review transfers, Core trades, income, fees and C1 trade cash. C1 has no live Schwab connection. Review first, then confirm the accounting correction. No new broker trade is placed or recorded.</p>\n  {recovery&&<p role=\"status\"",
+        "after": "okerage cash and statement\">\n  <h3>Optional Schwab statement review</h3>\n  <p>Current Schwab cash available to trade: <strong>{money(decision?.brokerageCash)}</strong>.</p>\n  {decision?.brokerageCashObservedAt&&<p className=\"sub\">Broker balance observed {new Date(decision.brokerageCashObservedAt).toLocaleString()} · {decision.brokerageCashCurrent?'Current':'Update required'}</p>}\n  <p>Opportunities and My Portfolio use your saved trades and cash. You can leave this form blank. Use a Schwab statement here when you want to compare account activity and confirm a cash correction.</p>\n  {recovery&&<p role=\"status\""
+      }
+    ]
+  },
+  "lib/c1AccountInput.js": {
+    "beforeHash": "3189382b97bbc6fc441f6c466763acbef5c20a13",
+    "afterHash": "7ec337089a34aac95b9236f816ca01ef78c6ae0b",
+    "chunks": [
+      {
+        "before": "import {C1_RECORDED_SALE_FINALIZATION} from",
+        "after": "import {c1IsolatedMemberHistory} from './c1MemberHistory';\nimport {C1_RECORDED_SALE_FINALIZATION} from"
+      },
+      {
+        "before": "])].some(s=>s.symbol===row.symbol))throw new Error('C1 holding signal unavailable: '+row.symbol);\n  const accepted=prices.find(p=>p.",
+        "after": "])].some(s=>s.symbol===row.symbol)){\n   const excluded=baseline.universeEvidence?.exclusions?.find(item=>item.symbol===row.symbol);\n   if(!excluded?.markDates?.length||!c1IsolatedMemberHistory(excluded,baseline,new Set()))\n    throw new Error('C1 holding signal unavailable: '+row.symbol);\n   // A separately verified holding close can value the saved shares. It does\n   // not restore the excluded momentum signal or create an entry candidate.\n  }\n  const accepted=prices.find(p=>p."
+      }
+    ]
+  },
+  "lib/c1BaselineReconciliation.js": {
+    "beforeHash": "a638d81c4eecd081fa9c7da911edd1f4f5340822",
+    "afterHash": "e75a5365e2d46ed36b29d7468ac74699fec4b4b6",
+    "chunks": [
+      {
+        "before": "import { C1_BASELINE_REVISION_REVIEW } from",
+        "after": "import {createHash} from 'node:crypto';\nimport {c1IsolatedMemberHistory} from './c1MemberHistory';\nimport { C1_BASELINE_REVISION_REVIEW } from"
+      },
+      {
+        "before": "dence = [], reviewedHeldCloses = [];\n  for (const p of changes) {\n    if (!Number.isFinite(anchors.closes[p.symbol]) || anchors.closes[p.sym",
+        "after": "dence = [], reviewedHeldCloses = [], missingUnexposedAnchors = [];\n  const session = input.session;\n  const sourceSymbols = new Set([...(session.signals || []), ...(session.positionSignals || [])].map(row => row.symbol));\n  const canonical = symbol => symbol.replace('-', '.');\n  for (const p of changes) {\n    if (anchors.closes?.[p.symbol] === null && !exposed.has(p.symbol)) {\n      const exclusion = session.universeEvidence?.exclusions?.find(row => row.symbol === p.symbol);\n      const issue = input.sourceReceipt.memberHistoryIssues?.find(row => canonical(row.symbol) === p.symbol);\n      if (!issue || !exclusion || issue.issue !== exclusion.issue || issue.markDates?.length !== 0 ||\n          exclusion.markDates?.length !== 0 || !c1IsolatedMemberHistory(exclusion,session,sourceSymbols) ||\n          session.universeEvidence?.sourceSessionDate !== session.date || !session.universeSymbols.includes(p.symbol) ||\n          session.prices.some(price => price.symbol === p.symbol) ||\n          input.sourceReceipt.sessionSha256 !== createHash('sha256').update(JSON.stringify(session)).digest('hex') || input.sourceReceipt.throughDate !== session.date ||\n          input.priceEvidence.rows.some(row => canonical(row.symbol) === p.symbol)) reject();\n      // There is no new price to compare or substitute. Preserve the historical\n      // record and still require the complete economic replay below.\n      missingUnexposedAnchors.push(p.symbol);\n      continue;\n    }\n    if (!Number.isFinite(anchors.closes?.[p.symbol]) || anchors.closes[p.sym"
+      },
+      {
+        "before": "ngth?{reviewedHeldCloses}:{}),\n    comparisonHash:digest(Object.fromEn",
+        "after": "ngth?{reviewedHeldCloses}:{}),\n    ...(missingUnexposedAnchors.length?{missingUnexposedAnchors}:{}),\n    comparisonHash:digest(Object.fromEn"
+      }
+    ]
+  },
+  "lib/c1IndexObservationStore.js": {
+    "beforeHash": "e7b47871650870d001ff85100cbb05eedd9f6715",
+    "afterHash": "f577e5980c8b7b80db6e5622835b79e038187022",
+    "chunks": [
+      {
+        "before": "Age: 0 });\n  },\n  async list(prefix) {\n    const result = await list({ prefix, limit: 100 });\n    if (result.hasMore) throw new Error('Index observation recovery limit exceeded');\n    return result.blobs.map(blob",
+        "after": "Age: 0 });\n  },\n  async list(prefix, latestOnly = false) {\n    const result = await list({ prefix, limit: 100 });\n    if (result.hasMore) throw new Error('Index observation recovery limit exceeded');\n    if (latestOnly) return [...result.blobs].sort((a,b) => new Date(b.uploadedAt) - new Date(a.uploadedAt)).slice(0,1).map(blob => blob.pathname);\n    return result.blobs.map(blob"
+      },
+      {
+        "before": " now = new Date(), store = storage,\n  bookPath = c1DatedBookPath('sp500') } = {}) {\n  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(day) || day > latestCompletedMarketSessionDay(now))\n    throw new Error('Invalid index observation recovery date');\n  const prefix = bookPath.replace(/\\.json\\.gz$/, '') + '/observations/' + day + '/';\n  const paths = await store.list(prefix), records = [];\n  for (const path ",
+        "after": " now = new Date(), store = storage, latestOnly = false,\n  bookPath = c1DatedBookPath('sp500') } = {}) {\n  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(day) || day > latestCompletedMarketSessionDay(now))\n    throw new Error('Invalid index observation recovery date');\n  const prefix = bookPath.replace(/\\.json\\.gz$/, '') + '/observations/' + day + '/';\n  const paths = await store.list(prefix, latestOnly), records = [];\n  for (const path "
+      }
+    ]
+  },
+  "lib/c1LiveInput.js": {
+    "beforeHash": "bf8969766be17fab8c3551987242f63ac7bbb463",
+    "afterHash": "7e6e056848a47eda6b27941a0a2df753ffaf9e37",
+    "chunks": [
+      {
+        "before": "}\n\n// Compile only the newly observed completed session. The price prefix warms\n// indicators; today's members and sectors are NEVER replayed as past decisions.\n// This source does not reconstruct historical sectors or authorize a release.\nexport function compileC1LiveInput({ universe, members, histories, observedAt, fromDate,includeWeeklyPublicFacts=false }) {\n  const observed = new Date(o",
+        "after": "}\n\nfunction validAdjustedBar(bar, sessionDates) {\n  return bar && sessionDates.has(bar.date) && bar.adjusted === true &&\n    ['open', 'high', 'low', 'close'].every(key => Number.isFinite(bar[key]) && bar[key] > 0) &&\n    Number.isFinite(bar.volume) && bar.volume >= 0 &&\n    bar.low <= Math.min(bar.open, bar.close) && bar.high >= Math.max(bar.open, bar.close);\n}\n\n// A damaged indicator series can still have genuine, independently usable\n// closing bars. Never choose between two observations for the same date.\nfunction validatedPriceWindow(bars, dates, sessionDates, benchmark, malformed) {\n  if (malformed) return 'Provider returned malformed price rows for ';\n  if (!Array.isArray(bars) || !bars.length) return 'Price history is missing for ';\n  for (let i = 0; i < bars.length; i++) {\n    if (!validAdjustedBar(bars[i], sessionDates) || (i && bars[i].date <= bars[i - 1].date))\n      return 'Invalid, unordered, or unadjusted price history for ';\n  }\n  if (bars.at(-1).date !== dates.at(-1)) return 'Current completed price is missing for ';\n  // Ordered unique exchange dates ending at the requested close must cover\n  // every session since listing (the entire window for the benchmarks).\n  const expected = dates.length - (benchmark ? 0 : sessionDates.get(bars[0].date));\n  if (bars.length !== expected) return 'Price history contains a session gap for ';\n  return null;\n}\n\n// Compile only the newly observed completed session. The price prefix warms\n// indicators; today's members and sectors are NEVER replayed as past decisions.\n// This source does not reconstruct historical sectors or authorize a release.\nexport function compileC1LiveInput({ universe, members, histories, observedAt, fromDate,includeWeeklyPublicFacts=false, isolateMemberHistory=false, malformedSymbols=[], recoveredMarks={} }) {\n  const observed = new Date(o"
+      },
+      {
+        "before": "ow.symbol), 'SPY', 'QQQ'];\n  const bySymbol = new Map();\n  for (const symbol of symbols) {\n    const bars = histories?.[symbol];\n    if (!Array.isArray(bars) || !bars.length) throw new Error('Price history is missing for ' + symbol);\n    for (let i = 0; i < bars.length; i++) {\n      const bar = bars[i];\n      if (!isUsMarketSessionDay(bar.date) || bar.date < fromDate || bar.date > sessionDate ||\n          (i > 0 && bar.date <= bars[i - 1].date) || bar.adjusted !== true ||\n          !['open', 'high', 'low', 'close'].every(key => typeof bar[key] === 'number' && Number.isFinite(bar[key]) && bar[key] > 0) ||\n          typeof bar.volume !== 'number' || !Number.isFinite(bar.volume) || bar.volume < 0 ||\n          bar.low > Math.min(bar.open, bar.close) || bar.high < Math.max(bar.open, bar.close))\n        throw new Error('Invalid, unordered, or unadjusted price history for ' + symbol);\n    }\n    if (bars.at(-1).date !== sessionDate) throw new Error('Current completed price is missing for ' + symbol);\n    bySymbol.set(symbol, new Map(bars.map(bar => [bar.date, bar])));\n  }\n  const dates = [];\n  for (let time = Date.",
+        "after": "ow.symbol), 'SPY', 'QQQ'];\n  const dates = [];\n  for (let time = Date."
+      },
+      {
+        "before": " sessions are required');\n  const shortHistorySymbols = [];\n  for (const symbol of symbols) {\n    const bars = histories[symbol];\n    const expected = ['SPY', 'QQQ'].includes(symbol) ? dates : dates.filter(date => date >= bars[0].date);\n    if (expected.some(date => !bySymbol.get(symbol).has(date))) throw new Error('Price history contains a session gap for ' + symbol);\n    if (bars.length < 253) shortHistorySymbols.push(symbol);\n  }\n  const memberSymbols = profiles.m",
+        "after": " sessions are required');\n  const sessionDates = new Map(dates.map((date, index) => [date, index]));\n  const shortHistorySymbols = [], bySymbol = new Map(), isolated = new Map();\n  const malformed = new Set(malformedSymbols);\n  for (const symbol of symbols) {\n    const bars = histories?.[symbol];\n    const benchmark = symbol === 'SPY' || symbol === 'QQQ';\n    const issue = validatedPriceWindow(bars, dates, sessionDates, benchmark, malformed.has(symbol));\n    if (issue) {\n      if (!isolateMemberHistory || benchmark) throw new Error(issue + symbol);\n      const markBars = recoveredMarks[symbol] || (Array.isArray(bars) ? bars : []);\n      const marks = new Map();\n      for (const date of dates.slice(-2)) {\n        const rows = markBars.filter(bar => bar?.date === date);\n        if (rows.length === 1 && validAdjustedBar(rows[0], sessionDates)) marks.set(date, rows[0]);\n      }\n      // A missing prior observation cannot establish continuity into the new close.\n      if (!marks.has(dates.at(-2))) marks.clear();\n      bySymbol.set(symbol, marks);\n      isolated.set(symbol, {symbol, issue: issue.trim().replace(/ for$/, ''), markDates: [...marks.keys()]});\n    } else {\n      bySymbol.set(symbol, new Map(bars.map(bar => [bar.date, bar])));\n      if (bars.length < 253) shortHistorySymbols.push(symbol);\n    }\n  }\n  if (profiles.length - isolated.size < C1_LIVE_UNIVERSES[universe].minimum - 5)\n    throw new Error('Index membership count is outside the declared range');\n  const memberSymbols = profiles.m"
+      },
+      {
+        "before": "se){\n    const unsupported=new Set(shortHistorySymbols);\n    // This is contemporaneous a",
+        "after": "se){\n    const unsupported=new Set([...shortHistorySymbols, ...isolated.keys()]);\n    // This is contemporaneous a"
+      },
+      {
+        "before": "upported.has(row.symbol)).map(row=>({symbol:row.symbol,\n        reason",
+        "after": "upported.has(row.symbol)).map(row=>isolated.has(row.symbol)?\n        {...isolated.get(row.symbol),symbol:row.symbol.replace('-', '.'),sourceSessionDate:sessionDate,reason:'current-source-quarantined-unavailable'}:({symbol:row.symbol,\n        reason"
+      },
+      {
+        "before": "ngth, shortHistorySymbols,\n    ...(weeklyPublicFacts?{weeklyPublicFact",
+        "after": "ngth, shortHistorySymbols,\n    ...(isolated.size ? {memberHistoryIssues: [...isolated.values()]} : {}),\n    ...(weeklyPublicFacts?{weeklyPublicFact"
+      }
+    ]
+  },
+  "lib/c1LiveInputProvider.js": {
+    "beforeHash": "40b5adfa1bb8c542f9b92573f5d4bb07f0c477d4",
+    "afterHash": "796e5bdffee28bd1dadfc48ae2926bca58000060",
+    "chunks": [
+      {
+        "before": "ther can contain a credential.\n    let response;\n    try { response = await fetchFmpResponse('https://financialmodelingprep.com/stable/' + endpoint + '?' + query,\n      { cache: 'no-store', signal: AbortSignal.timeout(Math.max(1, Math.min(15000, deadline - Date.now()))) },{fetcher}); }\n    catch { failed = true; throw new Error('Market data provider request failed or timed out'); }\n    if (!response.ok) { failed = true; throw new Error('Market data provider returned HTTP ' + response.status); }\n    let body;\n    try { body = await readFmpJsonResponse(response); }\n    catch { failed = true; throw new Error('Market data provider returned invalid JSON'); }\n    const rows = Array.isArray(body) ? body : body?.historical;\n    if (!Array.isArray(rows) || !rows.length) { failed = true; throw new Error('Market data provider returned an empty or invalid result'); }\n    return rows;\n  }\n  const members = c1LiveMembers(universe, await request(spec.endpoint));\n  const histories = {}, rawHashes = {}, priceEvidence = {};\n  const symbols = [...members.map",
+        "after": "ther can contain a credential.\n    const memberHistory = params.symbol && params.symbol !== 'SPY' && params.symbol !== 'QQQ';\n    function unavailable(message) {\n      if (memberHistory && !failed && Date.now() < deadline) return [];\n      failed = true;\n      throw new Error(message);\n    }\n    let response;\n    try { response = await fetchFmpResponse('https://financialmodelingprep.com/stable/' + endpoint + '?' + query,\n      { cache: 'no-store', signal: AbortSignal.timeout(Math.max(1, Math.min(15000, deadline - Date.now()))) },{fetcher}); }\n    catch { return unavailable('Market data provider request failed or timed out'); }\n    if (!response.ok) {\n      const message = 'Market data provider returned HTTP ' + response.status;\n      if ([400, 404, 408, 410, 422, 500, 502, 503, 504].includes(response.status)) return unavailable(message);\n      failed = true;\n      throw new Error(message);\n    }\n    let body;\n    try { body = await readFmpJsonResponse(response); }\n    catch { return unavailable('Market data provider returned invalid JSON'); }\n    const rows = Array.isArray(body) ? body : body?.historical;\n    if (!Array.isArray(rows) || !rows.length) return unavailable('Market data provider returned an empty or invalid result');\n    return rows;\n  }\n  const members = c1LiveMembers(universe, await request(spec.endpoint));\n  const histories = {}, rawHashes = {}, priceEvidence = {}, malformedSymbols = [];\n  const symbols = [...members.map"
+      },
+      {
+        "before": "te, to: through });\n        const inRange = rows.filter(row => row.date >= fromDate && row.date <= through);\n        const bars = normalizeHistoricalBars(inRange, { sourceAdjusted: true });\n        if (bars.length !== inRange.length) throw new Error('Provider returned malformed price rows for ' + symbol);\n        histories[symbol] = bars;\n        rawHashes[symbol] = digest(inRange);\n        priceEvidence[symbol] = c1SourcePriceEvidence(symbol, inRange);\n      } catch (error) { failed = ",
+        "after": "te, to: through });\n        const identified = rows.every(row => typeof row?.date === 'string' &&\n          /^\\d{4}-\\d{2}-\\d{2}$/.test(row.date) &&\n          (!row.symbol || row.symbol === symbol || row.symbol === symbol.replace('-', '.')));\n        const inRange = rows.filter(row => row?.date >= fromDate && row.date <= through);\n        const bars = identified ? normalizeHistoricalBars(inRange, { sourceAdjusted: true }) : [];\n        if (!identified || bars.length !== inRange.length) {\n          malformedSymbols.push(symbol);\n          // Normalization can discard one of two conflicting rows. Such a\n          // date cannot subsequently supply even an isolated holding mark.\n          const counts = new Map();\n          for (const row of inRange) counts.set(row.date, (counts.get(row.date) || 0) + 1);\n          histories[symbol] = bars.filter(bar => counts.get(bar.date) === 1);\n        } else {\n          histories[symbol] = bars;\n        }\n        rawHashes[symbol] = digest(identified ? inRange : rows);\n        priceEvidence[symbol] = identified ? c1SourcePriceEvidence(symbol, inRange) : [];\n      } catch (error) { failed = "
+      },
+      {
+        "before": " collection; repeat the check');\n  // A provider can occasionally lag one constituent's completed EOD row. Do not\n  // let that one symbol hold the entire verified daily screen stale. Benchmarks\n  // remain mandatory; only current index constituents may be quarantined.\n  const missingCurrent = members.filter(row => histories[row.symbol]?.at(-1)?.date !== through);\n  const missingBenchmarks = ['SPY', 'QQQ'].filter(symbol => histories[symbol]?.at(-1)?.date !== through);\n  if (missingBenchmarks.length) throw new Error('Current completed price is missing for ' + missingBenchmarks[0]);\n  const excluded = new Set(missingCurrent.map(row => row.symbol));\n  const activeMembers = members.filter(row => !excluded.has(row.symbol));\n  if (activeMembers.length < spec.minimum - 5)\n    throw new Error('Index membership count is outside the declared range');\n  const input = compileC1LiveInput({ universe, members: activeMembers, histories, observedAt, fromDate,includeWeeklyPublicFacts:universe==='sp500'&&observedAt>='2026-11-30' });\n  const activeSymbols = [...activeMembers.map(row => row.symbol), 'SPY', 'QQQ'];\n  const previousDate = histories.SPY.at(-2)?.date;\n  const priorSessionPrices = buil",
+        "after": " collection; repeat the check');\n  const params = {universe, members, histories, observedAt, fromDate, malformedSymbols,\n    isolateMemberHistory:true, includeWeeklyPublicFacts:universe==='sp500'&&observedAt>='2026-11-30'};\n  let input = compileC1LiveInput(params);\n  const previousDate = histories.SPY.at(-2).date;\n  const recoveredMarks = {}, markResponseHashes = {};\n  // Some long-history responses omit a recent bar that is available from a\n  // date-bounded request. This can restore a holding valuation, never its rank.\n  for (const issue of input.memberHistoryIssues || []) {\n    if (issue.markDates.length === 2) continue;\n    const symbol = issue.symbol;\n    const rows = await request('historical-price-eod/dividend-adjusted', {symbol, from:previousDate, to:through});\n    markResponseHashes[symbol] = digest(rows);\n    if (!rows.length || rows.some(row => ![previousDate, through].includes(row?.date) ||\n        (row.symbol && row.symbol !== symbol && row.symbol !== symbol.replace('-', '.'))) ||\n        new Set(rows.map(row => row.date)).size !== rows.length) continue;\n    const bars = normalizeHistoricalBars(rows, {sourceAdjusted:true});\n    if (bars.length !== rows.length || !bars.some(bar => bar.date === previousDate) ||\n        !bars.every(bar => bar.high >= Math.max(bar.open,bar.close) &&\n          bar.low <= Math.min(bar.open,bar.close) && Number.isFinite(bar.volume) && bar.volume >= 0)) continue;\n    const oldBars = issue.markDates.map(date => histories[symbol].find(bar => bar.date === date));\n    if (oldBars.some(old => !bars.some(bar => bar.date === old.date &&\n        ['open','high','low','close','volume'].every(key => bar[key] === old[key])))) continue;\n    if (bars.length <= oldBars.length) continue;\n    recoveredMarks[symbol] = bars;\n    priceEvidence[symbol] = c1SourcePriceEvidence(symbol,rows);\n  }\n  if (Object.keys(markResponseHashes).length) {\n    const completedAt = new Date();\n    if (latestCompletedMarketSessionDay(completedAt) !== through)\n      throw new Error('A new market session completed during collection; repeat the check');\n    input = compileC1LiveInput({...params,observedAt:completedAt.toISOString(),recoveredMarks});\n  }\n  const issues = input.memberHistoryIssues || [];\n  // Only accepted marks from a quarantined series may cross into anchor,\n  // reconciliation and weekly formation evidence. Keep the full membership.\n  for (const {symbol, markDates} of issues) {\n    histories[symbol] = (recoveredMarks[symbol] || histories[symbol]).filter(bar => markDates.includes(bar.date));\n    priceEvidence[symbol] = priceEvidence[symbol].filter(row => markDates.includes(row.date));\n  }\n  const activeSymbols = symbols;\n  const priorSessionPrices = buil"
+      },
+      {
+        "before": ",\n    excludedMissingCurrentPrice: missingCurrent.map(row => row.symbol), productionChanged: false };\n  // Same existing bounded producer acquisition; never another page-side fetch.\n  // Intended missing-current members remain explicit UNKNOWN evidence here.\n  const weeklySupplement=universe==='sp500'&&observedAt>='2026-11-30'\n    ?buildC1WeeklySourceSupplement({input,members,histories,priceEvidence,dates:c1WeeklySourceCalendar(fromDate,through),sourceReceipt}):null;\n  return { ...input, priorSession",
+        "after": ",\n    excludedMissingCurrentPrice: issues.filter(row => !row.markDates.includes(through)).map(row => row.symbol.replace('-', '.')),\n    ...(issues.length ? {memberHistoryIssues: issues} : {}),\n    ...(Object.keys(markResponseHashes).length ? {markResponseHashes} : {}), productionChanged: false };\n  // Same existing bounded producer acquisition; never another page-side fetch.\n  // Intended missing-current members remain explicit UNKNOWN evidence here.\n  const weeklySupplement=universe==='sp500'&&observedAt>='2026-11-30'\n    ?buildC1WeeklySourceSupplement({input,members,histories,priceEvidence,dates:c1WeeklySourceCalendar(fromDate,through),sourceReceipt}):null;\n  if (issues.length) console.info('C1_MEMBER_HISTORY_ISOLATED', JSON.stringify({\n    sourceSessionDate: through, symbols: issues.map(row => row.symbol), totalMembers: members.length\n  }));\n  return { ...input, priorSession"
+      }
+    ]
+  },
+  "lib/c1PositionPresentation.js": {
+    "beforeHash": "62fed20c293b6b7277f2c15dd562f6d3660a0cb5",
+    "afterHash": "948f9a5213eb519317c4bcb40cf3ad8ac60784fc",
+    "chunks": [
+      {
+        "before": "se,reason:verificationReason};\n if(requireOpeningReview&&marketExecuti",
+        "after": "se,reason:verificationReason};\n if(current&&decision.stockScreen?.scan?.isolatedHistorySymbols?.includes(row.symbol))\n  return {...base,action:'Review',label:'PRICE HISTORY UNAVAILABLE',\n   reason:'The current quote is above the recorded stops. The price history needed for the momentum review is unavailable.'};\n if(requireOpeningReview&&marketExecuti"
+      }
+    ]
+  },
+  "lib/c1R6StockClassification.js": {
+    "beforeHash": "e0f7b76048b5c77bdaab6f0a33e51bb959766209",
+    "afterHash": "481a28afb5ca3f02553c63117864e652dfb3cb05",
+    "chunks": [
+      {
+        "before": "om './c1WeeklyDispatch';\nimport {c1RecentMomentumLiveApplies,c1RecentM",
+        "after": "om './c1WeeklyDispatch';\nimport {c1IsolatedMemberHistory} from './c1MemberHistory';\nimport {c1RecentMomentumLiveApplies,c1RecentM"
+      },
+      {
+        "before": "mbol))&&\n    exclusions.every(row=>row.reason==='insufficient-accepted-history'&&Number.isSafeInteger(row.historySessions)&&row.historySessions>0&&row.requiredHistorySessions===253&&row.historySessions<253);\n  const missingSourceSymbols=(explicitCoverage?supported:universe).filter(symbol=>!sourceSymbols.has(symbol));\n  const scan=fullUniverse?{contract:'c1-dated-universe-scan-v1',sourceSessionDate,totalUniverse:universe.length,\n    sourceRows:acceptedSource.length,candidateCount:candidates.length,complete:missingSourceSymbols.length===0&&session.scan?.complete!==false&&(!evidence||explicitCoverage),\n    missingSourceSymbols,...(explicitCoverage?{unsupportedSymbols:exclusions.map(row=>row.symbol)}:{}),\n    ...((session.scan?.compl",
+        "after": "mbol))&&\n    exclusions.every(row=>c1IsolatedMemberHistory(row,session,sourceSymbols)||(row.reason==='insufficient-accepted-history'&&Number.isSafeInteger(row.historySessions)&&row.historySessions>0&&row.requiredHistorySessions===253&&row.historySessions<253));\n  const isolatedHistorySymbols=explicitCoverage?exclusions.filter(row=>row.reason==='current-source-quarantined-unavailable').map(symbolOf):[];\n  const missingSourceSymbols=(explicitCoverage?supported:universe).filter(symbol=>!sourceSymbols.has(symbol));\n  const scan=fullUniverse?{contract:'c1-dated-universe-scan-v1',sourceSessionDate,totalUniverse:universe.length,\n    sourceRows:acceptedSource.length,candidateCount:candidates.length,complete:missingSourceSymbols.length===0&&session.scan?.complete!==false&&(!evidence||explicitCoverage),\n    missingSourceSymbols,...(explicitCoverage?{unsupportedSymbols:exclusions.map(row=>row.symbol)}:{}),\n    ...(isolatedHistorySymbols.length?{isolatedHistorySymbols}:{}),\n    ...((session.scan?.compl"
+      }
+    ]
+  },
+  "lib/c1StockClassification.js": {
+    "beforeHash": "a81c9874a29d752a290a5b6e77f491fadde338e2",
+    "afterHash": "37cce0fd0645d20f842dfaae043c173813d7eb9f",
+    "chunks": [
+      {
+        "before": "import {c1RecentMomentumLiveApplies,c1RecentM",
+        "after": "import {c1IsolatedMemberHistory} from './c1MemberHistory';\nimport {c1RecentMomentumLiveApplies,c1RecentM"
+      },
+      {
+        "before": "mbol))&&\n    exclusions.every(row=>row.reason==='insufficient-accepted-history'&&Number.isSafeInteger(row.historySessions)&&row.historySessions>0&&row.requiredHistorySessions===253&&row.historySessions<253);\n  const missingSourceSymbols=(explicitCoverage?supported:universe).filter(symbol=>!sourceSymbols.has(symbol));\n  const scan=fullUniverse?{contract:'c1-dated-universe-scan-v1',sourceSessionDate,totalUniverse:universe.length,\n    sourceRows:acceptedSource.length,candidateCount:candidates.length,complete:missingSourceSymbols.length===0&&session.scan?.complete!==false&&(!evidence||explicitCoverage),\n    missingSourceSymbols,...(explicitCoverage?{unsupportedSymbols:exclusions.map(row=>row.symbol)}:{}),\n    ...((session.scan?.compl",
+        "after": "mbol))&&\n    exclusions.every(row=>c1IsolatedMemberHistory(row,session,sourceSymbols)||(row.reason==='insufficient-accepted-history'&&Number.isSafeInteger(row.historySessions)&&row.historySessions>0&&row.requiredHistorySessions===253&&row.historySessions<253));\n  const isolatedHistorySymbols=explicitCoverage?exclusions.filter(row=>row.reason==='current-source-quarantined-unavailable').map(symbolOf):[];\n  const missingSourceSymbols=(explicitCoverage?supported:universe).filter(symbol=>!sourceSymbols.has(symbol));\n  const scan=fullUniverse?{contract:'c1-dated-universe-scan-v1',sourceSessionDate,totalUniverse:universe.length,\n    sourceRows:acceptedSource.length,candidateCount:candidates.length,complete:missingSourceSymbols.length===0&&session.scan?.complete!==false&&(!evidence||explicitCoverage),\n    missingSourceSymbols,...(explicitCoverage?{unsupportedSymbols:exclusions.map(row=>row.symbol)}:{}),\n    ...(isolatedHistorySymbols.length?{isolatedHistorySymbols}:{}),\n    ...((session.scan?.compl"
+      }
+    ]
+  },
+  "pages/api/c1-account.js": {
+    "beforeHash": "0db61d12ed69823ee9cf7038efe2f5ce5c5fdb01",
+    "afterHash": "2545b90952d6f2037b78fbe2a15bfa4fb83148ce",
+    "chunks": [
+      {
+        "before": "/../lib/c1IssuedTradeLog';\nimport {easternMarketClock,marketSessionCloseMinutes} from '../../lib/marketSession';\ni",
+        "after": "/../lib/c1IssuedTradeLog';\nimport {c1PartialMarketReview} from '../../lib/c1PartialMarketReview';\nimport {easternMarketClock,marketSessionCloseMinutes,latestCompletedMarketSessionDay} from '../../lib/marketSession';\ni"
+      },
+      {
+        "before": "ows.some(r=>r.status!=='verified'))throw new Error('Next-session holding prices or classifications unavailable');\n  account={...account,holdingCover",
+        "after": "ows.some(r=>r.status!=='verified')){\n   const error=new Error('Next-session holding prices or classifications unavailable');\n   error.unavailableHoldings=supplement.rows.filter(row=>row.status!=='verified').map(row=>row.symbol);\n   throw error;\n  }\n  account={...account,holdingCover"
+      },
+      {
+        "before": "lio,readBook=readStoredC1DatedBook,clock=()=>new Date(),collectOpening",
+        "after": "lio,readBook=readStoredC1DatedBook,readObservations=(day,options)=>import('../../lib/c1IndexObservationStore').then(store=>store.readC1IndexObservations(day,options)),clock=()=>new Date(),collectOpening"
+      },
+      {
+        "before": "ccount-read',sourceSessionDate=null;\n  const began=Date.now(),phaseTim",
+        "after": "ccount-read',sourceSessionDate=null,marketSessions=null;\n  const partialResponse=review=>res.status(503).json({code:'PARTIAL_MARKET_REVIEW',error:'Some prices needed for account trade instructions are unavailable.',\n   partialMarketReview:review,executable:false,requestId});\n  const began=Date.now(),phaseTim"
+      },
+      {
+        "before": "?.sessions?.at(-1)?.date||null;\n   phase('account-analysis');\n   retur",
+        "after": "?.sessions?.at(-1)?.date||null;\n   if(req.method==='GET'&&saved&&req.headers['x-c1-account-tabs']==='1'){\n    marketSessions=book?.model?.sessions;\n    const required=latestCompletedMarketSessionDay(now);\n    if(sourceSessionDate&&sourceSessionDate<required){\n     // An unpriceable paper holding may prevent acceptance of the aggregate\n     // book. A hash-checked contemporaneous market observation still stands.\n     let review;\n     try{\n      const observations=await readObservations(required,{now,latestOnly:true});\n      const current=observations.at(-1)?.payload?.session;\n      if(current)review=c1PartialMarketReview(current,[...marketSessions,current],now);\n     }catch{}\n     if(review)return partialResponse(review);\n    }\n   }\n   phase('account-analysis');\n   retur"
+      },
+      {
+        "before": "   });\n  }catch(error){\n   const {status,...failure}=c1Account",
+        "after": "   });\n  }catch(error){\n   if(marketSessions&&error.unavailableHoldings?.length){\n    let review;\n    try{review=c1PartialMarketReview(marketSessions.at(-1),marketSessions,clock());}catch{}\n    if(review)return partialResponse(review);\n   }\n   const {status,...failure}=c1Account"
+      }
+    ]
+  },
+  "pages/index.js": {
+    "beforeHash": "c43d5de0f333c2d8c0d601df6e7e35c59632238c",
+    "afterHash": "d235d1ee816e462c59c2bb80a4b548087b4920bb",
+    "chunks": [
+      {
+        "before": "import {currentC1HoldingRows,sameC1Holding",
+        "after": "import C1PartialMarketReview from '../components/C1PartialMarketReview';\nimport {currentC1HoldingRows,sameC1Holding"
+      },
+      {
+        "before": "on]=useState(null);\n  const[accountView,setAccountView]=useState(null),[accountAbsent,setAccountAbsent]=useState(false),[accountBusy,setAccountBusy]=useState(false),[accountError,setAccountError]=useState(\"\");\n  const[accountResponseVerified,s",
+        "after": "on]=useState(null);\n  const[accountResult,setAccountView]=useState(null),[accountAbsent,setAccountAbsent]=useState(false),[accountBusy,setAccountBusy]=useState(false),[accountError,setAccountError]=useState(\"\");\n  const partialReview=accountResult?.partialMarketReview?accountResult:null;\n  const accountView=partialReview?null:accountResult;\n  const[accountResponseVerified,s"
+      },
+      {
+        "before": "turn;\n      if(!r.ok){\n        if(r.status===409&&!readOnly&&body?.ope",
+        "after": "turn;\n      if(!r.ok){\n        if(readOnly&&r.status===503&&d.code==='PARTIAL_MARKET_REVIEW'&&d.partialMarketReview?.contract==='c1-partial-market-review-v1'&&d.partialMarketReview.executable===false){\n          observeStopOwnership(null);publish({view:{key,partialMarketReview:d.partialMarketReview},absent:false,verified:false,error:\"\"});return null;\n        }\n        if(r.status===409&&!readOnly&&body?.ope"
+      },
+      {
+        "before": "etSyncStatus]=useState(\"\");\n  const[loading,setLoading]=useState(false",
+        "after": "etSyncStatus]=useState(\"\");\n  const availableMarketReview=partialReview&&partialReview.key===syncKey?partialReview.partialMarketReview:null;\n  const[loading,setLoading]=useState(false"
+      },
+      {
+        "before": "View?.decision?.sourceSessionDate||\"unavailable\"} · Expected completed session: {publicationStatus.expectedSessionDate||\"unavailable\"} · Last application refresh: {applicationRefreshAt?applicationRefreshAt.toLocaleString([], {month:\"short\",day:\"numeric\",hour:\"numeric\",minute:\"2-digit\",second:\"2-digit\"}):\"pending\"}</p><p role=\"status\" data-publication-state={publicationStatus.code}>{publicationStatus.message}</p>{shar",
+        "after": "View?.decision?.sourceSessionDate||availableMarketReview?.sourceSessionDate||\"unavailable\"} · Expected completed session: {publicationStatus.expectedSessionDate||\"unavailable\"} · Last application refresh: {applicationRefreshAt?applicationRefreshAt.toLocaleString([], {month:\"short\",day:\"numeric\",hour:\"numeric\",minute:\"2-digit\",second:\"2-digit\"}):\"pending\"}</p><p role=\"status\" data-publication-state={availableMarketReview&&!accountView?\"partial-market-review\":publicationStatus.code}>{availableMarketReview&&!accountView?\"Market closing prices are available. Account valuation is pending.\":publicationStatus.message}</p>{shar"
+      },
+      {
+        "before": "me=\"holdingsVerification\"><summary>Holdings verification — transaction history not verified</summary><p>This comparison does not confirm earlier purchases or recommend buying, holding, or selling. Complete transaction records are needed to verify your account against the model.</p>{holdingsComparison.status===\"",
+        "after": "me=\"holdingsVerification\"><summary>Compare saved holdings with the paper model</summary><p>This optional comparison shows which stocks appear in both portfolios. Your daily R6 review uses the trades already saved in your account.</p>{holdingsComparison.status===\""
+      },
+      {
+        "before": "and checked quantities.\"}}/>}\n    {tab===\"opportunities\"&&!accountView&&<section className=\"card\" aria",
+        "after": "and checked quantities.\"}}/>}\n    {[\"opportunities\",\"portfolio\"].includes(tab)&&!accountView&&availableMarketReview&&<C1PartialMarketReview review={availableMarketReview} portfolio={portfolio} portfolioOnly={tab===\"portfolio\"}/>}\n    {tab===\"opportunities\"&&!accountView&&!availableMarketReview&&<section className=\"card\" aria"
+      }
+    ]
+  }
+}

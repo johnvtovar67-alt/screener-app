@@ -31,7 +31,8 @@ import {c1BrokerCashJournalStatus} from '../../lib/c1BrokerCashJournal';
 import {c1AccountCashAvailability} from '../../lib/c1BrokerageCash';
 import {recordC1CompletedAddRecovery,recordC1IssuedBuy,c1CompletedAddRecordingSession} from '../../lib/c1CompletedAddRecovery';
 import {retainC1IssuedEntries,c1RetainedEntrySession,c1SessionWithIssuedTrades,c1RetainedTradeSessions} from '../../lib/c1IssuedTradeLog';
-import {easternMarketClock,marketSessionCloseMinutes} from '../../lib/marketSession';
+import {c1PartialMarketReview} from '../../lib/c1PartialMarketReview';
+import {easternMarketClock,marketSessionCloseMinutes,latestCompletedMarketSessionDay} from '../../lib/marketSession';
 import {c1CoreCashChangeTimes} from '../../lib/c1AccountPortfolio';
 
 export const config={api:{bodyParser:{sizeLimit:'1mb'}},maxDuration:90};
@@ -118,7 +119,11 @@ async function verifyAccountHoldingPrices({account,book,now,collectHoldings}){
   const existing=account.holdingCoverages||[account.holdingCoverage].filter(Boolean);
   if(existing.some(c=>c.sourceSessionDate===next.date))continue;
   const supplement=await collectHoldings({portfolio:previous.positions.map(p=>({...p,role:'Swing'})),baseline:next,now});
-  if(supplement.rows.some(r=>r.status!=='verified'))throw new Error('Next-session holding prices or classifications unavailable');
+  if(supplement.rows.some(r=>r.status!=='verified')){
+   const error=new Error('Next-session holding prices or classifications unavailable');
+   error.unavailableHoldings=supplement.rows.filter(row=>row.status!=='verified').map(row=>row.symbol);
+   throw error;
+  }
   account={...account,holdingCoverages:[...existing,supplement]};
   c1AccountBook(book,account.holdingCoverages);
  }
@@ -156,7 +161,7 @@ async function reviewAccountHoldings({account,book,now,collectRanks}){
  return {account,holdingReviewError,reviewedAccount,analysis};
 }
 
-export function createC1AccountHandler({store=storage,readPortfolio=readAdoptionPortfolio,readBook=readStoredC1DatedBook,clock=()=>new Date(),collectOpening=collectC1AccountOpening,collectHoldings=collectC1HoldingCoverage,collectRanks=collectC1HeldRankReviews,environment=process.env.VERCEL_ENV||'local',commit=process.env.VERCEL_GIT_COMMIT_SHA||'local',approvedRepairConfiguration=process.env.C1_OWNER_APPROVED_ACCOUNT_REPAIR_V1}={}){
+export function createC1AccountHandler({store=storage,readPortfolio=readAdoptionPortfolio,readBook=readStoredC1DatedBook,readObservations=(day,options)=>import('../../lib/c1IndexObservationStore').then(store=>store.readC1IndexObservations(day,options)),clock=()=>new Date(),collectOpening=collectC1AccountOpening,collectHoldings=collectC1HoldingCoverage,collectRanks=collectC1HeldRankReviews,environment=process.env.VERCEL_ENV||'local',commit=process.env.VERCEL_GIT_COMMIT_SHA||'local',approvedRepairConfiguration=process.env.C1_OWNER_APPROVED_ACCOUNT_REPAIR_V1}={}){
  const checkedStore={read:(...args)=>c1AccountDependency(async()=>{const saved=await store.read(...args);return saved?{...saved,record:decodeC1WeeklyAccount(saved.record)}:null;},'storage'),
   write:(path,record,etag)=>c1AccountDependency(async()=>{const next=prepareC1WeeklyAccountSave(record),result=await store.write(path,encodeC1WeeklyAccount(next),etag);noteC1WeeklyAccountSaved(next);return result;},'storage')};
  const checkedHoldings=(...args)=>c1AccountDependency(()=>collectHoldings(...args),'holdings');
@@ -169,7 +174,9 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
   const scope=environment==='production'?'production':`preview-${commit}`;
   const path=`c1-accounts-v1/${scope}/${createHash('sha256').update(key).digest('hex')}.json`;
   const requestId=randomUUID(),body=req.body||{};let operation=req.method==='GET'?(req.query?.review==='opening'?'prepare-execution':'refresh-analysis'):body.operation;
-  let stage='account-read',sourceSessionDate=null;
+  let stage='account-read',sourceSessionDate=null,marketSessions=null;
+  const partialResponse=review=>res.status(503).json({code:'PARTIAL_MARKET_REVIEW',error:'Some prices needed for account trade instructions are unavailable.',
+   partialMarketReview:review,executable:false,requestId});
   const began=Date.now(),phaseTimes={},json=res.json.bind(res);let phaseBegan=began,openingProviderMs=0;
   const phase=next=>{const at=Date.now();phaseTimes[stage]=(phaseTimes[stage]||0)+at-phaseBegan;stage=next;phaseBegan=at;};
   res.json=value=>{
@@ -200,6 +207,21 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
    phase('accepted-input-read');
    const {record:book,firstSelectionSource}=await c1AccountDependency(()=>readBook('sp500',{now}),'input');
    sourceSessionDate=book?.model?.sessions?.at(-1)?.date||null;
+   if(req.method==='GET'&&saved&&req.headers['x-c1-account-tabs']==='1'){
+    marketSessions=book?.model?.sessions;
+    const required=latestCompletedMarketSessionDay(now);
+    if(sourceSessionDate&&sourceSessionDate<required){
+     // An unpriceable paper holding may prevent acceptance of the aggregate
+     // book. A hash-checked contemporaneous market observation still stands.
+     let review;
+     try{
+      const observations=await readObservations(required,{now,latestOnly:true});
+      const current=observations.at(-1)?.payload?.session;
+      if(current)review=c1PartialMarketReview(current,[...marketSessions,current],now);
+     }catch{}
+     if(review)return partialResponse(review);
+    }
+   }
    phase('account-analysis');
    return await withC1WeeklyAccountResponse({account:saved?.record,book,firstSelectionSource,now,clock,res,store:checkedStore,path,saved,operation,
     reloadWinner:(account,at=now)=>completedAnalysisView({account,book,now:at})},async(weeklyAccount,res)=>{
@@ -394,6 +416,11 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
    return res.status(200).json(completedAnalysisView({account,book,now,holdingReviewError,analysis}));
    });
   }catch(error){
+   if(marketSessions&&error.unavailableHoldings?.length){
+    let review;
+    try{review=c1PartialMarketReview(marketSessions.at(-1),marketSessions,clock());}catch{}
+    if(review)return partialResponse(review);
+   }
    const {status,...failure}=c1AccountApiFailure(error,{operation:stage==='approved-account-repair'?'approved-account-repair':operation,stage});
    // Bounded structured fields only: no key, request body, holdings, prices,
    // account path, raw provider error or stack enters an operational log.

@@ -89,10 +89,10 @@ export default function C1BrokerCashReview({decision,onReview,onConfirm,busy=fal
  const preserved=Array.isArray(review?.financialPreview?.preserved)?review.financialPreview.preserved.filter(value=>typeof value==='string'):[];
  if(applied)return null;
  return <section className="card c1TradeRecorder" aria-label="Review brokerage cash and statement">
-  <h3>Review brokerage cash and account activity</h3>
+  <h3>Optional Schwab statement review</h3>
   <p>Current Schwab cash available to trade: <strong>{money(decision?.brokerageCash)}</strong>.</p>
   {decision?.brokerageCashObservedAt&&<p className="sub">Broker balance observed {new Date(decision.brokerageCashObservedAt).toLocaleString()} · {decision.brokerageCashCurrent?'Current':'Update required'}</p>}
-  <p>Use your Schwab activity export to review transfers, Core trades, income, fees and C1 trade cash. C1 has no live Schwab connection. Review first, then confirm the accounting correction. No new broker trade is placed or recorded.</p>
+  <p>Opportunities and My Portfolio use your saved trades and cash. You can leave this form blank. Use a Schwab statement here when you want to compare account activity and confirm a cash correction.</p>
   {recovery&&<p role="status">Your previously supplied statement is loaded. No upload or retyping is needed.{recovery.expired?' Select Review statement to check the current account.':''}</p>}
   <form onSubmit={preview}>
    {!recovery&&<label>Private Schwab statement (CSV or TSV, up to 500 KB)<input aria-label="Private Schwab statement file" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" disabled={blocked||!accountReady} onChange={upload}/></label>}

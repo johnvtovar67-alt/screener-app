@@ -85,11 +85,18 @@ const FixedDate=class extends Date{constructor(...args){super(...(args.length?ar
 const earlierResponse={decision:{sourceSessionDate:'2026-11-02',current:false,updateReason:'Confirm completed-session activity in Account settings.'}},earlierBefore=JSON.stringify(earlierResponse);
 const unknown=classifyHome(earlierResponse,status,FixedDate);
 assert.equal(unknown.code,'SOURCE_UNAVAILABLE');assert.equal(unknown.sourceSessionDate,null);assert.equal(unknown.analysisSessionDate,'2026-11-02');assert.equal(unknown.expectedSessionDate,'2026-11-03');assert.match(unknown.message,/unknown/);assert.doesNotMatch(unknown.message,/overdue|server update is unavailable/);assert.equal(JSON.stringify(earlierResponse),earlierBefore);
-const code=babel.transformSync('import React from "react";function Banner({tab,accountView,applicationRefreshAt,quoteRefreshStatus,publicationStatus,sharedLoadSeconds=null}){return ('+expression+');}module.exports=Banner;',{
+const code=babel.transformSync('import React from "react";function Banner({tab,accountView,applicationRefreshAt,quoteRefreshStatus,publicationStatus,availableMarketReview=null,sharedLoadSeconds=null}){return ('+expression+');}module.exports=Banner;',{
  filename:'publication-banner-regression.jsx',babelrc:false,configFile:false,presets:[[require.resolve('next/babel'),{'preset-env':{modules:'commonjs'}}]]}).code;
 new Function('require','module','exports',code)(name=>require(name.startsWith('@babel/runtime/')?'next/dist/compiled/'+name:name),record,record.exports);
 for(const tab of ['opportunities','portfolio'])for(const width of [390,1280])for(const publicationStatus of [grace.publicationStatus,late.publicationStatus,activity,unknown]){
  const html=renderToStaticMarkup(React.createElement('div',{style:{width}},React.createElement(record.exports,{tab,accountView:{decision:{sourceSessionDate:publicationStatus.analysisSessionDate}},applicationRefreshAt:new Date('2026-11-03T21:36:00Z'),quoteRefreshStatus:'Quote refresh completed; holdings unchanged.',publicationStatus})));
  assert.match(html,/Analysis source session:/);assert.match(html,/Expected completed session:/);assert.match(html,new RegExp('data-publication-state="'+publicationStatus.code+'"'));assert(html.includes(publicationStatus.message));assert.doesNotMatch(html,/Latest completed signal session/);
+}
+for(const tab of ['opportunities','portfolio']){
+ const html=renderToStaticMarkup(React.createElement(record.exports,{tab,accountView:null,publicationStatus:unknown,
+  availableMarketReview:{sourceSessionDate:'2026-11-03'},applicationRefreshAt:null,quoteRefreshStatus:''}));
+ assert.match(html,/Analysis source session: 2026-11-03/);
+ assert.match(html,/data-publication-state="partial-market-review"/);
+ assert.match(html,/Account valuation is pending/);
 }
 console.log('PASS: successive-session publication/grace/overdue/recovery calendar states, immutable real account economics, and actual Home banner desktop/mobile markup.');
