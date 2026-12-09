@@ -355,6 +355,9 @@ async function main(){
    const partialCard='document.querySelector("section[aria-label^=Available]")';
    await wait(partialCard+'?.innerText.includes("Market rankings")','independent rankings after a holding price failure',45000);
    assert((await js(partialCard+'.innerText')).includes('LH'));
+   const freshness=await js('document.querySelector(".refreshEvidence").innerText');
+   assert(freshness.includes('Analysis source session: '+api.fixture.book.model.sessions.at(-1).date));
+   assert(freshness.includes('Account valuation is pending.'));
    await click('My Portfolio');
    await wait(partialCard+'?.innerText.includes("Saved holdings and closing prices")','independently checked portfolio prices',45000);
    assert((await js(partialCard+'.innerText')).includes('closing price $105.00'));

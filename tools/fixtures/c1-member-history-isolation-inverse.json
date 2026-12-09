@@ -187,7 +187,7 @@
   },
   "pages/index.js": {
     "beforeHash": "c43d5de0f333c2d8c0d601df6e7e35c59632238c",
-    "afterHash": "672b2416821e55234b1d7b2da2bc8a39020bbea0",
+    "afterHash": "d3da6769ae453ed7a012a650b2cc31e6f72ff3da",
     "chunks": [
       {
         "before": "import {currentC1HoldingRows,sameC1Holding",
@@ -204,6 +204,10 @@
       {
         "before": "etSyncStatus]=useState(\"\");\n  const[loading,setLoading]=useState(false",
         "after": "etSyncStatus]=useState(\"\");\n  const availableMarketReview=partialReview&&partialReview.key===syncKey?partialReview.review:null;\n  const[loading,setLoading]=useState(false"
+      },
+      {
+        "before": "View?.decision?.sourceSessionDate||\"unavailable\"} · Expected completed session: {publicationStatus.expectedSessionDate||\"unavailable\"} · Last application refresh: {applicationRefreshAt?applicationRefreshAt.toLocaleString([], {month:\"short\",day:\"numeric\",hour:\"numeric\",minute:\"2-digit\",second:\"2-digit\"}):\"pending\"}</p><p role=\"status\" data-publication-state={publicationStatus.code}>{publicationStatus.message}</p>{shar",
+        "after": "View?.decision?.sourceSessionDate||availableMarketReview?.sourceSessionDate||\"unavailable\"} · Expected completed session: {publicationStatus.expectedSessionDate||\"unavailable\"} · Last application refresh: {applicationRefreshAt?applicationRefreshAt.toLocaleString([], {month:\"short\",day:\"numeric\",hour:\"numeric\",minute:\"2-digit\",second:\"2-digit\"}):\"pending\"}</p><p role=\"status\" data-publication-state={availableMarketReview&&!accountView?\"partial-market-review\":publicationStatus.code}>{availableMarketReview&&!accountView?\"Market closing prices are available. Account valuation is pending.\":publicationStatus.message}</p>{shar"
       },
       {
         "before": "me=\"holdingsVerification\"><summary>Holdings verification — transaction history not verified</summary><p>This comparison does not confirm earlier purchases or recommend buying, holding, or selling. Complete transaction records are needed to verify your account against the model.</p>{holdingsComparison.status===\"",
