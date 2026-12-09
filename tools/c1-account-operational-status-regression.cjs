@@ -14,6 +14,15 @@ async function main(){
  check(v=>v.decision.current=false,'ACCOUNT_SESSION_NOT_CURRENT');
  check(v=>v.holdingReviewError='PRIVATE_PROVIDER_SECRET','HOLDING_VERIFICATION_INCOMPLETE');
  check(v=>v.pendingSession={date:'2026-10-15'},'ACCOUNT_ACTIVITY_PENDING');
+ const currentOffCycle=v=>{
+  v.pendingSession={date:v.decision.sourceSessionDate};
+  v.decision.weeklyPolicy={contract:'c1-r6-feasible-weekly-retain-six-v1',status:'OFF_CYCLE',sourceDate:v.decision.sourceSessionDate,
+   lastCompletedMembership:{sourceDate:'2026-10-08',FSealSHA256:'d'.repeat(64)}};
+ };
+ check(currentOffCycle,'CHECKED_BUY_ORDERS_PRESENT');
+ check(v=>{currentOffCycle(v);v.openingError='unavailable';},'OPENING_VERIFICATION_INCOMPLETE');
+ check(v=>{currentOffCycle(v);v.decision.weeklyPolicy.lastCompletedMembership=null;},'ACCOUNT_ACTIVITY_PENDING');
+ check(v=>{currentOffCycle(v);v.decision.weeklyPolicy.status='PENDING_SOURCE';},'ACCOUNT_ACTIVITY_PENDING');
  check(v=>v.openingError='PRIVATE_PROVIDER_SECRET','OPENING_VERIFICATION_INCOMPLETE');
  check(v=>v.manualRecommendations.status='waiting','OPENING_REVIEW_NOT_CURRENT');
  check(v=>v.manualRecommendations.validUntil=f.now.toISOString(),'OPENING_REVIEW_NOT_CURRENT');

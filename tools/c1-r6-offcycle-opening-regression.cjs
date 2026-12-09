@@ -89,6 +89,10 @@ async function run(damagedHistory=false){
  assert(wireBytes<bytes*.65,'Opening wire omits repeated evidence');const healthyBytes=wireBytes;
  const joined=await review(true);assert.equal(joined.sharedTabOpening,true);delete joined.sharedTabOpening;
  assert.equal(JSON.stringify(joined),JSON.stringify(full),'One joined GET must return the identical complete checked opening, portfolio and account outcome');
+ const optionalHistory={...joined,pendingSession:{date:joined.decision.sourceSessionDate}};
+ assert.equal(loader.load('lib/c1PriorActivity.js').c1PriorActivityRequired(optionalHistory,now),false);
+ assert.equal(loader.load('lib/c1AccountOperationalStatus.js').c1AccountOperationalStatus(optionalHistory,{operation:'prepare-execution',now}).code,
+  'CHECKED_ZERO_UNCONDITIONAL_BUY_ORDERS');
  sector='Utilities';assert.match((await review()).openingError,/provider sector does not match/);
  sector='Consumer Discretionary';
  for(const symbol of ['SN','AES']){
@@ -107,6 +111,10 @@ async function run(damagedHistory=false){
    fromDate:histories.SPY[0].date,includeWeeklyPublicFacts:true,isolateMemberHistory:true});
   missingInput.sourceReceipt=input.sourceReceipt;missingInput.priorSessionPrices=input.priorSessionPrices;
   activeBook=loader.load('lib/c1DatedBook.js').acceptC1DatedInput(original.book,missingInput,new Date(observedAt));archived=missingInput;
+  const originalSaved=saved;
+  const cash={balance:1234.56,observedAt:'2026-12-02T15:24:00.000Z',source:'manual-broker-balance'};
+  saved=loader.load('lib/c1WeeklyAccountBoundary.js').encodeC1WeeklyAccount({...decode(saved),brokerageCash:cash});
+  const beforePartial=JSON.stringify(saved);
   async function partial(){
    let status=200,data;
    await handler({method:'GET',query:{},headers:{authorization:'Bearer '+api.key,'x-c1-account-tabs':'1','x-c1-opening-copies':'1'}},
@@ -115,8 +123,15 @@ async function run(damagedHistory=false){
    assert.equal(data.partialMarketReview.sourceSessionDate,'2026-12-01');assert.equal(data.partialMarketReview.executable,false);
    assert(data.partialMarketReview.leaders.length>0);assert(data.partialMarketReview.evaluatedMembers>=498);
    assert(!Object.hasOwn(data.partialMarketReview.closes,missing));assert(!data.decision&&!data.openingPlan);
+   const {cashObservation,recordedStops}=data.partialMarketReview;
+   assert.deepEqual(JSON.parse(JSON.stringify(cashObservation)),{balance:cash.balance,observedAt:cash.observedAt});
+   assert.equal(recordedStops.sourceSessionDate,original.date);
+   assert(recordedStops.holdings.some(row=>row.symbol==='T496'&&row.levels.every(price=>price>0)));
+   assert(!Object.hasOwn(data.partialMarketReview,'orders'));
+   assert.equal(JSON.stringify(saved),beforePartial);
   }
   await partial();activeBook=original.book;await partial();
+  saved=originalSaved;
  }
  assert.equal(economics(decode(saved)),priorEconomics);
  console.log('PASS: dated 500-member off-cycle account, both provider sector labels, wrong sector and either held member, double collection, real mobile response negotiation; bytes '+bytes+' -> '+healthyBytes+'.');

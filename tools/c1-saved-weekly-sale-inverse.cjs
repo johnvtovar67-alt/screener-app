@@ -14,7 +14,10 @@ function undo(file,source,pin){
  assert.equal(blob(source),pin.beforeHash,file);
  return source;
 }
-function restoreMemberHistory(file,source){return undo(file,source,require('./fixtures/c1-member-history-isolation-inverse.json')[file]);}
+function restoreMemberHistory(file,source){
+ source=undo(file,source,require('./fixtures/c1-partial-account-facts-inverse.json')[file]);
+ return undo(file,source,require('./fixtures/c1-member-history-isolation-inverse.json')[file]);
+}
 function restoreOpeningTransport(file,source){source=restoreMemberHistory(file,source);source=undo(file,source,require('./fixtures/c1-r6-shared-tabs-inverse.json')[file]);return undo(file,source,require('./fixtures/c1-r6-opening-transport-inverse.json')[file]);}
 function restore(file,source){
  source=restoreOpeningTransport(file,source);

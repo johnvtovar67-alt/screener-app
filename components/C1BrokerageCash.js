@@ -2,7 +2,7 @@ import {useEffect,useId,useRef,useState} from 'react';
 
 const money=value=>Number.isFinite(value)?value.toLocaleString('en-US',{style:'currency',currency:'USD'}):'Not entered';
 
-export default function C1BrokerageCash({decision,onSave,busy=false}){
+export default function C1BrokerageCash({decision,onSave,busy=false,savedAccountExpected=false}){
  const [balance,setBalance]=useState(''),[error,setError]=useState(''),[saved,setSaved]=useState(false);
  const [expanded,setExpanded]=useState(false),editorId=useId(),input=useRef(null),updateButton=useRef(null);
  useEffect(()=>{
@@ -17,6 +17,9 @@ export default function C1BrokerageCash({decision,onSave,busy=false}){
   if(!balance.trim()||!Number.isFinite(value)||value<0||Math.abs(value*100-Math.round(value*100))>1e-7){setError('Enter a nonnegative brokerage cash balance with cents precision.');return;}
   try{await onSave(value,decision.revision);setSaved(true);setExpanded(false);}catch(cause){setError(cause.message);}
  }
+ if(!decision&&savedAccountExpected)return <section className="card brokerageCash" aria-label="Brokerage cash">
+  <p role="status">{busy?'Loading saved brokerage cash…':'Saved brokerage cash is unavailable for this review.'}</p>
+ </section>;
  return <section className="card brokerageCash" aria-label="Brokerage cash">
   <div className="brokerageCashSummary">
    <p><span>Schwab cash available to trade <b>{money(decision?.brokerageCash)}</b></span></p>

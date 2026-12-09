@@ -122,6 +122,8 @@ async function main(){
  assert.match(cash,/aria-expanded="false"/);assert.match(cash,/hidden=""/);assert.doesNotMatch(cash,/<h2/);
  const missing=renderToStaticMarkup(React.createElement(Cash,{onSave:()=>{}}));
  assert.match(missing,/Connect and load the saved account/);assert.match(missing,/<input[^>]*disabled/);assert.match(missing,/<button[^>]*disabled/);
+ const loading=renderToStaticMarkup(React.createElement(Cash,{savedAccountExpected:true,busy:true,onSave:()=>{}}));
+ assert.match(loading,/Loading saved brokerage cash/);assert.doesNotMatch(loading,/Not entered|Connect and load|<input/);
  assert.match(renderCash({brokerageCashCurrent:false,brokerageCashReason:'Brokerage cash is from an earlier Eastern date.'}),/Brokerage cash is from an earlier Eastern date/);
  for(const balance of [363.36,0]){
   const current={...decision,brokerageCash:balance,executableCash:balance};
