@@ -90,7 +90,9 @@ async function main(){
   if(url.pathname.startsWith('/api')){const record={path:url.pathname,method:req.method,operation:body?.operation||null,review:url.searchParams.get('review'),symbol:url.searchParams.get('symbol'),quotePurpose:['holding-display','stop-verification'].includes(req.headers['x-fixture-quote-purpose'])?req.headers['x-fixture-quote-purpose']:null,finished:false,startedAt:performance.now(),wallTime:Date.now()};entry=record;requests.push(record);res.on('finish',()=>{record.finished=true;record.finishedAt=performance.now();});}
   if(state.fail==='isolated-member-history'&&url.pathname==='/api/c1-account'&&req.method==='GET'){
    const partial={contract:'c1-partial-market-review-v1',sourceSessionDate:api.fixture.book.model.sessions.at(-1).date,executable:false,
-    isolatedSymbols:['LH'],evaluatedMembers:499,leaders:['T496','T20'],closes:Object.fromEntries(api.fixture.portfolio.filter(row=>row.symbol!=='CASH').map(row=>[row.symbol,105]))};
+    isolatedSymbols:['LH'],evaluatedMembers:499,leaders:['T496','T20'],closes:Object.fromEntries(api.fixture.portfolio.filter(row=>row.symbol!=='CASH'&&row.role!=='Core').map(row=>[row.symbol,105])),
+    cashObservation:{balance:1234.56,observedAt:api.fixture.now.toISOString()},recordedStops:{sourceSessionDate:api.fixture.book.model.sessions.at(-1).date,
+      holdings:api.fixture.portfolio.filter(row=>row.role==='Swing'&&row.symbol!=='CASH').map(row=>({...row,openedAt:String(row.openedAt).slice(0,10),levels:[90]}))}};
    return json({code:'PARTIAL_MARKET_REVIEW',error:'Some holding prices are unavailable.',partialMarketReview:partial,executable:false},503);
   }
   if(saleRecorder&&url.pathname==='/api/c1-account'&&body?.operation==='record-intraday'){
@@ -361,6 +363,10 @@ async function main(){
    await click('My Portfolio');
    await wait(partialCard+'?.innerText.includes("Saved holdings and closing prices")','independently checked portfolio prices',45000);
    assert((await js(partialCard+'.innerText')).includes('closing price $105.00'));
+   const partialText=await js('document.body.innerText');
+   assert(partialText.includes('Last Schwab cash balance you entered $1,234.56'));
+   assert(partialText.includes('Recorded stop on')&&partialText.includes('$90.00'),await js(partialCard+'.innerText'));
+   assert(!partialText.includes('Not entered')&&!partialText.includes('STOP STATUS UNVERIFIED'));
    assert(!await js('!!document.querySelector("section[aria-label^=Available] input[type=file]")'));
    await control(null);await click('Opportunities');await wait('document.querySelector("header button")?.textContent==="Reload"','partial review settled');await click('Reload');
    await wait('document.querySelector('+JSON.stringify(opportunitiesSelector)+')&&!'+partialCard,'complete account replaces partial market view',45000);

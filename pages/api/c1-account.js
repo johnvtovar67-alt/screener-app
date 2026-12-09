@@ -32,6 +32,7 @@ import {c1AccountCashAvailability} from '../../lib/c1BrokerageCash';
 import {recordC1CompletedAddRecovery,recordC1IssuedBuy,c1CompletedAddRecordingSession} from '../../lib/c1CompletedAddRecovery';
 import {retainC1IssuedEntries,c1RetainedEntrySession,c1SessionWithIssuedTrades,c1RetainedTradeSessions} from '../../lib/c1IssuedTradeLog';
 import {c1PartialMarketReview} from '../../lib/c1PartialMarketReview';
+import {c1PartialAccountFacts} from '../../lib/c1PartialAccountFacts';
 import {easternMarketClock,marketSessionCloseMinutes,latestCompletedMarketSessionDay} from '../../lib/marketSession';
 import {c1CoreCashChangeTimes} from '../../lib/c1AccountPortfolio';
 
@@ -174,12 +175,18 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
   const scope=environment==='production'?'production':`preview-${commit}`;
   const path=`c1-accounts-v1/${scope}/${createHash('sha256').update(key).digest('hex')}.json`;
   const requestId=randomUUID(),body=req.body||{};let operation=req.method==='GET'?(req.query?.review==='opening'?'prepare-execution':'refresh-analysis'):body.operation;
-  let stage='account-read',sourceSessionDate=null,marketSessions=null;
+  let stage='account-read',sourceSessionDate=null,marketSessions=null,partialAccount=null,observeResponse=false;
   const partialResponse=review=>res.status(503).json({code:'PARTIAL_MARKET_REVIEW',error:'Some prices needed for account trade instructions are unavailable.',
-   partialMarketReview:review,executable:false,requestId});
+   partialMarketReview:{...review,...c1PartialAccountFacts({...partialAccount,sourceSessionDate:review.sourceSessionDate,now:clock()})},executable:false,requestId});
   const began=Date.now(),phaseTimes={},json=res.json.bind(res);let phaseBegan=began,openingProviderMs=0;
   const phase=next=>{const at=Date.now();phaseTimes[stage]=(phaseTimes[stage]||0)+at-phaseBegan;stage=next;phaseBegan=at;};
   res.json=value=>{
+   if(observeResponse&&value?.decision)try{
+    const completedAt=clock(),context={operation,now:completedAt,requestId,commit};
+    logC1AccountOperationalStatus(value,context);
+    const receipt=signC1JourneyObservation(c1AccountOperationalStatus(value,context),{now:completedAt});
+    if(receipt)res.setHeader('X-C1-Operational-Receipt',receipt);
+   }catch{}
    if(operation==='prepare-execution'&&req.headers['x-c1-opening-copies']==='1')
     value=compactC1OpeningResponse(value);
    if(environment==='production')try{phase('response');const context=currentC1WeeklyContext(),entryMemo=context?.entryQualificationMemo,memo=entryMemo?.counts;
@@ -208,6 +215,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
    const {record:book,firstSelectionSource}=await c1AccountDependency(()=>readBook('sp500',{now}),'input');
    sourceSessionDate=book?.model?.sessions?.at(-1)?.date||null;
    if(req.method==='GET'&&saved&&req.headers['x-c1-account-tabs']==='1'){
+    partialAccount={account:saved.record,book,firstSelectionSource};
     marketSessions=book?.model?.sessions;
     const required=latestCompletedMarketSessionDay(now);
     if(sourceSessionDate&&sourceSessionDate<required){
@@ -254,8 +262,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
    if(operation==='refresh-analysis'){
     account=await verifyAccountHoldingPrices({account,book,now,collectHoldings:checkedHoldings});
     const view=approvedRepairView&&account===saved.record?approvedRepairView:completedAnalysisView({account,book,now});
-    try{const completedAt=clock(),context={operation,now:completedAt,requestId,commit};logC1AccountOperationalStatus(view,context);
-     const receipt=signC1JourneyObservation(c1AccountOperationalStatus(view,context),{now:completedAt});if(receipt)res.setHeader('X-C1-Operational-Receipt',receipt);}catch{}
+    observeResponse=true;
     return res.status(200).json({...view,...(approvedAccountRepairReceipt?{approvedAccountRepairReceipt:{...approvedAccountRepairReceipt,revision:view.decision.revision}}:{})});
    }
    if(operation==='review-broker-cash-history'||operation==='confirm-broker-cash-history'){
@@ -348,8 +355,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     if(preparedAccount.issuedC1Entries?.length)view.retainedTradeSessions=c1RetainedTradeSessions({account:preparedAccount,now});
     view=applyC1SaleAttributionHold({view,account:saved.record,now});
     if(joined&&operation==='prepare-execution')view={...view,sharedTabOpening:true};
-    if(operation==='prepare-execution')try{const completedAt=clock(),context={operation,now:completedAt,requestId,commit},observed={...view,holdingReviewError};logC1AccountOperationalStatus(observed,context);
-     const receipt=signC1JourneyObservation(c1AccountOperationalStatus(observed,context),{now:completedAt});if(receipt)res.setHeader('X-C1-Operational-Receipt',receipt);}catch{}
+    observeResponse=operation==='prepare-execution';
     return res.status(200).json({...view,holdingReviewError,...(approvedAccountRepairReceipt?{approvedAccountRepairReceipt:{...approvedAccountRepairReceipt,revision:view.decision.revision}}:{})});
    }
    if(operation==='review-mrna-adoption'||operation==='confirm-mrna-adoption'){

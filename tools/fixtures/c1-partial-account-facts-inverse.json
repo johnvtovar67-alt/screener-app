@@ -1,0 +1,88 @@
+{
+  "components/C1BrokerageCash.js": {
+    "beforeHash": "9586510ee7bbb315d9b388911c461afeaf175f55",
+    "afterHash": "4cb6865137d0f4e0348c1be6b4f302b6586249c1",
+    "chunks": [
+      {
+        "before": "ageCash({decision,onSave,busy=false}){\n const [balance,setBalance]=use",
+        "after": "ageCash({decision,onSave,busy=false,savedAccountExpected=false}){\n const [balance,setBalance]=use"
+      },
+      {
+        "before": "use){setError(cause.message);}\n }\n return <section className=\"card bro",
+        "after": "use){setError(cause.message);}\n }\n if(!decision&&savedAccountExpected)return <section className=\"card brokerageCash\" aria-label=\"Brokerage cash\">\n  <p role=\"status\">{busy?'Loading saved brokerage cash…':'Saved brokerage cash is unavailable for this review.'}</p>\n </section>;\n return <section className=\"card bro"
+      }
+    ]
+  },
+  "components/C1PartialMarketReview.js": {
+    "beforeHash": "d534e8f15a6af9560f6de9d300b7f374b4259e8e",
+    "afterHash": "398698d056059d694237edb91a2747096bf163fd",
+    "chunks": [
+      {
+        "before": "export default function C1PartialMarketReview({review,portfolio,portfolioOnly}) {\n  const holdings = portfolio.filter(row => Number(row.shares) > 0 && !['CASH','SWVXX','VMFXX','SPAXX','FDRXX','MMF'].includes(row.symbol));\n  return <section className=\"card\" aria-label=\"Available completed-session checks\">\n    <h2>{portfolioOnly?'Saved holdings and closing prices':'Market rankings'}</h2>\n    <p>{review.evaluatedMembers} stocks had usable ranking data for the {review.sourceSessionDate} close.\n      {' '}Price history was unavailable for <b>{review.isolatedSymbols.join(', ')}</b>.</p>\n    {portfolioOnly ? <ul>{holdings.map(row=><li key={row.symbol+'-'+row.role}><b>{row.symbol}</b> · {row.shares} saved {Number(row.shares)===1?'share':'shares'} · {Object.hasOwn(review.closes,row.symbol)?'closing price $'+review.closes[row.symbol].toFixed(2):'closing price unavailable'}</li>)}</ul> :\n      review.leaders.length>0&&",
+        "after": "import {portfolioHoldings} from '../lib/c1AccountPortfolio';\nimport {c1AccountDifferences} from '../lib/c1AccountDifferences';\nimport {verifyC1Quote} from '../lib/c1QuoteVerification';\n\nconst money = value => value.toLocaleString('en-US',{style:'currency',currency:'USD'});\n\nexport default function C1PartialMarketReview({review,portfolio,portfolioOnly,quoteRows=[]}) {\n  const holdings = portfolioHoldings(portfolio).filter(row => Number(row.shares) > 0);\n  const recorded = review.recordedStops?.holdings || [];\n  const differences = new Set(c1AccountDifferences({positions:recorded},portfolio).map(row => row.symbol));\n  return <section className=\"card\" aria-label=\"Available completed-session checks\">\n    <h2>{portfolioOnly?'Saved holdings and closing prices':'Market rankings'}</h2>\n    <p>{review.evaluatedMembers} stocks had usable ranking data for the {review.sourceSessionDate} close.\n      {' '}Price history was unavailable for <b>{review.isolatedSymbols.join(', ')}</b>.</p>\n    {portfolioOnly ? <>\n      {review.cashObservation && <p>Last Schwab cash balance you entered <b>{money(review.cashObservation.balance)}</b> · {new Date(review.cashObservation.observedAt).toLocaleString()}</p>}\n      <ul>{holdings.map(row => {\n        const stock = quoteRows.find(item => item.symbol===row.symbol && item.role===row.role);\n        const quote = verifyC1Quote(stock,new Date());\n        const close = review.closes[row.symbol];\n        const position = row.role==='Swing' && !differences.has(row.symbol) && recorded.find(item => item.symbol===row.symbol);\n        const mark = quote.verifiedRegularSession ? quote.price : close;\n        return <li key={row.symbol+'-'+row.role}>\n          <b>{row.symbol}</b> · {row.shares} saved {Number(row.shares)===1?'share':'shares'} · {Number.isFinite(close)?'closing price '+money(close):'closing price unavailable'}\n          {quote.verifiedRegularSession && <div>Verified quote {money(quote.price)} at {new Date(quote.quoteAt).toLocaleTimeString()}</div>}\n          {Number.isFinite(mark) && Number(row.avgCost)>0 && <div>Gain / loss at {quote.verifiedRegularSession?'that quote':'the close'} {money((mark-Number(row.avgCost))*Number(row.shares))}</div>}\n          {position ? <div>Recorded {position.levels.length===1?'stop':'stops'} on {review.recordedStops.sourceSessionDate} · {position.levels.map(money).join(', ')}\n            {quote.verifiedRegularSession && (position.levels.some(level => quote.price<=level)?' · Quote at or below a recorded stop.':' · Quote above all recorded stops.')}</div> :\n            row.role==='Swing' && <div>Stop levels for this holding are awaiting verification.</div>}\n        </li>;\n      })}</ul>\n    </> :\n      review.leaders.length>0&&"
+      }
+    ]
+  },
+  "lib/c1AccountOperationalStatus.js": {
+    "beforeHash": "0000407bef8c173e80d8e51d0e2e65286bb85549",
+    "afterHash": "ed6020c8ebda0c272ed56e10dc4a15721d9040d8",
+    "chunks": [
+      {
+        "before": " from './c1ManualRecommendations';\n\n// Observe only already-computed s",
+        "after": " from './c1ManualRecommendations';\nimport {c1PriorActivityRequired} from './c1PriorActivity';\n\n// Observe only already-computed s"
+      },
+      {
+        "before": "sult('BOUNDARY_NOT_ASSESSED');\n if(view.pendingSession)return result('ACCOUNT_ACTIVITY_PE",
+        "after": "sult('BOUNDARY_NOT_ASSESSED');\n if(c1PriorActivityRequired(view,now))return result('ACCOUNT_ACTIVITY_PE"
+      }
+    ]
+  },
+  "pages/api/c1-account.js": {
+    "beforeHash": "2545b90952d6f2037b78fbe2a15bfa4fb83148ce",
+    "afterHash": "0a1cb31d6e4bfa51298b9bfe582939ebf6546812",
+    "chunks": [
+      {
+        "before": "ib/c1PartialMarketReview';\nimport {easternMarketClock,marketSessionClo",
+        "after": "ib/c1PartialMarketReview';\nimport {c1PartialAccountFacts} from '../../lib/c1PartialAccountFacts';\nimport {easternMarketClock,marketSessionClo"
+      },
+      {
+        "before": "essionDate=null,marketSessions=null;\n  const partialResponse=review=>res.status(503).json({code:'PARTIAL_MARKET_REVIEW',error:'Some prices needed for account trade instructions are unavailable.',\n   partialMarketReview:review,executable:false,requestId});\n  const began=Date.now(),phaseTimes={},json=res.json.bind(res);let phaseBegan=began,openingProviderMs=0;\n  const phase=next=>{const at=Date.now();phaseTimes[stage]=(phaseTimes[stage]||0)+at-phaseBegan;stage=next;phaseBegan=at;};\n  res.json=value=>{\n   if(operation==='prepare-executi",
+        "after": "essionDate=null,marketSessions=null,partialAccount=null,observeResponse=false;\n  const partialResponse=review=>res.status(503).json({code:'PARTIAL_MARKET_REVIEW',error:'Some prices needed for account trade instructions are unavailable.',\n   partialMarketReview:{...review,...c1PartialAccountFacts({...partialAccount,sourceSessionDate:review.sourceSessionDate,now:clock()})},executable:false,requestId});\n  const began=Date.now(),phaseTimes={},json=res.json.bind(res);let phaseBegan=began,openingProviderMs=0;\n  const phase=next=>{const at=Date.now();phaseTimes[stage]=(phaseTimes[stage]||0)+at-phaseBegan;stage=next;phaseBegan=at;};\n  res.json=value=>{\n   if(observeResponse&&value?.decision)try{\n    const completedAt=clock(),context={operation,now:completedAt,requestId,commit};\n    logC1AccountOperationalStatus(value,context);\n    const receipt=signC1JourneyObservation(c1AccountOperationalStatus(value,context),{now:completedAt});\n    if(receipt)res.setHeader('X-C1-Operational-Receipt',receipt);\n   }catch{}\n   if(operation==='prepare-executi"
+      },
+      {
+        "before": "s['x-c1-account-tabs']==='1'){\n    marketSessions=book?.model?.session",
+        "after": "s['x-c1-account-tabs']==='1'){\n    partialAccount={account:saved.record,book,firstSelectionSource};\n    marketSessions=book?.model?.session"
+      },
+      {
+        "before": "lysisView({account,book,now});\n    try{const completedAt=clock(),context={operation,now:completedAt,requestId,commit};logC1AccountOperationalStatus(view,context);\n     const receipt=signC1JourneyObservation(c1AccountOperationalStatus(view,context),{now:completedAt});if(receipt)res.setHeader('X-C1-Operational-Receipt',receipt);}catch{}\n    return res.status(200).json({.",
+        "after": "lysisView({account,book,now});\n    observeResponse=true;\n    return res.status(200).json({."
+      },
+      {
+        "before": "..view,sharedTabOpening:true};\n    if(operation==='prepare-execution')try{const completedAt=clock(),context={operation,now:completedAt,requestId,commit},observed={...view,holdingReviewError};logC1AccountOperationalStatus(observed,context);\n     const receipt=signC1JourneyObservation(c1AccountOperationalStatus(observed,context),{now:completedAt});if(receipt)res.setHeader('X-C1-Operational-Receipt',receipt);}catch{}\n    return res.status(200).json({.",
+        "after": "..view,sharedTabOpening:true};\n    observeResponse=operation==='prepare-execution';\n    return res.status(200).json({."
+      }
+    ]
+  },
+  "pages/index.js": {
+    "beforeHash": "d235d1ee816e462c59c2bb80a4b548087b4920bb",
+    "afterHash": "608941132891c4472f35e18e14b40f2f34a93dc4",
+    "chunks": [
+      {
+        "before": "s/C1PartialMarketReview';\nimport {currentC1HoldingRows,sameC1HoldingPe",
+        "after": "s/C1PartialMarketReview';\nimport {c1PriorActivityRequired} from '../lib/c1PriorActivity';\nimport {currentC1HoldingRows,sameC1HoldingPe"
+      },
+      {
+        "before": "ities\",\"portfolio\"].includes(tab)&&accountView?.pendingSession&&<section className=\"card\" aria-la",
+        "after": "ities\",\"portfolio\"].includes(tab)&&c1PriorActivityRequired(accountView)&&<section className=\"card\" aria-la"
+      },
+      {
+        "before": "arketReview} portfolio={portfolio} portfolioOnly={tab===\"portfolio\"}/>",
+        "after": "arketReview} portfolio={portfolio} quoteRows={results} portfolioOnly={tab===\"portfolio\"}/>"
+      },
+      {
+        "before": "ection>}\n    {tab===\"portfolio\"&&<><C1BrokerageCash decision={brokerageCashDecision} onSave={updateBrokerageCash} busy={accountBusy||reloading||loading}/><section className=\"card\"><div className=\"section\"><div><h2>💼 My Portfolio</h2><p className=\"sub\">Your holdings and current trading actions.</p></div><button disabled={loading} onClick={handleReload}>{loading?\"Analyzing...\":\"Analyze Portfolio\"}</button></div><div className=\"inputs\"><input value={ns} onChange={e=>setNs(e.target.value)} placeholder=\"Symbol\"/><input value={nsh} onChange={e=>setNsh(e.target.value)} placeholder=\"Shares\"/><input value={nc} onChange={e=>setNc(e.target.value)} placeholder=\"Avg cost\"/><label className=\"openedInput\" title=\"First purchase date — adding shares does not reset this date\"><small>First purchase date</small><input aria-label=\"Position opened date\" type=\"date\" value={openedDate} onInput={e=>setOpenedDate(e.currentTarget.value)} onChange={e=>setOpenedDate(e.target.value)}/></label><select value={nr} onChange={e=>setNr(e.target.value)}>{ROLES.map(r=><option key={r}>{r}</option>)}</select><button disabled={accountBusy} onClick={add}>Add / Update</button></div><div className=\"chips\">{visiblePortfolio.map(p=><span key={p.symbol}><b>{p.symbol}</b> {p.shares} @ {money(p.avgCost)} <select value={role(p.symbol,p.role)} onChange={e=>setRole(p.symbol,e.target.value)}>{ROLES.map(r=><option key={r}>{r}</option>)}</select><button onClick={()=>save(portfolio.filter(x=>x.symbol!==p.symbol))}>×</button></span>)}</div></section>\n      {results.length>0&&<section className=\"card\"><h2>Por",
+        "after": "ection>}\n    {tab===\"portfolio\"&&<>{!availableMarketReview&&<C1BrokerageCash decision={brokerageCashDecision} savedAccountExpected={Boolean(syncKey)&&!accountAbsent} onSave={updateBrokerageCash} busy={accountBusy||reloading||loading}/>}<section className=\"card\"><div className=\"section\"><div><h2>💼 My Portfolio</h2><p className=\"sub\">Your holdings and current trading actions.</p></div><button disabled={loading} onClick={handleReload}>{loading?\"Analyzing...\":\"Analyze Portfolio\"}</button></div><div className=\"inputs\"><input value={ns} onChange={e=>setNs(e.target.value)} placeholder=\"Symbol\"/><input value={nsh} onChange={e=>setNsh(e.target.value)} placeholder=\"Shares\"/><input value={nc} onChange={e=>setNc(e.target.value)} placeholder=\"Avg cost\"/><label className=\"openedInput\" title=\"First purchase date — adding shares does not reset this date\"><small>First purchase date</small><input aria-label=\"Position opened date\" type=\"date\" value={openedDate} onInput={e=>setOpenedDate(e.currentTarget.value)} onChange={e=>setOpenedDate(e.target.value)}/></label><select value={nr} onChange={e=>setNr(e.target.value)}>{ROLES.map(r=><option key={r}>{r}</option>)}</select><button disabled={accountBusy} onClick={add}>Add / Update</button></div><div className=\"chips\">{visiblePortfolio.map(p=><span key={p.symbol}><b>{p.symbol}</b> {p.shares} @ {money(p.avgCost)} <select value={role(p.symbol,p.role)} onChange={e=>setRole(p.symbol,e.target.value)}>{ROLES.map(r=><option key={r}>{r}</option>)}</select><button onClick={()=>save(portfolio.filter(x=>x.symbol!==p.symbol))}>×</button></span>)}</div></section>\n      {results.length>0&&!availableMarketReview&&<section className=\"card\"><h2>Por"
+      }
+    ]
+  }
+}
