@@ -187,23 +187,23 @@
   },
   "pages/index.js": {
     "beforeHash": "c43d5de0f333c2d8c0d601df6e7e35c59632238c",
-    "afterHash": "d3da6769ae453ed7a012a650b2cc31e6f72ff3da",
+    "afterHash": "d235d1ee816e462c59c2bb80a4b548087b4920bb",
     "chunks": [
       {
         "before": "import {currentC1HoldingRows,sameC1Holding",
         "after": "import C1PartialMarketReview from '../components/C1PartialMarketReview';\nimport {currentC1HoldingRows,sameC1Holding"
       },
       {
-        "before": "CoreCashReviewPending(true);\n  }\n  function publishC1AccountState(state){\n    if(Object.prototype.hasOwnProp",
-        "after": "CoreCashReviewPending(true);\n  }\n  const[partialReview,setPartialReview]=useState(null);\n  function publishC1AccountState(state){\n    if(Object.hasOwn(state,'view'))setPartialReview(state.partialReview||null);\n    if(Object.prototype.hasOwnProp"
+        "before": "on]=useState(null);\n  const[accountView,setAccountView]=useState(null),[accountAbsent,setAccountAbsent]=useState(false),[accountBusy,setAccountBusy]=useState(false),[accountError,setAccountError]=useState(\"\");\n  const[accountResponseVerified,s",
+        "after": "on]=useState(null);\n  const[accountResult,setAccountView]=useState(null),[accountAbsent,setAccountAbsent]=useState(false),[accountBusy,setAccountBusy]=useState(false),[accountError,setAccountError]=useState(\"\");\n  const partialReview=accountResult?.partialMarketReview?accountResult:null;\n  const accountView=partialReview?null:accountResult;\n  const[accountResponseVerified,s"
       },
       {
         "before": "turn;\n      if(!r.ok){\n        if(r.status===409&&!readOnly&&body?.ope",
-        "after": "turn;\n      if(!r.ok){\n        if(readOnly&&r.status===503&&d.code==='PARTIAL_MARKET_REVIEW'&&d.partialMarketReview?.contract==='c1-partial-market-review-v1'&&d.partialMarketReview.executable===false){\n          observeStopOwnership(null);publish({view:null,partialReview:{key,review:d.partialMarketReview},absent:false,verified:false,error:\"\"});return null;\n        }\n        if(r.status===409&&!readOnly&&body?.ope"
+        "after": "turn;\n      if(!r.ok){\n        if(readOnly&&r.status===503&&d.code==='PARTIAL_MARKET_REVIEW'&&d.partialMarketReview?.contract==='c1-partial-market-review-v1'&&d.partialMarketReview.executable===false){\n          observeStopOwnership(null);publish({view:{key,partialMarketReview:d.partialMarketReview},absent:false,verified:false,error:\"\"});return null;\n        }\n        if(r.status===409&&!readOnly&&body?.ope"
       },
       {
         "before": "etSyncStatus]=useState(\"\");\n  const[loading,setLoading]=useState(false",
-        "after": "etSyncStatus]=useState(\"\");\n  const availableMarketReview=partialReview&&partialReview.key===syncKey?partialReview.review:null;\n  const[loading,setLoading]=useState(false"
+        "after": "etSyncStatus]=useState(\"\");\n  const availableMarketReview=partialReview&&partialReview.key===syncKey?partialReview.partialMarketReview:null;\n  const[loading,setLoading]=useState(false"
       },
       {
         "before": "View?.decision?.sourceSessionDate||\"unavailable\"} · Expected completed session: {publicationStatus.expectedSessionDate||\"unavailable\"} · Last application refresh: {applicationRefreshAt?applicationRefreshAt.toLocaleString([], {month:\"short\",day:\"numeric\",hour:\"numeric\",minute:\"2-digit\",second:\"2-digit\"}):\"pending\"}</p><p role=\"status\" data-publication-state={publicationStatus.code}>{publicationStatus.message}</p>{shar",
