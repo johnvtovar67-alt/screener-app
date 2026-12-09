@@ -187,7 +187,7 @@
   },
   "pages/index.js": {
     "beforeHash": "c43d5de0f333c2d8c0d601df6e7e35c59632238c",
-    "afterHash": "6ed8312c2c2baaf90ea8eac81c9b99a31b89239c",
+    "afterHash": "672b2416821e55234b1d7b2da2bc8a39020bbea0",
     "chunks": [
       {
         "before": "import {currentC1HoldingRows,sameC1Holding",
@@ -195,11 +195,15 @@
       },
       {
         "before": "CoreCashReviewPending(true);\n  }\n  function publishC1AccountState(state){\n    if(Object.prototype.hasOwnProp",
-        "after": "CoreCashReviewPending(true);\n  }\n  const[partialReview,setPartialReview]=useState(null);\n  const availableMarketReview=partialReview&&partialReview.key===syncKey?partialReview.review:null;\n  function publishC1AccountState(state){\n    if(Object.hasOwn(state,'view'))setPartialReview(state.partialReview||null);\n    if(Object.prototype.hasOwnProp"
+        "after": "CoreCashReviewPending(true);\n  }\n  const[partialReview,setPartialReview]=useState(null);\n  function publishC1AccountState(state){\n    if(Object.hasOwn(state,'view'))setPartialReview(state.partialReview||null);\n    if(Object.prototype.hasOwnProp"
       },
       {
         "before": "turn;\n      if(!r.ok){\n        if(r.status===409&&!readOnly&&body?.ope",
         "after": "turn;\n      if(!r.ok){\n        if(readOnly&&r.status===503&&d.code==='PARTIAL_MARKET_REVIEW'&&d.partialMarketReview?.contract==='c1-partial-market-review-v1'&&d.partialMarketReview.executable===false){\n          observeStopOwnership(null);publish({view:null,partialReview:{key,review:d.partialMarketReview},absent:false,verified:false,error:\"\"});return null;\n        }\n        if(r.status===409&&!readOnly&&body?.ope"
+      },
+      {
+        "before": "etSyncStatus]=useState(\"\");\n  const[loading,setLoading]=useState(false",
+        "after": "etSyncStatus]=useState(\"\");\n  const availableMarketReview=partialReview&&partialReview.key===syncKey?partialReview.review:null;\n  const[loading,setLoading]=useState(false"
       },
       {
         "before": "me=\"holdingsVerification\"><summary>Holdings verification — transaction history not verified</summary><p>This comparison does not confirm earlier purchases or recommend buying, holding, or selling. Complete transaction records are needed to verify your account against the model.</p>{holdingsComparison.status===\"",

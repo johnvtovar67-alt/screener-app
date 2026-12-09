@@ -204,7 +204,6 @@ export default function Home(){
     coreCashEditOwner.current++;setCoreCashReviewPending(true);
   }
   const[partialReview,setPartialReview]=useState(null);
-  const availableMarketReview=partialReview&&partialReview.key===syncKey?partialReview.review:null;
   function publishC1AccountState(state){
     if(Object.hasOwn(state,'view'))setPartialReview(state.partialReview||null);
     if(Object.prototype.hasOwnProperty.call(state,'view'))setAccountView(state.view);
@@ -509,6 +508,7 @@ export default function Home(){
   const[marketRadar,setMarketRadar]=useState([]),[feedHealth,setFeedHealth]=useState({status:"healthy",coverage:100,deferred:0}),[themeFeedHealth,setThemeFeedHealth]=useState({status:"healthy",coverage:100,deferred:0});
   const[marketScope,setMarketScope]=useState(null);
   const[syncKey,setSyncKey]=useState(""),[syncInput,setSyncInput]=useState(""),[syncStatus,setSyncStatus]=useState("");
+  const availableMarketReview=partialReview&&partialReview.key===syncKey?partialReview.review:null;
   const[loading,setLoading]=useState(false),[reloading,setReloading]=useState(false),[checking,setChecking]=useState(false),[err,setErr]=useState("");
   const[ns,setNs]=useState(""),[nsh,setNsh]=useState(""),[nc,setNc]=useState(""),[nr,setNr]=useState("Swing"),[symbol,setSymbol]=useState(""),[snap,setSnap]=useState(null),[lastUpdated,setLastUpdated]=useState(null),[portfolioAnalyzedAt,setPortfolioAnalyzedAt]=useState(null),[analysisCapitalReady,setAnalysisCapitalReady]=useState(false);
   const[openedDate,setOpenedDate]=useState("");

@@ -88,6 +88,11 @@ async function main(){
   const json=(data,status=200)=>{if(entry){entry.status=status;entry.bytes=Buffer.byteLength(JSON.stringify(data));entry.quoteStatus=data.stock?.quoteVerification?.status;entry.code=data.code||null;}res.writeHead(status,{'content-type':'application/json','x-fixture-clock':api.fixture.now.toISOString()});res.end(JSON.stringify(data));};
   if(url.pathname==='/__control'){if(accountFunction)await accountFunction.control(body);if(r6&&Object.hasOwn(body,'weeklySourcePending'))api.fixture.setSourcePending(body.weeklySourcePending);if(Object.hasOwn(body,'eventEvidenceUnavailable'))api.fixture.setEventEvidence(body.eventEvidenceUnavailable?[]:null);state.fail=body.fail;if(Object.hasOwn(body,'shadowOwnership'))state.shadowOwnership=body.shadowOwnership;if(body.now)api.fixture.now=new Date(body.now);if(body.publishNext){const session=api.fixture.sessions[221];assert.equal(session.date,'2026-10-30');api.fixture.book.model.sessions.push(session);api.fixture.book.captures.push({sessionDate:session.date,hash:'synthetic-workflow:'+session.date,observedAt:session.decisionAt});}if(body.versionCommit)state.versionCommit=body.versionCommit;if(body.advanceMs)api.fixture.now=new Date(api.fixture.now.getTime()+body.advanceMs);if(actualScreen){actualScreen.state.mode=['provider-outage','provider-invalid-json','quote-malformed'].includes(body.fail)?body.fail:null;if(body.resetScreen||body.expireScreen)actualScreen.expire();if(body.resetScreen)actualScreen.resetRuntime();}if(body.prices)for(const [symbol,value]of Object.entries(body.prices))api.fixture.setQuote(symbol,value);if(body.release)state.held.splice(0).forEach(release=>release());return json({ok:true});}
   if(url.pathname.startsWith('/api')){const record={path:url.pathname,method:req.method,operation:body?.operation||null,review:url.searchParams.get('review'),symbol:url.searchParams.get('symbol'),quotePurpose:['holding-display','stop-verification'].includes(req.headers['x-fixture-quote-purpose'])?req.headers['x-fixture-quote-purpose']:null,finished:false,startedAt:performance.now(),wallTime:Date.now()};entry=record;requests.push(record);res.on('finish',()=>{record.finished=true;record.finishedAt=performance.now();});}
+  if(state.fail==='isolated-member-history'&&url.pathname==='/api/c1-account'&&req.method==='GET'){
+   const partial={contract:'c1-partial-market-review-v1',sourceSessionDate:api.fixture.book.model.sessions.at(-1).date,executable:false,
+    isolatedSymbols:['LH'],evaluatedMembers:499,leaders:['T496','T20'],closes:Object.fromEntries(api.fixture.portfolio.filter(row=>row.symbol!=='CASH').map(row=>[row.symbol,105]))};
+   return json({code:'PARTIAL_MARKET_REVIEW',error:'Some holding prices are unavailable.',partialMarketReview:partial,executable:false},503);
+  }
   if(saleRecorder&&url.pathname==='/api/c1-account'&&body?.operation==='record-intraday'){
    const result=await api.request(req.method,body,req.headers.authorization==='Bearer '+syncKey);
    assert.equal(result.status,200,result.body.error);
@@ -346,6 +351,16 @@ async function main(){
    await wait('document.querySelector(".brokerageCash")?.innerText.includes("Brokerage cash saved")','new real broker observation saved');await click('Opportunities');await wait('document.querySelector("header button")?.textContent==="Reload"&&!document.querySelector("header button").disabled','normal app refresh settled');await click('Reload');await wait(buyText,'R6 checked Buy returns only after newer brokerage observation',20000);
    assert.equal(requests.filter(r=>r.operation==='record-intraday').length,1);assert.equal(requests.filter(r=>r.operation==='update-brokerage-cash').length,1);assert.deepEqual(trace.browserErrors,[]);
    trace.cases.push({case:'activated-rank-six-existing-account',pendingWatch:true,noFabricatedF:true,oldSixCloseNotReapplied:true,retainedRank4FreshAdd:true,actualManualFillReload:true,frozenD:true,coreEditBlocksBuyUntilNewBrokerCash:true});
+   await control('isolated-member-history');await click('Reload');
+   const partialCard='document.querySelector("section[aria-label^=Available]")';
+   await wait(partialCard+'?.innerText.includes("Market rankings")','independent rankings after a holding price failure',45000);
+   assert((await js(partialCard+'.innerText')).includes('LH'));
+   await click('My Portfolio');
+   await wait(partialCard+'?.innerText.includes("Saved holdings and closing prices")','independently checked portfolio prices',45000);
+   assert((await js(partialCard+'.innerText')).includes('closing price $105.00'));
+   assert(!await js('!!document.querySelector("section[aria-label^=Available] input[type=file]")'));
+   await control(null);await click('Opportunities');await wait('document.querySelector("header button")?.textContent==="Reload"','partial review settled');await click('Reload');
+   await wait('document.querySelector('+JSON.stringify(opportunitiesSelector)+')&&!'+partialCard,'complete account replaces partial market view',45000);
    trace.status='PASS';trace.browser=(await send('Browser.getVersion')).product;await shot('rank-six-active');console.log('PASS: actual activated R6 Home/App pending Watch → checked held Add → actual saved fill/reload → Core cash freshness.');return;
   }
   if(coreCash&&delayedRecord){
