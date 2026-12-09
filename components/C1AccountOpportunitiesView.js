@@ -8,9 +8,11 @@ export function renderC1AccountOpportunitiesView({portfolioOnly,evidence,opening
  const offCycleChecked=weekly?.status==='OFF_CYCLE'&&ready&&!openingError&&decision.current&&!decision.accountMismatch;
  const accountChecksIncomplete=selectionEvidence?.accountEvidenceComplete===false;
  const noWeeklyBuy=offCycleChecked&&!accountChecksIncomplete&&manualRecommendations.orders.every(order=>order.side!=='buy');
+ const isolated=decision.stockScreen?.scan?.isolatedHistorySymbols||[];
  const cashReason=copy(presentation.cashReason);
  return <><section className={portfolioOnly?"card rotationBox":"card"} aria-label={portfolioOnly?"Portfolio actions":policy+" account opportunities"} data-c1-decision-version={decision.actionVersion}>
   <h2>{portfolioOnly?'Portfolio Action':'Opportunities'}</h2>
+  {isolated.length>0&&<p role="status" aria-label="Unavailable stock histories">Price history unavailable for <b>{isolated.join(', ')}</b> on {decision.sourceSessionDate}. R6 excluded {isolated.length===1?'this stock':'these stocks'} from ranking. Other stocks with verified data are shown below.</p>}
   {weekly&&!portfolioOnly&&ready&&!openingError&&positionOrders.length>0&&<div role="status" aria-label="Checked R6 sales">
    {positionOrders.map(order=><p key={order.id}><b>Sell {order.shares} {order.shares===1?'share':'shares'} of {order.symbol}.</b> See My Portfolio for the sale details.</p>)}
   </div>}

@@ -7,16 +7,17 @@ const {fixture} = require('./c1-saved-weekly-sale-regression.cjs');
 const {createOperationalModuleLoader} = require('./fixtures/c1-operational-modules.cjs');
 const {currentEventEvidenceFor} = require('./fixtures/c1-trading-workflow.cjs');
 
-(async()=>{
+async function run(damagedHistory=false){
  const {source,api} = await fixture();
  const {loader,original} = source;
  const members=original.members.map(row=>row.symbol==='T1'?{...row,symbol:'AES'}:{...row});
  const histories=structuredClone(original.histories);
  histories.AES=histories.T1;delete histories.T1;
  for(const bars of Object.values(histories))bars.push({...bars.at(-1),date:'2026-12-01'});
+ if(damagedHistory)histories.T20[24].high=.01;
  const observedAt='2026-12-01T21:32:00Z';
  const input=loader.load('lib/c1LiveInput.js').compileC1LiveInput({universe:'sp500',members,histories,observedAt,
-  fromDate:histories.SPY[0].date,includeWeeklyPublicFacts:true});
+  fromDate:histories.SPY[0].date,includeWeeklyPublicFacts:true,isolateMemberHistory:damagedHistory});
  input.sourceReceipt={...original.input.sourceReceipt,throughDate:'2026-12-01',priceResponsesSha256:source.hash(histories)};
  input.priorSessionPrices={date:original.date,closes:Object.fromEntries(original.input.session.prices.map(row=>[row.symbol,row.close]))};
  const book=loader.load('lib/c1DatedBook.js').acceptC1DatedInput(original.book,input,new Date(observedAt));
@@ -44,7 +45,10 @@ const {currentEventEvidenceFor} = require('./fixtures/c1-trading-workflow.cjs');
  const {readC1OpeningReview}=loader.load('lib/c1OpeningReviewRead.js');
  const portfolio=structuredClone(api.fixture.portfolio);
  let saved=structuredClone(api.fixture.rawStored),rev=1,reads=0,sector='Consumer Cyclical',wireBytes=0;
- const handler=factory({environment:'test',clock:()=>now,readBook:async()=>({record:book}),readPortfolio:async()=>({portfolio}),
+ let activeBook=book,archived=null;
+ const handler=factory({environment:'test',clock:()=>now,readBook:async()=>({record:activeBook}),readPortfolio:async()=>({portfolio}),
+  readObservations:async(date,{latestOnly})=>{assert.equal(date,'2026-12-01');assert(latestOnly);return [{payload:archived}];},
+  collectHoldings:async({baseline})=>({rows:portfolio.filter(row=>row.role==='Swing'&&row.symbol!=='CASH'&&!baseline.prices.some(price=>price.symbol===row.symbol)).map(row=>({symbol:row.symbol,status:'unavailable'}))}),
   store:{read:async()=>({record:structuredClone(saved),etag:String(rev)}),write:async(_path,record,etag)=>{
    assert.equal(etag,String(rev));saved=structuredClone(record);rev++;
   }},
@@ -91,6 +95,30 @@ const {currentEventEvidenceFor} = require('./fixtures/c1-trading-workflow.cjs');
   portfolio.push({symbol,role:'Core',shares:1,avgCost:100});
   assert.match((await review()).openingError,/changed member is in the saved portfolio/);portfolio.pop();
  }
+ if(damagedHistory){
+  assert.equal(joined.decision.stockScreen.scan.complete,true);
+  assert.deepEqual(Array.from(joined.decision.stockScreen.scan.isolatedHistorySymbols),['T20']);
+  assert(joined.decision.positions.some(row=>row.symbol==='T20'&&row.shares>0));
+  assert(joined.decision.positions.some(row=>row.symbol==='T496'&&row.shares>0));
+  assert(!joined.decision.stockScreen.candidates.some(row=>row.symbol==='T20'));
+  const missing=joined.decision.positions.find(row=>!Object.values(book.model.ledger.sleeves).some(sleeve=>sleeve.positions[row.symbol])).symbol;
+  const prices={...histories,[missing]:histories[missing].slice(0,-1)};
+  const missingInput=loader.load('lib/c1LiveInput.js').compileC1LiveInput({universe:'sp500',members,histories:prices,observedAt,
+   fromDate:histories.SPY[0].date,includeWeeklyPublicFacts:true,isolateMemberHistory:true});
+  missingInput.sourceReceipt=input.sourceReceipt;missingInput.priorSessionPrices=input.priorSessionPrices;
+  activeBook=loader.load('lib/c1DatedBook.js').acceptC1DatedInput(original.book,missingInput,new Date(observedAt));archived=missingInput;
+  async function partial(){
+   let status=200,data;
+   await handler({method:'GET',query:{},headers:{authorization:'Bearer '+api.key,'x-c1-account-tabs':'1','x-c1-opening-copies':'1'}},
+    {setHeader(){},status(value){status=value;return this;},json(value){data=value;}});
+   assert.equal(status,503);assert.equal(data.code,'PARTIAL_MARKET_REVIEW');
+   assert.equal(data.partialMarketReview.sourceSessionDate,'2026-12-01');assert.equal(data.partialMarketReview.executable,false);
+   assert(data.partialMarketReview.leaders.length>0);assert(data.partialMarketReview.evaluatedMembers>=498);
+   assert(!Object.hasOwn(data.partialMarketReview.closes,missing));assert(!data.decision&&!data.openingPlan);
+  }
+  await partial();activeBook=original.book;await partial();
+ }
  assert.equal(economics(decode(saved)),priorEconomics);
  console.log('PASS: dated 500-member off-cycle account, both provider sector labels, wrong sector and either held member, double collection, real mobile response negotiation; bytes '+bytes+' -> '+healthyBytes+'.');
-})().catch(error=>{console.error(error);process.exitCode=1;});
+}
+run().then(()=>run(true)).catch(error=>{console.error(error);process.exitCode=1;});

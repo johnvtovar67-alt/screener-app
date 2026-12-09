@@ -123,6 +123,11 @@ projectC1AccountSession=function(input){
   once('priorRuns=null,purchaseFundingIndependent=false}={}){','priorRuns=null,purchaseFundingIndependent=false,referenceSlippageBps=12}={}){');
   once('raw*(1+C1_FROZEN_OPTIONS.base.slippageBps/10000)','raw*(1+referenceSlippageBps/10000)');
  }
+ if(file.endsWith('/c1StockClassification.js')){
+  text="import {c1IsolatedMemberHistory} from './c1MemberHistory';\n"+text;
+  once("exclusions.every(row=>row.reason==='insufficient-accepted-history'&&Number.isSafeInteger(row.historySessions)&&row.historySessions>0&&row.requiredHistorySessions===253&&row.historySessions<253);","exclusions.every(row=>c1IsolatedMemberHistory(row,session,sourceSymbols)||(row.reason==='insufficient-accepted-history'&&Number.isSafeInteger(row.historySessions)&&row.historySessions>0&&row.requiredHistorySessions===253&&row.historySessions<253));\n  const isolatedHistorySymbols=explicitCoverage?exclusions.filter(row=>row.reason==='current-source-quarantined-unavailable').map(symbolOf):[];");
+  once("missingSourceSymbols,...(explicitCoverage?{unsupportedSymbols:exclusions.map(row=>row.symbol)}:{}),","missingSourceSymbols,...(explicitCoverage?{unsupportedSymbols:exclusions.map(row=>row.symbol)}:{}),\n    ...(isolatedHistorySymbols.length?{isolatedHistorySymbols}:{}),");
+ }
  if(file.endsWith('/c1AccountLedger.js')){
   text+="\nconst __c1R6OriginalContinuation=continueC1ActualAccount;\ncontinueC1ActualAccount=function(input){return currentC1WeeklyContext().captureCompleted(__c1R6OriginalContinuation(input),input);};\n";
  }

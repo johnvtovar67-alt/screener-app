@@ -14,11 +14,12 @@ function undo(file,source,pin){
  assert.equal(blob(source),pin.beforeHash,file);
  return source;
 }
-function restoreOpeningTransport(file,source){source=undo(file,source,require('./fixtures/c1-r6-shared-tabs-inverse.json')[file]);return undo(file,source,require('./fixtures/c1-r6-opening-transport-inverse.json')[file]);}
+function restoreMemberHistory(file,source){return undo(file,source,require('./fixtures/c1-member-history-isolation-inverse.json')[file]);}
+function restoreOpeningTransport(file,source){source=restoreMemberHistory(file,source);source=undo(file,source,require('./fixtures/c1-r6-shared-tabs-inverse.json')[file]);return undo(file,source,require('./fixtures/c1-r6-opening-transport-inverse.json')[file]);}
 function restore(file,source){
  source=restoreOpeningTransport(file,source);
  source=undo(file,source,require('./fixtures/c1-r6-opening-membership-inverse.json')[file]);
  source=undo(file,source,require('./fixtures/c1-r6-preopen-hardening-inverse.json')[file]);
  return undo(file,source,files[file]||require('./fixtures/c1-r6-exited-opening-inverse.json')[file]);
 }
-module.exports={restore,restoreOpeningTransport};
+module.exports={restore,restoreOpeningTransport,restoreMemberHistory};
