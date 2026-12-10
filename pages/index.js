@@ -177,7 +177,6 @@ export default function Home(){
   const results=useMemo(()=>currentC1HoldingRows(portfolio,analyzedRows),[portfolio,analyzedRows]);
   const[holdingsComparison,setHoldingsComparison]=useState(null);
   const[accountResult,setAccountView]=useState(null),[accountAbsent,setAccountAbsent]=useState(false),[accountBusy,setAccountBusy]=useState(false),[accountError,setAccountError]=useState("");
-  const[marketPreview,setMarketPreview]=useState(null);
   const partialReview=accountResult?.partialMarketReview?accountResult:null;
   const accountView=partialReview?null:accountResult;
   const[accountResponseVerified,setAccountResponseVerified]=useState(false);
@@ -514,9 +513,6 @@ export default function Home(){
   const[marketRadar,setMarketRadar]=useState([]),[feedHealth,setFeedHealth]=useState({status:"healthy",coverage:100,deferred:0}),[themeFeedHealth,setThemeFeedHealth]=useState({status:"healthy",coverage:100,deferred:0});
   const[marketScope,setMarketScope]=useState(null);
   const[syncKey,setSyncKey]=useState(""),[syncInput,setSyncInput]=useState(""),[syncStatus,setSyncStatus]=useState("");
-  const datedPreview=!accountView&&!accountAbsent&&syncKey&&marketPreview?.key===syncKey&&
-    marketPreview.owner===screenRequestId.current&&marketPreview.review.sourceSessionDate===latestCompletedMarketSessionDay(new Date())?marketPreview.review:null;
-  const availableMarketReview=partialReview&&partialReview.key===syncKey&&partialReview.partialMarketReview.sourceSessionDate===latestCompletedMarketSessionDay(new Date())?partialReview.partialMarketReview:datedPreview;
   const[loading,setLoading]=useState(false),[reloading,setReloading]=useState(false),[checking,setChecking]=useState(false),[err,setErr]=useState("");
   const[ns,setNs]=useState(""),[nsh,setNsh]=useState(""),[nc,setNc]=useState(""),[nr,setNr]=useState("Swing"),[symbol,setSymbol]=useState(""),[snap,setSnap]=useState(null),[lastUpdated,setLastUpdated]=useState(null),[portfolioAnalyzedAt,setPortfolioAnalyzedAt]=useState(null),[analysisCapitalReady,setAnalysisCapitalReady]=useState(false);
   const[openedDate,setOpenedDate]=useState("");
@@ -528,6 +524,10 @@ export default function Home(){
   const openedTabs=useRef(new Set(["opportunities"]));
   const sharedHomeLoad=useRef(null);
   const [sharedLoadSeconds,setSharedLoadSeconds]=useState(null);
+  const[marketPreview,setMarketPreview]=useState(null);
+  const datedPreview=!accountView&&!accountAbsent&&syncKey&&marketPreview?.key===syncKey&&
+    marketPreview.owner===screenRequestId.current&&marketPreview.review.sourceSessionDate===latestCompletedMarketSessionDay(new Date())?marketPreview.review:null;
+  const availableMarketReview=partialReview&&partialReview.key===syncKey&&partialReview.partialMarketReview.sourceSessionDate===latestCompletedMarketSessionDay(new Date())?partialReview.partialMarketReview:datedPreview;
   function loadAccountTabs(pass,pricePortfolio,startedAt){
     setSharedLoadSeconds(null);
     const request=load('opportunities',pass,{pricePortfolio,startedAt});
