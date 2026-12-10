@@ -87,7 +87,23 @@ async function main(){
   let entry=null;let raw='';for await(const chunk of req)raw+=chunk;const body=raw?JSON.parse(raw):null,url=new URL(req.url,'http://127.0.0.1');
   const json=(data,status=200)=>{if(entry){entry.status=status;entry.bytes=Buffer.byteLength(JSON.stringify(data));entry.quoteStatus=data.stock?.quoteVerification?.status;entry.code=data.code||null;}res.writeHead(status,{'content-type':'application/json','x-fixture-clock':api.fixture.now.toISOString()});res.end(JSON.stringify(data));};
   if(url.pathname==='/__control'){if(accountFunction)await accountFunction.control(body);if(r6&&Object.hasOwn(body,'weeklySourcePending'))api.fixture.setSourcePending(body.weeklySourcePending);if(Object.hasOwn(body,'eventEvidenceUnavailable'))api.fixture.setEventEvidence(body.eventEvidenceUnavailable?[]:null);state.fail=body.fail;if(Object.hasOwn(body,'shadowOwnership'))state.shadowOwnership=body.shadowOwnership;if(body.now)api.fixture.now=new Date(body.now);if(body.publishNext){const session=api.fixture.sessions[221];assert.equal(session.date,'2026-10-30');api.fixture.book.model.sessions.push(session);api.fixture.book.captures.push({sessionDate:session.date,hash:'synthetic-workflow:'+session.date,observedAt:session.decisionAt});}if(body.versionCommit)state.versionCommit=body.versionCommit;if(body.advanceMs)api.fixture.now=new Date(api.fixture.now.getTime()+body.advanceMs);if(actualScreen){actualScreen.state.mode=['provider-outage','provider-invalid-json','quote-malformed'].includes(body.fail)?body.fail:null;if(body.resetScreen||body.expireScreen)actualScreen.expire();if(body.resetScreen)actualScreen.resetRuntime();}if(body.prices)for(const [symbol,value]of Object.entries(body.prices))api.fixture.setQuote(symbol,value);if(body.release)state.held.splice(0).forEach(release=>release());return json({ok:true});}
-  if(url.pathname.startsWith('/api')){const record={path:url.pathname,method:req.method,operation:body?.operation||null,review:url.searchParams.get('review'),symbol:url.searchParams.get('symbol'),quotePurpose:['holding-display','stop-verification'].includes(req.headers['x-fixture-quote-purpose'])?req.headers['x-fixture-quote-purpose']:null,finished:false,startedAt:performance.now(),wallTime:Date.now()};entry=record;requests.push(record);res.on('finish',()=>{record.finished=true;record.finishedAt=performance.now();});}
+  if(url.pathname.startsWith('/api')){const record={path:url.pathname,method:req.method,operation:body?.operation||null,joined:req.headers['x-c1-account-tabs']==='1',review:url.searchParams.get('review'),symbol:url.searchParams.get('symbol'),quotePurpose:['holding-display','stop-verification'].includes(req.headers['x-fixture-quote-purpose'])?req.headers['x-fixture-quote-purpose']:null,finished:false,startedAt:performance.now(),wallTime:Date.now()};entry=record;requests.push(record);res.on('finish',()=>{record.finished=true;record.finishedAt=performance.now();});}
+  const accountTimeout=['account-deadline-market','joined-opening-deadline'].includes(state.fail);
+  if(accountTimeout){
+   if(url.pathname==='/api/c1-account'&&req.method==='GET'){
+    if(state.fail==='account-deadline-market'||entry.joined){
+     entry.status=504;res.writeHead(504,{'content-type':'text/plain'});res.end('Function timed out');return;
+    }
+    const result=await api.request('GET',null,req.headers.authorization==='Bearer '+syncKey,Object.fromEntries(url.searchParams));
+    for(const [name,value] of Object.entries(result.headers))res.setHeader(name,value);
+    return json(result.body,result.status);
+   }
+   if(url.pathname==='/api/top5'){
+    const result=await readScreen(Object.fromEntries(url.searchParams)),sourceSessionDate=api.fixture.book.model.sessions.at(-1).date;
+    const marketReview={contract:'c1-partial-market-review-v1',sourceSessionDate,executable:false,isolatedSymbols:[],evaluatedMembers:500,leaders:['T496','T20'],closes:{T496:102,T20:99}};
+    return json({...result.body,meta:{...result.body.meta,marketReview,productionPolicy:{...result.body.meta.productionPolicy,sourceSessionDate}}},result.status);
+   }
+  }
   if(state.fail==='isolated-member-history'&&url.pathname==='/api/c1-account'&&req.method==='GET'){
    const partial={contract:'c1-partial-market-review-v1',sourceSessionDate:api.fixture.book.model.sessions.at(-1).date,executable:false,
     isolatedSymbols:['LH'],evaluatedMembers:499,leaders:['T496','T20'],closes:Object.fromEntries(api.fixture.portfolio.filter(row=>row.symbol!=='CASH'&&row.role!=='Core').map(row=>[row.symbol,105])),
@@ -368,6 +384,22 @@ async function main(){
    assert(partialText.includes('Recorded stop on')&&partialText.includes('$90.00'),await js(partialCard+'.innerText'));
    assert(!partialText.includes('Not entered')&&!partialText.includes('STOP STATUS UNVERIFIED'));
    assert(!await js('!!document.querySelector("section[aria-label^=Available] input[type=file]")'));
+   await control('account-deadline-market');await click('Opportunities');await click('Reload');
+   await wait(partialCard+'?.innerText.includes("500 stocks")&&document.querySelector("header button")?.textContent==="Reload"','market rankings survive a platform timeout',45000);
+   assert((await js(partialCard+'.innerText')).includes('T496, T20'));
+   assert(!(await js(partialCard+'.innerText')).includes('Price history was unavailable for'));
+   assert(!await js(buyText));
+   const afterTimeout=requests.length;await click('My Portfolio');
+   await wait(partialCard+'?.innerText.includes("saved shares")','saved holdings survive a platform timeout');
+   assert(!requests.slice(afterTimeout).some(r=>r.path==='/api/c1-account'));
+   assert(!await js('document.body.innerText.includes("Last Schwab cash balance you entered $1,234.56")'),'Private facts from the previous generation must not leak into a new public market response');
+   await control('joined-opening-deadline');await click('Opportunities');
+   const fallbackCursor=requests.length;await click('Reload');
+   await wait('document.body.innerText.includes("Showing the saved portfolio at the completed close.")&&document.querySelector("header button")?.textContent==="Reload"','saved close replaces failed live opening',45000);
+   const recovery=requests.slice(fallbackCursor).filter(row=>row.path==='/api/c1-account');
+   assert.deepEqual(recovery.map(row=>[row.method,row.joined,row.status]),[['GET',true,504],['GET',false,200]]);
+   assert(!await js(buyText),'A completed-close read alone grants no live opening quantity');
+   await click('My Portfolio');await wait('document.body.innerText.includes("T496")&&!!document.querySelector(".brokerageCashSummary")','expected holding and saved cash are rendered after the completed-close read');
    await control(null);await click('Opportunities');await wait('document.querySelector("header button")?.textContent==="Reload"','partial review settled');await click('Reload');
    await wait('document.querySelector('+JSON.stringify(opportunitiesSelector)+')&&!'+partialCard,'complete account replaces partial market view',45000);
    trace.status='PASS';trace.browser=(await send('Browser.getVersion')).product;await shot('rank-six-active');console.log('PASS: actual activated R6 Home/App pending Watch → checked held Add → actual saved fill/reload → Core cash freshness.');return;

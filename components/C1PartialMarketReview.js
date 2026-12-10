@@ -11,7 +11,7 @@ export default function C1PartialMarketReview({review,portfolio,portfolioOnly,qu
   return <section className="card" aria-label="Available completed-session checks">
     <h2>{portfolioOnly?'Saved holdings and closing prices':'Market rankings'}</h2>
     <p>{review.evaluatedMembers} stocks had usable ranking data for the {review.sourceSessionDate} close.
-      {' '}Price history was unavailable for <b>{review.isolatedSymbols.join(', ')}</b>.</p>
+      {review.isolatedSymbols.length>0&&<> Price history was unavailable for <b>{review.isolatedSymbols.join(', ')}</b>.</>}</p>
     {portfolioOnly ? <>
       {review.cashObservation && <p>Last Schwab cash balance you entered <b>{money(review.cashObservation.balance)}</b> · {new Date(review.cashObservation.observedAt).toLocaleString()}</p>}
       <ul>{holdings.map(row => {

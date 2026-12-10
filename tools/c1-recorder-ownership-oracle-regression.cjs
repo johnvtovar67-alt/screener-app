@@ -10,7 +10,7 @@ assert.equal(sha('tools/fixtures/c1-recorder-ownership-source-seams.json'),'1550
  'The exact reviewed recorder display inverse is pinned independently');
 assert.deepEqual(Object.keys(fixture.files),['components/C1AccountActivity.js']);
 for(const [file,patch]of Object.entries(fixture.files)){
- const current=fs.readFileSync(file,'utf8'),previous=inverse.restore(file,current);
+ const current=require('./c1-saved-weekly-sale-inverse.cjs').restoreDailyRefresh(file,fs.readFileSync(file,'utf8')),previous=inverse.restore(file,current);
  assert.equal(patch.beforeHash,'0d11f88948960c6b45f7ac7656aad498ae180d25','The prior published recorder source identity is unchanged');
  assert.equal(inverse.blob(current),patch.afterHash,'Only exact reviewed recorder source may enter its inverse');
  assert.equal(inverse.blob(previous),patch.beforeHash,'The prior recorder source is restored exactly');

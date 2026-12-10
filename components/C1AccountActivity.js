@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 
 // Proposed purchases and projected books are not ownership evidence. Limit
 // recorder choices to opening holdings plus actual fills entered by the owner.
@@ -29,6 +29,34 @@ export default function C1AccountActivity({pending,pendingSessions=[],onSave,bus
  const [selectedDate,setSelectedDate]=useState(pending.date);
  const selected=pendingSessions.find(s=>s.date===selectedDate)||pending;
  return <><label>Trade session <select value={selected.date} onChange={e=>setSelectedDate(e.target.value)}>{(pendingSessions.length?pendingSessions:[pending]).map(s=><option key={s.date} value={s.date}>{s.date}</option>)}</select></label><ActivityForm key={selected.date} pending={selected} onSave={onSave} busy={busy}/></>;
+}
+export function C1DeferredAccountActivity({dates,accountKey,revision,source,onSave,busy}){
+ const [open,setOpen]=useState(false),[date,setDate]=useState(dates.at(-1)),[attempt,setAttempt]=useState(0);
+ const [result,setResult]=useState(null);
+ useEffect(()=>{
+  if(!open)return;
+  let current=true;
+  const controller=new AbortController();
+  async function read(){
+   try{
+    const query=new URLSearchParams({review:'trade-session',date,revision:String(revision),source});
+    const response=await fetch('/api/c1-account?'+query,{headers:{authorization:'Bearer '+accountKey},cache:'no-store',signal:controller.signal});
+    const value=await response.json(),pending=value.pending;
+    if(!response.ok)throw Error(value.error||'The trade session could not be loaded.');
+    if(value.contract!=='c1-historical-recorder-v1'||value.sourceSessionDate!==source||pending?.date!==date||
+       pending.revision!==revision||!Array.isArray(pending.plan?.orders))throw Error('The trade session could not be verified.');
+    if(current)setResult({date,pending});
+   }catch(error){if(current)setResult({date,error:error.message});}
+  }
+  setResult(null);void read();
+  return ()=>{current=false;controller.abort();};
+ },[open,date,attempt,accountKey,revision,source]);
+ return <details onToggle={event=>setOpen(event.currentTarget.open)}><summary>Record completed trades</summary>
+  {open&&<><label>Trade session <select value={date} onChange={event=>setDate(event.target.value)}>{dates.map(day=><option key={day}>{day}</option>)}</select></label>
+   {result?.date!==date?<p role="status">Loading the selected trade session…</p>:result.error?
+    <p role="alert">{result.error} <button type="button" onClick={()=>setAttempt(n=>n+1)}>Retry</button></p>:
+    <ActivityForm key={date} pending={result.pending} onSave={onSave} busy={busy}/>}</>}
+ </details>;
 }
 function ActivityForm({pending,onSave,busy}){
  const [fills,setFills]=useState([]),[orderId,setOrderId]=useState(''),[shares,setShares]=useState(''),[price,setPrice]=useState(''),[fee,setFee]=useState(''),[time,setTime]=useState(''),[complete,setComplete]=useState(false),[error,setError]=useState('');

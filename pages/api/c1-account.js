@@ -1,5 +1,5 @@
 import {compactC1OpeningResponse} from '../../lib/c1RefreshResponse';
-import {currentC1WeeklyContext} from '../../lib/c1WeeklyDispatch';
+import {currentC1WeeklyContext,c1WeeklyFinancialPreview} from '../../lib/c1WeeklyDispatch';
 import {c1WeeklySourceReadiness} from '../../lib/c1WeeklySourceReadiness';
 import {Buffer} from 'node:buffer';
 import {withC1WeeklyAccountResponse,encodeC1WeeklyAccount,decodeC1WeeklyAccount,prepareC1WeeklyAccountSave,noteC1WeeklyAccountSaved} from '../../lib/c1WeeklyAccountBoundary';
@@ -20,7 +20,7 @@ import {buildC1ManualRecommendations} from '../../lib/c1ManualRecommendations';
 import {c1AccountBook} from '../../lib/c1AccountInput';
 import {collectC1HoldingCoverage,missingC1HoldingPrices} from '../../lib/c1HoldingCoverage';
 import {collectC1AccountOpening} from '../../lib/c1AccountOpeningProvider';
-import {prepareC1AccountExecution} from '../../lib/c1AccountExecutionView';
+import {prepareC1AccountExecution,readC1CompletedTradeSession} from '../../lib/c1AccountExecutionView';
 import {deriveC1CompletedAccount,deriveC1AccountAnalysis,importC1PositionContext,correctC1AccountOpenedAt,reconcileC1BrokerCash,updateC1BrokerageCash,adoptC1Account,evaluateC1Account,appendC1AccountSession} from '../../lib/c1AccountService';
 import {recordC1IntradayActivity,correctC1IntradayTradeTime,correctC1IntradayTradeDetails} from '../../lib/c1IntradayActivity';
 import {reviewC1SaleAttribution,correctC1SaleAttribution} from '../../lib/c1SaleAttributionRecovery';
@@ -109,11 +109,25 @@ function savedWeeklySalePlan(account,ticket,now){
 
 // Missing daily holding prices must be verified before they can be displayed
 // as a completed close. Display reads derive these supplements in memory.
-async function verifyAccountHoldingPrices({account,book,now,collectHoldings}){
+async function verifyAccountHoldingPrices({account,book,now,collectHoldings,joinedOpening=false}){
  // With a recorded close at the tip there are no later holding prices to collect.
  // Full source and ownership validation still runs in the account analysis.
  const through=account.records?.at(-1)?.date||account.adoption?.sourceSessionDate;
  if(through&&through===book.model.sessions.at(-1)?.date&&book.model.sessions.every(session=>session.date<=through))return account;
+ // When every possible recorded security already has its adjusted close, a
+ // private replay solely to identify symbols for a price request is redundant.
+ // The opening below still performs the complete account and source replay.
+ const weekly=joinedOpening&&currentC1WeeklyContext();
+ if(weekly&&account.weeklyState?.FSeals?.length&&!weekly.isScheduled(through)&&!weekly.isScheduled(weekly.completedSourceDate)){
+  const symbols=new Set([
+   ...Object.values(account.adoption.seeds).flatMap(seed=>seed.positions.map(row=>row.symbol)),
+   ...(account.adoption.nonCashHoldings||[]).map(row=>row.original.symbol),
+   ...account.records.flatMap(record=>(record.fills||[]).map(fill=>fill.symbol)),
+   ...(account.intradayActivity?.fills||[]).map(fill=>fill.symbol)
+  ]);
+  const possible=[...symbols].map(symbol=>({symbol,role:'Swing',shares:1}));
+  if(possible.length<=100&&book.model.sessions.filter(s=>s.date>through).every(s=>!missingC1HoldingPrices(possible,s).length))return account;
+ }
  const previous=evaluateC1Account({account,book,now});
  for(const next of book.model.sessions.filter(s=>s.date>previous.sourceSessionDate)){
   if(!missingC1HoldingPrices(previous.positions.map(p=>({...p,role:'Swing'})),next).length)continue;
@@ -175,6 +189,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
   const scope=environment==='production'?'production':`preview-${commit}`;
   const path=`c1-accounts-v1/${scope}/${createHash('sha256').update(key).digest('hex')}.json`;
   const requestId=randomUUID(),body=req.body||{};let operation=req.method==='GET'?(req.query?.review==='opening'?'prepare-execution':'refresh-analysis'):body.operation;
+  if(req.method==='GET'&&req.query?.review==='trade-session')operation='read-trade-session';
   let stage='account-read',sourceSessionDate=null,marketSessions=null,partialAccount=null,observeResponse=false;
   const partialResponse=review=>res.status(503).json({code:'PARTIAL_MARKET_REVIEW',error:'Some prices needed for account trade instructions are unavailable.',
    partialMarketReview:{...review,...c1PartialAccountFacts({...partialAccount,sourceSessionDate:review.sourceSessionDate,now:clock()})},executable:false,requestId});
@@ -247,6 +262,15 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     }
    }
    if(account?.adoption?.nonCashHoldings?.length)verifyC1NonCashReceipts(account);
+   if(operation==='read-trade-session'){
+    if(req.method!=='GET'||!/^\d{4}-\d{2}-\d{2}$/.test(req.query?.date||'')||
+       req.query?.source!==sourceSessionDate||req.query?.revision!==String(account.revision))
+     return res.status(409).json({error:'The saved account changed. Reload to see its available trade sessions.'});
+    account=await verifyAccountHoldingPrices({account,book,now,collectHoldings:checkedHoldings});
+    const pending=c1WeeklyFinancialPreview(()=>readC1CompletedTradeSession({account,book,now,date:req.query.date}));
+    if(pending?.date!==req.query.date)return res.status(404).json({error:'This trade session is no longer available.'});
+    return res.status(200).json({contract:'c1-historical-recorder-v1',sourceSessionDate,pending});
+   }
    let approvedAccountRepairReceipt=null,approvedRepairView=null;
    if(['refresh-analysis','prepare-execution'].includes(operation)&&environment==='production'&&approvedRepairConfiguration){
     phase('approved-account-repair');
@@ -313,7 +337,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     // No intervening closed session can need a price supplement. The normal
     // opening path below still runs the complete account/source validation.
     if(!receiptRequested||sourceSessionDate!==(account.records.at(-1)?.date||account.adoption.sourceSessionDate))
-     account=await verifyAccountHoldingPrices({account,book,now,collectHoldings:checkedHoldings});
+     account=await verifyAccountHoldingPrices({account,book,now,collectHoldings:checkedHoldings,joinedOpening:joined&&req.headers['x-c1-defer-trade-history']==='1'});
     if(operation==='record-intraday'&&['owner-confirmed-completed-add','recorded-issued-buy'].includes(body.ticket?.recordingReason)){
      const record=body.ticket.recordingReason==='recorded-issued-buy'?recordC1IssuedBuy:recordC1CompletedAddRecovery;
      const next=record({account,book,ticket:body.ticket,expectedRevision:body.expectedRevision,now});
@@ -324,7 +348,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     }
     phase('opening-analysis');
     let opening;
-    const args={account,book,now,collectOpening:input=>(opening??=(async()=>{const at=Date.now();try{return await collectOpening(input);}finally{openingProviderMs+=Date.now()-at;}})()),...(operation==='record-intraday'?{recordTicket:body.ticket,expectedRevision:body.expectedRevision}:{includePurchaseDiagnostics:true,diagnosticCommit:commit})};
+    const args={account,book,now,deferTradeHistory:joined&&req.headers['x-c1-defer-trade-history']==='1',collectOpening:input=>(opening??=(async()=>{const at=Date.now();try{return await collectOpening(input);}finally{openingProviderMs+=Date.now()-at;}})()),...(operation==='record-intraday'?{recordTicket:body.ticket,expectedRevision:body.expectedRevision}:{includePurchaseDiagnostics:true,diagnosticCommit:commit})};
     let prepared=await prepareC1AccountExecution(args);
     if(operation==='prepare-execution'&&(account.cashAccountingCorrections?.length||account.weeklyPolicy)&&prepared.manualRecommendations.orders.some(order=>order.side==='buy'&&!order.condition)){
      // Provider work can outlast a Core save on another device. Recheck the

@@ -45,7 +45,7 @@ async function run(damagedHistory=false){
  const {readC1OpeningReview}=loader.load('lib/c1OpeningReviewRead.js');
  const portfolio=structuredClone(api.fixture.portfolio);
  let saved=structuredClone(api.fixture.rawStored),rev=1,reads=0,sector='Consumer Cyclical',wireBytes=0;
- let activeBook=book,archived=null;
+ let activeBook=book,archived=null,replaceMember=true;
  const handler=factory({environment:'test',clock:()=>now,readBook:async()=>({record:activeBook}),readPortfolio:async()=>({portfolio}),
   readObservations:async(date,{latestOnly})=>{assert.equal(date,'2026-12-01');assert(latestOnly);return [{payload:archived}];},
   collectHoldings:async({baseline})=>({rows:portfolio.filter(row=>row.role==='Swing'&&row.symbol!=='CASH'&&!baseline.prices.some(price=>price.symbol===row.symbol)).map(row=>({symbol:row.symbol,status:'unavailable'}))}),
@@ -57,7 +57,7 @@ async function run(damagedHistory=false){
    fetcher:async url=>{
     const u=new URL(url),price=symbol=>args.baseline.prices.find(row=>row.symbol===symbol).close;
     if(u.pathname.endsWith('/sp500-constituent')){
-     reads++;return Response.json(members.map(row=>row.symbol==='AES'?{...row,symbol:'SN',sector}:row));
+     reads++;return Response.json(replaceMember?members.map(row=>row.symbol==='AES'?{...row,symbol:'SN',sector}:row):members);
     }
     if(u.pathname.endsWith('/batch-quote'))return Response.json(u.searchParams.get('symbols').split(',').map(symbol=>{
      const p=price(symbol);return {symbol,open:p,price:p,dayHigh:p,dayLow:p,volume:50000,timestamp:now.getTime()/1000};
@@ -70,11 +70,11 @@ async function run(damagedHistory=false){
  const economics=value=>JSON.stringify([value.revision,value.adoption,value.records,value.intradayActivity?.fills,
   value.intradayActivity?.tickets,value.brokerageCash,value.cashAccountingCorrections]);
  const priorEconomics=economics(decode(saved));
- async function review(joined=false){
+ async function review(joined=false,deferHistory=false){
   const before=reads;
   const {execution}=await readC1OpeningReview(api.key,()=>true,async(url,init)=>{
    const headers=new Headers();let status=200,body;
-   await handler(joined?{method:'GET',headers:{...init.headers,'x-c1-account-tabs':'1'},query:{}}:{method:init.method,headers:init.headers,query:{},body:JSON.parse(init.body)},{
+   await handler(joined?{method:'GET',headers:{...init.headers,'x-c1-account-tabs':'1',...(deferHistory?{'x-c1-defer-trade-history':'1'}:{})},query:{}}:{method:init.method,headers:init.headers,query:{},body:JSON.parse(init.body)},{
     setHeader:(k,v)=>headers.set(k,v),status(n){status=n;return this;},json(v){body=v;}
    });
    assert.equal(status,200);assert(body.openingWireCopies,'Actual handler negotiated the compact response');
@@ -132,6 +132,46 @@ async function run(damagedHistory=false){
   }
   await partial();activeBook=original.book;await partial();
   saved=originalSaved;
+ }
+ if(!damagedHistory){
+  // Two additional completed sessions with no newly recorded trade. Both
+  // archived forms used to be reconstructed inside every daily opening.
+  for(const date of ['2026-12-02','2026-12-03']){
+   for(const bars of Object.values(histories))bars.push({...bars.at(-1),date});
+   const observedAt=date+'T21:32:00Z';
+   const next=loader.load('lib/c1LiveInput.js').compileC1LiveInput({universe:'sp500',members,histories,observedAt,
+    fromDate:histories.SPY[0].date,includeWeeklyPublicFacts:true});
+   next.sourceReceipt={...input.sourceReceipt,throughDate:date,priceResponsesSha256:source.hash(histories)};
+   const prior=activeBook.model.sessions.at(-1);
+   next.priorSessionPrices={date:prior.date,closes:Object.fromEntries(prior.prices.map(p=>[p.symbol,p.close]))};
+   activeBook=loader.load('lib/c1DatedBook.js').acceptC1DatedInput(activeBook,next,new Date(observedAt));
+  }
+  now.setUTCDate(4);
+  replaceMember=false;
+  const started=performance.now(),eager=await review(true),split=performance.now(),daily=await review(true,true);
+  console.log('Two unrecorded sessions, full history '+Math.round(split-started)+' ms, daily view '+Math.round(performance.now()-split)+' ms.');
+  assert.equal(daily.openingError,null);
+  assert.deepEqual(Array.from(daily.deferredTradeDates),['2026-12-02','2026-12-03']);
+  assert.equal(daily.pendingSession,null);assert.equal(daily.pendingSessions.length,0);
+  const {deferredTradeDates,...dailyFields}=daily;
+  assert.equal(JSON.stringify({...dailyFields,pendingSessions:eager.pendingSessions,pendingSession:eager.pendingSession}),JSON.stringify(eager),
+   'Every decision, stop, opening order and weekly seal matches the original complete review');
+  const beforeRead=JSON.stringify(saved),beforeProviders=reads;
+  async function history(date,revision=String(daily.decision.revision),sourceDate=daily.decision.sourceSessionDate){
+   let code=200,body;
+   await handler({method:'GET',query:{review:'trade-session',date,revision,source:sourceDate},headers:{authorization:'Bearer '+api.key}},
+    {setHeader(){},status(n){code=n;return this;},json(value){body=value;}});
+   return {code,body};
+  }
+  for(const pending of eager.pendingSessions){
+   const {body,code}=await history(pending.date);assert.equal(code,200);assert.equal(body.contract,'c1-historical-recorder-v1');
+   assert.equal(JSON.stringify(body.pending),JSON.stringify(pending));
+   assert(!body.decision&&!body.openingPlan&&!body.manualRecommendations);
+  }
+  assert.equal((await history('2026-12-04')).code,404);
+  assert.equal((await history(deferredTradeDates[0],'999')).code,409);
+  assert.equal((await history(deferredTradeDates[0],String(daily.decision.revision),'2026-12-01')).code,409);
+  assert.equal(JSON.stringify(saved),beforeRead);assert.equal(reads,beforeProviders);
  }
  assert.equal(economics(decode(saved)),priorEconomics);
  console.log('PASS: dated 500-member off-cycle account, both provider sector labels, wrong sector and either held member, double collection, real mobile response negotiation; bytes '+bytes+' -> '+healthyBytes+'.');
