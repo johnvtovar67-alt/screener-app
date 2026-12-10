@@ -633,12 +633,15 @@ export default function Home(){
     // Candidate names affect transport coverage only. Continuations can include
     // the freshly read account without blocking initial market monitoring.
     let monitoringSymbols=(accountView?.decision?.stockScreen?.candidates||[]).map(row=>row.symbol);
-    const previewKey=localStorage.getItem(SYNC_KEY);
+    function savedSyncKey(){
+      try{return localStorage.getItem(SYNC_KEY);}catch{return null;}
+    }
+    const previewKey=savedSyncKey();
     let currentMarketPreview=false;
     const monitoring=t==="opportunities"?fetchScreen(t,verificationPass,{screenSymbols:()=>monitoringSymbols,isCurrent:()=>requestId===screenRequestId.current})
       .then(value=>{
         const meta=value.meta,review=meta?.marketReview;
-        if(previewKey&&requestId===screenRequestId.current&&localStorage.getItem(SYNC_KEY)===previewKey&&
+        if(previewKey&&requestId===screenRequestId.current&&savedSyncKey()===previewKey&&
            !meta?.clientSnapshotFallback&&review?.contract==='c1-partial-market-review-v1'&&review.executable===false&&
            review.sourceSessionDate===meta.productionPolicy?.sourceSessionDate&&review.sourceSessionDate===latestCompletedMarketSessionDay(new Date())){
           currentMarketPreview=true;setMarketPreview({key:previewKey,owner:requestId,review});
@@ -651,7 +654,7 @@ export default function Home(){
       try{account=await accountRequest;}catch(error){
         if(requestId!==screenRequestId.current||accountOwner!==accountRequestId.current)return;
         view.setErr(error.message);
-        if(error.code==='ACCOUNT_RESPONSE_TIMEOUT'&&previewKey&&localStorage.getItem(SYNC_KEY)===previewKey){
+        if(error.code==='ACCOUNT_RESPONSE_TIMEOUT'&&previewKey&&savedSyncKey()===previewKey){
           // A completed-close read has its own result. Never replay the live
           // opening, a trade submission or a cash update after a deadline.
           openingTimedOut=true;
