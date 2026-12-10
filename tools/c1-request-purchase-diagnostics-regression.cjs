@@ -85,7 +85,7 @@ function makeHarness({disabled=false,highVol=false,missing=false,stale=false,out
  const apiSource=fs.readFileSync(apiFile,'utf8').replace(/import\s*{([^}]+)}\s*from\s*['"]([^'"]+)['"];?/g,(_,spec,request)=>{
   const values=request==='@vercel/blob'?{get:never,put:never}:request.endsWith('c1DatedBookStore')?{readStoredC1DatedBook:never}:
    request.endsWith('c1HeldRankProvider')?{collectC1HeldRankReviews:never}:request.endsWith('c1AccountOpeningProvider')?{collectC1AccountOpening:never}:
-   request.endsWith('c1AccountExecutionView')?{prepareC1AccountExecution:prepare}:
+   request.endsWith('c1AccountExecutionView')?{prepareC1AccountExecution:prepare,readC1CompletedTradeSession:executionBox.readC1CompletedTradeSession}:
    request.endsWith('c1HoldingCoverage')?{collectC1HoldingCoverage:never,missingC1HoldingPrices:missingPrices}:request.startsWith('node:')?require(request):f.loader.load(request,apiFile);
   for(const name of spec.split(',').map(name=>name.trim())){assert.notEqual(values[name],undefined,'Missing API import '+name);apiImports[name]=values[name];}
   return '';
