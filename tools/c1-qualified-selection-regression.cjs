@@ -194,11 +194,23 @@ try{
 async function actualAccountFlow(){
  const vm=require('node:vm');
  const bridge={...loader.load('lib/v11ProductionPolicy.js'),...loader.load('lib/marketSession.js'),...loader.load('lib/c1DecisionSnapshot.js'),...loader.load('lib/c1QualifiedSelection.js'),...original,Date,process:{env:{VERCEL_ENV:'production'}},
+  c1MarketReviewFromSnapshot:loader.load('lib/c1PartialMarketReview.js').c1MarketReviewFromSnapshot,
   readStoredC1DatedBook:async()=>({record:{model:{sessions:f.sessions}},view:{model:null,recordHash:'synthetic-qualified'},path:'synthetic/index'})};
  vm.createContext(bridge);
  vm.runInContext(fs.readFileSync('lib/v11ProductionSnapshot.js','utf8').replace(/import\s+[\s\S]*?\s+from\s+["'][^"']+["'];/g,'').replace(/export /g,'')+'\nglobalThis.api={getV11ProductionSnapshot};',bridge);
  const productionBridge=await bridge.api.getV11ProductionSnapshot({now});
  eq(productionBridge.accountScreen,snapshot,'Actual hosted snapshot bridge exposes account candidates to provider acquisition');
+ eq(productionBridge.marketReview,null,'Earlier shortlists do not claim full-market ranking coverage');
+ const extraDates=['2026-11-10','2026-11-11','2026-11-12'];
+ const fullSessions=[...f.sessions,...extraDates.map(date=>JSON.parse(JSON.stringify(f.baseline).replaceAll(f.baseline.date,date)))];
+ bridge.readStoredC1DatedBook=async()=>({record:{model:{sessions:fullSessions}},view:{model:null,recordHash:'synthetic-full-universe'},path:'synthetic/index'});
+ const fullBridge=await bridge.api.getV11ProductionSnapshot({now:new Date('2026-11-13T15:50:00Z')});
+ const market=fullBridge.marketReview,fullScreen=fullBridge.accountScreen;
+ eq(market.sourceSessionDate,fullScreen.sourceSessionDate,'Independent market review uses the accepted ranking session');
+ eq(market.leaders,fullScreen.candidates.slice(0,6).map(row=>row.symbol),'Independent market view carries the same ranked leaders');
+ eq(market.evaluatedMembers,fullScreen.scan.sourceRows,'Independent market review retains the actual ranked count');
+ eq(Object.keys(market).sort(),['closes','contract','evaluatedMembers','executable','isolatedSymbols','leaders','sourceSessionDate'],'Public review contains only ranking and closing facts');
+ eq(market.executable,false,'Market evidence grants no trade instructions');
  eq(productionBridge.candidates.map(c=>c.symbol),symbols.slice(0,9),'Legacy snapshot scoring and authority remain unchanged');
  eq(productionBridge.activationAuthorized,false,'Candidate acquisition does not grant aggregate trading authority');
  const {createWorkflowFixture}=require('./fixtures/c1-trading-workflow.cjs');

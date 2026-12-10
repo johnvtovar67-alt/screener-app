@@ -89,6 +89,9 @@ function installResilientApiFetch(){
       if(isTop5&&hit&&age<TOP5_STALE_MS){emitFeedNotice("Live refresh failed. Showing a clearly paused prior snapshot for continuity; no fresh-capital action may use it.");return cachedResponse(hit);}
       if(response)return response;
       const timedOut=error?.name==="AbortError"||error?.name==="TimeoutError";
+      if(timedOut&&url.pathname==="/api/c1-account"){
+        const timeout=new Error("The live account review timed out.");timeout.code="ACCOUNT_RESPONSE_TIMEOUT";throw timeout;
+      }
       throw new Error(timedOut?"Live refresh timed out. The desktop app remains usable; try Reload again later.":`Live refresh failed${error?.message?`: ${error.message}`:"."}`);
     };
 

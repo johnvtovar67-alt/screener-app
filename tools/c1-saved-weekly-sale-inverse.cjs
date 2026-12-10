@@ -14,7 +14,11 @@ function undo(file,source,pin){
  assert.equal(blob(source),pin.beforeHash,file);
  return source;
 }
+function restoreDailyRefresh(file,source){
+ return undo(file,source,require('./fixtures/c1-daily-timeout-inverse.json')[file]);
+}
 function restoreMemberHistory(file,source){
+ source=restoreDailyRefresh(file,source);
  source=undo(file,source,require('./fixtures/c1-partial-account-facts-inverse.json')[file]);
  return undo(file,source,require('./fixtures/c1-member-history-isolation-inverse.json')[file]);
 }
@@ -25,4 +29,4 @@ function restore(file,source){
  source=undo(file,source,require('./fixtures/c1-r6-preopen-hardening-inverse.json')[file]);
  return undo(file,source,files[file]||require('./fixtures/c1-r6-exited-opening-inverse.json')[file]);
 }
-module.exports={restore,restoreOpeningTransport,restoreMemberHistory};
+module.exports={restore,restoreOpeningTransport,restoreMemberHistory,restoreDailyRefresh};

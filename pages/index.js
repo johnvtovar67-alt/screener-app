@@ -22,7 +22,7 @@ import {c1CoreHoldingsSignature,mergeC1AccountPortfolio,portfolioHoldings,initia
 import {C1_CORE_CASH_REVIEW_REASON} from "../lib/c1BrokerageCash";
 import C1BrokerageCash from '../components/C1BrokerageCash';
 import C1AccountOpportunities from "../components/C1AccountOpportunities";
-import C1AccountActivity from "../components/C1AccountActivity";
+import C1AccountActivity,{C1DeferredAccountActivity} from "../components/C1AccountActivity";
 import C1ReconciliationDetails from "../components/C1ReconciliationDetails";
 import {c1AccountPositionDecision} from "../lib/c1AccountDecision";
 import {c1PortfolioMomentumEvidence} from "../lib/c1MomentumEvidence";
@@ -38,7 +38,7 @@ import {portfolioDecision} from "../lib/expertDecision";
 import {factorFor,factorWeightsFor,signalPersistence,portfolioRiskSnapshot,portfolioCompositionSignature,c1DrawdownControl,swingTargetPct,capitalAllowance,portfolioContributionGate,capitalSignalEligible,rotationGate,swingTimeReview} from "../lib/portfolioGovernor";
 import {winnerTrimGate,recordWinnerTrim} from "../lib/winnerLifecycle";
 import {reunderwriteExistingPosition} from "../lib/positionReunderwrite";
-import {marketExecutionState} from "../lib/marketSession";
+import {latestCompletedMarketSessionDay,marketExecutionState} from "../lib/marketSession";
 import {cloneProjectedRisk,applyProjectedBuy as projectBuy,applyProjectedSale as projectSale,releaseExitRisk,wholeShareExecution} from "../lib/capitalSimulation";
 
 const KEY="stock_screener_portfolio_v1";
@@ -177,6 +177,7 @@ export default function Home(){
   const results=useMemo(()=>currentC1HoldingRows(portfolio,analyzedRows),[portfolio,analyzedRows]);
   const[holdingsComparison,setHoldingsComparison]=useState(null);
   const[accountResult,setAccountView]=useState(null),[accountAbsent,setAccountAbsent]=useState(false),[accountBusy,setAccountBusy]=useState(false),[accountError,setAccountError]=useState("");
+  const[marketPreview,setMarketPreview]=useState(null);
   const partialReview=accountResult?.partialMarketReview?accountResult:null;
   const accountView=partialReview?null:accountResult;
   const[accountResponseVerified,setAccountResponseVerified]=useState(false);
@@ -220,7 +221,11 @@ export default function Home(){
     const sharedCashOwner=sharedReview&&!syncDirty.current?coreCashEditOwner.current:undefined;
     let recovered=false;
     try{
-      const r=await fetch('/api/c1-account',{method:readOnly?'GET':'POST',headers:{authorization:`Bearer ${key}`,...(sharedReview?{'x-c1-account-tabs':'1','x-c1-opening-copies':'1'}:{}),...(readOnly?{}:{'content-type':'application/json'})},...(readOnly?{}:{body:JSON.stringify(body||{operation:'refresh-analysis'})}),cache:'no-store'}),d=await readC1AccountResponse(r,{stage:sharedReview?'opening-review':readOnly?'account-read':'account-refresh'});
+      const r=await fetch('/api/c1-account',{method:readOnly?'GET':'POST',headers:{authorization:`Bearer ${key}`,...(sharedReview?{'x-c1-account-tabs':'1','x-c1-opening-copies':'1','x-c1-defer-trade-history':'1'}:{}),...(readOnly?{}:{'content-type':'application/json'})},...(readOnly?{}:{body:JSON.stringify(body||{operation:'refresh-analysis'})}),cache:'no-store'});
+      if(sharedReview&&readOnly&&r.status===504){
+        const error=new Error('The live account review timed out.');error.code='ACCOUNT_RESPONSE_TIMEOUT';throw error;
+      }
+      const d=await readC1AccountResponse(r,{stage:sharedReview?'opening-review':readOnly?'account-read':'account-refresh'});
       if(requestId!==accountRequestId.current)return;
       if(!r.ok){
         if(readOnly&&r.status===503&&d.code==='PARTIAL_MARKET_REVIEW'&&d.partialMarketReview?.contract==='c1-partial-market-review-v1'&&d.partialMarketReview.executable===false){
@@ -262,7 +267,7 @@ export default function Home(){
     }catch(error){
       if(requestId!==accountRequestId.current)return;
       if(!recovered)observeStopOwnership(null);
-      publish({...(recovered?{}:{verified:false}),absent:false});throw error;
+      publish({...(recovered?{}:{verified:false,...(sharedReview&&readOnly&&error.code==='ACCOUNT_RESPONSE_TIMEOUT'?{view:null}:{})}),absent:false});throw error;
     }
   }
   async function prepareC1Execution(view,{publish=publishC1AccountState}={}){
@@ -509,7 +514,9 @@ export default function Home(){
   const[marketRadar,setMarketRadar]=useState([]),[feedHealth,setFeedHealth]=useState({status:"healthy",coverage:100,deferred:0}),[themeFeedHealth,setThemeFeedHealth]=useState({status:"healthy",coverage:100,deferred:0});
   const[marketScope,setMarketScope]=useState(null);
   const[syncKey,setSyncKey]=useState(""),[syncInput,setSyncInput]=useState(""),[syncStatus,setSyncStatus]=useState("");
-  const availableMarketReview=partialReview&&partialReview.key===syncKey?partialReview.partialMarketReview:null;
+  const datedPreview=!accountView&&!accountAbsent&&syncKey&&marketPreview?.key===syncKey&&
+    marketPreview.owner===screenRequestId.current&&marketPreview.review.sourceSessionDate===latestCompletedMarketSessionDay(new Date())?marketPreview.review:null;
+  const availableMarketReview=partialReview&&partialReview.key===syncKey&&partialReview.partialMarketReview.sourceSessionDate===latestCompletedMarketSessionDay(new Date())?partialReview.partialMarketReview:datedPreview;
   const[loading,setLoading]=useState(false),[reloading,setReloading]=useState(false),[checking,setChecking]=useState(false),[err,setErr]=useState("");
   const[ns,setNs]=useState(""),[nsh,setNsh]=useState(""),[nc,setNc]=useState(""),[nr,setNr]=useState("Swing"),[symbol,setSymbol]=useState(""),[snap,setSnap]=useState(null),[lastUpdated,setLastUpdated]=useState(null),[portfolioAnalyzedAt,setPortfolioAnalyzedAt]=useState(null),[analysisCapitalReady,setAnalysisCapitalReady]=useState(false);
   const[openedDate,setOpenedDate]=useState("");
@@ -612,7 +619,7 @@ export default function Home(){
       if(requestId===screenRequestId.current)view.setResults(prior=>holdings.map(p=>holdingQuoteRow(p,quoteRows.get(sym(p)),prior.find(row=>sym(row)===sym(p)))));
       return {holdings,quoteRows};
     })():null;
-    let openingReview=null,portfolioPrepared=false,account=null;
+    let openingReview=null,portfolioPrepared=false,account=null,openingTimedOut=false;
     let portfolioAttempted=false;
     async function preparePortfolio(account,screen,screenError=null){
       if(portfolioAttempted||t!=='opportunities'||account?.decision?.weeklyPolicy?.contract!=='c1-r6-feasible-weekly-retain-six-v1')return;
@@ -626,23 +633,51 @@ export default function Home(){
     // Candidate names affect transport coverage only. Continuations can include
     // the freshly read account without blocking initial market monitoring.
     let monitoringSymbols=(accountView?.decision?.stockScreen?.candidates||[]).map(row=>row.symbol);
+    const previewKey=localStorage.getItem(SYNC_KEY);
+    let currentMarketPreview=false;
     const monitoring=t==="opportunities"?fetchScreen(t,verificationPass,{screenSymbols:()=>monitoringSymbols,isCurrent:()=>requestId===screenRequestId.current})
-      .then(value=>({value}),error=>({error})):null;
+      .then(value=>{
+        const meta=value.meta,review=meta?.marketReview;
+        if(previewKey&&requestId===screenRequestId.current&&localStorage.getItem(SYNC_KEY)===previewKey&&
+           !meta?.clientSnapshotFallback&&review?.contract==='c1-partial-market-review-v1'&&review.executable===false&&
+           review.sourceSessionDate===meta.productionPolicy?.sourceSessionDate&&review.sourceSessionDate===latestCompletedMarketSessionDay(new Date())){
+          currentMarketPreview=true;setMarketPreview({key:previewKey,owner:requestId,review});
+        }
+        return {value};
+      },error=>({error})):null;
     try{
       const accountRequest=t==="opportunities"?refreshC1Account(null,{sharedReview:true,publish:accountPublish,publishPortfolio:portfolioPublish}):null;
       if(t==="opportunities")accountOwner=accountRequestId.current;
-      try{account=await accountRequest;}catch(error){if(requestId!==screenRequestId.current)return;view.setErr(error.message);}
+      try{account=await accountRequest;}catch(error){
+        if(requestId!==screenRequestId.current||accountOwner!==accountRequestId.current)return;
+        view.setErr(error.message);
+        if(error.code==='ACCOUNT_RESPONSE_TIMEOUT'&&previewKey&&localStorage.getItem(SYNC_KEY)===previewKey){
+          // A completed-close read has its own result. Never replay the live
+          // opening, a trade submission or a cash update after a deadline.
+          openingTimedOut=true;
+          const closingRead=refreshC1Account(null,{publish:accountPublish,publishPortfolio:portfolioPublish});
+          accountOwner=accountRequestId.current;
+          try{
+            const closing=await closingRead;
+            if(closing?.decision&&requestId===screenRequestId.current&&accountOwner===accountRequestId.current){
+              const reason='The live opening review timed out. Showing the saved portfolio at the completed close.';
+              account=inheritC1JourneyReceipt({...closing,openingError:reason},closing);
+              accountPublish({view:account});view.setErr(reason);
+            }
+          }catch{/* The independently dated market review remains available. */}
+        }
+      }
       if(account)monitoringSymbols=(account.decision?.stockScreen?.candidates||[]).map(row=>row.symbol);
       if(requestId!==screenRequestId.current)return;
       // The inherited-position input refresh is still required when that
       // portfolio has legacy rank evidence to collect.
-      if(account?.decision?.weeklyPolicy?.contract==='c1-r6-feasible-weekly-retain-six-v1'&&account.decision.positions.some(position=>position.inheritedRiskOnly&&!position.holdingRank)){
+      if(!openingTimedOut&&account?.decision?.weeklyPolicy?.contract==='c1-r6-feasible-weekly-retain-six-v1'&&account.decision.positions.some(position=>position.inheritedRiskOnly&&!position.holdingRank)){
         const supplement=refreshC1Account({operation:'refresh-account-inputs'},{publish:accountPublish,publishPortfolio:portfolioPublish});
         accountOwner=accountRequestId.current;
         account=await supplement;
         if(requestId!==screenRequestId.current)return;
       }
-      if(account&&!account.sharedTabOpening)openingReview=prepareC1Execution(account,{publish:accountPublish});
+      if(account&&!account.sharedTabOpening&&!openingTimedOut)openingReview=prepareC1Execution(account,{publish:accountPublish});
       const screenSymbols=(account?.decision?.stockScreen?.candidates||[]).map(c=>c.symbol);
       const observed=monitoring?await monitoring:null;if(observed?.error)throw observed.error;
       let d=observed?observed.value:await fetchScreen(t,verificationPass,{screenSymbols,isCurrent:()=>requestId===screenRequestId.current&&(accountOwner===null||accountOwner===accountRequestId.current)});
@@ -654,7 +689,7 @@ export default function Home(){
       if(t==="opportunities"){if(!portfolioPrepared)view.setStocks(d.stocks||[]);view.setFeedHealth(health);view.setMarketScope(d.meta||null);view.setMarketRadar((d.meta?.marketCycleRadar?.length?d.meta.marketCycleRadar:(d.themeLeadership||[])).slice(0,6));}else{view.setThemeStocks(d.stocks||[]);view.setThemeFeedHealth(health);}
       const asOf=new Date(d.meta?.snapshotAsOf||Date.now());view.setLastUpdated(Number.isFinite(asOf.getTime())?asOf:new Date());
     }catch(e){if(requestId!==screenRequestId.current)return;await preparePortfolio(account,null,e);view.setErr(e.message);if(t==="opportunities"){view.setStocks(pausePriorRows);view.setFeedHealth(h=>({...h,status:"unavailable"}));}else{view.setThemeStocks(pausePriorRows);view.setThemeFeedHealth(h=>({...h,status:"unavailable"}));}}
-    finally{await Promise.allSettled([holdingQuotes,openingReview]);const remaining=650-(Date.now()-started);if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));if(requestId===screenRequestId.current){const published=frame.publish();setReloading(false);if(published){setApplicationRefreshAt(new Date());if(portfolioPrepared){
+    finally{await Promise.allSettled([holdingQuotes,openingReview]);const remaining=650-(Date.now()-started);if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));if(requestId===screenRequestId.current){const published=frame.publish();setReloading(false);if(published){setApplicationRefreshAt(new Date());if(currentMarketPreview&&!account)openedTabs.current.add('portfolio');if(portfolioPrepared){
           openedTabs.current.add('portfolio');
           if(Number.isFinite(startedAt))requestAnimationFrame(()=>requestAnimationFrame(()=>{
             if(requestId===screenRequestId.current&&accountOwner===accountRequestId.current)setSharedLoadSeconds(Math.round((performance.now()-startedAt)/1000));
@@ -877,7 +912,13 @@ export default function Home(){
     openedTabs.current.add('portfolio');
     return portfolio.length>0?analyze():undefined;
   }if(nextTab==="themes")return load(selectedTheme,0);}
-  async function handleReload(){const startedAt=performance.now();setSharedLoadSeconds(null);const requestId=++screenRequestId.current,refreshedPortfolio=await refreshEnteredPortfolio();if(requestId!==screenRequestId.current)return;if(tab==="account-tools"){setReloading(false);setLoading(false);return recoverC1Account();}if(tab==="portfolio")return analyze(refreshedPortfolio||portfolio,{forceQuotes:true});if(tab==="single"){setReloading(false);setLoading(false);return check();}manualVerificationPass.current=Math.min(20,manualVerificationPass.current+1);return tab==="themes"?load(selectedTheme,manualVerificationPass.current):loadAccountTabs(manualVerificationPass.current,refreshedPortfolio||portfolio,startedAt);}
+  async function handleReload(){const startedAt=performance.now();setSharedLoadSeconds(null);const requestId=++screenRequestId.current,refreshedPortfolio=await refreshEnteredPortfolio();if(requestId!==screenRequestId.current)return;if(tab==="account-tools"){setReloading(false);setLoading(false);return recoverC1Account();}if(tab==="portfolio"){
+    if(availableMarketReview||accountView?.decision?.weeklyPolicy?.contract==='c1-r6-feasible-weekly-retain-six-v1'){
+      manualVerificationPass.current=Math.min(20,manualVerificationPass.current+1);
+      return loadAccountTabs(manualVerificationPass.current,refreshedPortfolio||portfolio,startedAt);
+    }
+    return analyze(refreshedPortfolio||portfolio,{forceQuotes:true});
+  }if(tab==="single"){setReloading(false);setLoading(false);return check();}manualVerificationPass.current=Math.min(20,manualVerificationPass.current+1);return tab==="themes"?load(selectedTheme,manualVerificationPass.current):loadAccountTabs(manualVerificationPass.current,refreshedPortfolio||portfolio,startedAt);}
 
   const portfolioValueForCards=useMemo(()=>results.length?results.reduce((a,r)=>a+(+r.value||0),0):portfolio.reduce((a,p)=>a+(+p.shares||0)*(+p.avgCost||0),0),[results,portfolio]);
   const resultForCards=useMemo(()=>new Map(results.map(r=>[sym(r),r])),[results]);
@@ -1150,6 +1191,7 @@ export default function Home(){
       {accountView&&<C1AccountDifferences decision={accountView.decision} portfolio={portfolio} onCorrectDate={correctEnteredC1Date} busy={accountBusy}/>}
       {syncStatus.startsWith('Sync conflict:')&&<section className="card"><h3>Portfolio sync conflict</h3><p>Another device saved changes. Load that saved portfolio before reapplying any local edit. A copy of your current local entries is retained on this device.</p><button onClick={()=>pullCloudPortfolio(syncKey)}>Load saved portfolio</button></section>}
       {accountView?.pendingSession&&tab==='account-tools'&&<details open><summary>Record completed trades — {accountView.pendingSession.date}</summary><C1AccountActivity key={accountView.pendingSession.date} pending={accountView.pendingSession} pendingSessions={accountView.pendingSessions} onSave={saveC1Activity} busy={accountBusy}/></details>}
+      {tab==='account-tools'&&accountView?.deferredTradeDates?.length>0&&<C1DeferredAccountActivity key={[accountRequestId.current,accountView.decision.revision,accountView.decision.sourceSessionDate].join('/')} dates={accountView.deferredTradeDates} accountKey={syncKey} revision={accountView.decision.revision} source={accountView.decision.sourceSessionDate} onSave={saveC1Activity} busy={accountBusy}/>}
       {!accountView&&err&&<C1ReconciliationDetails portfolio={portfolio} capitalStorageKey={C1_DRAWDOWN_KEY}/>}
       {!accountView&&!accountAbsent&&syncKey&&<section className="card" aria-label="Saved C1 account status"><h3>Saved C1 account temporarily unavailable</h3><p>The saved account was not removed. Retry loading it; do not create another account.</p><button disabled={accountBusy||loading||reloading} onClick={recoverC1Account}>{accountBusy?'Loading saved account…':'Retry saved account'}</button></section>}
       {!accountView&&accountAbsent&&<section className="card" aria-label="Initial C1 strategy funding"><h3>Initial C1 strategy cash</h3><p>Initial strategy cash: {money(initialC1StrategyCash(portfolio))}. Enter the cash assigned to C1 before starting the account. After it starts, enter actual Schwab cash separately in My Portfolio.</p><form className="inputs" onSubmit={saveInitialC1StrategyCash}><input aria-label="Initial C1 strategy cash" type="number" min="0" step="0.01" value={initialStrategyCashInput} onChange={event=>setInitialStrategyCashInput(event.target.value)}/><button disabled={accountBusy||loading} type="submit">Save initial C1 strategy cash</button></form></section>}
