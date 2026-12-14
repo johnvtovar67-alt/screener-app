@@ -1,0 +1,86 @@
+{
+  "lib/c1EntryQualificationMemo.js": {
+    "beforeHash": "c43b2c884a6063164f017c4d57f584552434bb1f",
+    "afterHash": "df431be198f82bcdbb3438e1163afc4d4832dd76",
+    "chunks": [
+      {
+        "before": "// Request-local reuse of the literal native hard-entry predicate only.",
+        "after": "// Request-local source facts only. Never share account or execution results."
+      },
+      {
+        "before": " const empty=Object.freeze([]);rankArrays.add(empty);",
+        "after": " const empty=Object.freeze([]);rankArrays.add(empty);\n const poolIdentity=new WeakMap(),qualifiedWindows=new WeakMap(),priceIndexes=new WeakMap();\n function copiedPool(saved){\n  const copy=saved.slice();poolIdentity.set(copy,saved);return copy;\n }"
+      },
+      {
+        "before": "  sourceRankContext(session,config,build){",
+        "after": "  // The registered expanded pool already deduplicates by normalized symbol.\n  // Its order, last-source precedence and the literal hard predicate are fixed.\n  sourceEntries(session,config,build,symbol){\n   if(config?.researchSignalSource!=='price-only'||config.selectionMode!=='ranked'||\n      config.minimumQualifiedSessions!==1||Array.isArray(config.rankedTargetWeights))return null;\n   const source=sourceRank(session,config);if(!source)return null;\n   if(!source.entries){\n    const entries=build(),bySymbol=new Map(entries.map(row=>[symbol(row),row]));\n    if(bySymbol.size!==entries.length||bySymbol.has(''))return null;\n    source.entries=Object.freeze(entries.slice());\n    source.signal=s=>bySymbol.get(s);\n   }\n   return {entries:source.entries.slice(),get:source.signal};\n  },\n  // Price rows remain the original objects. Only a frozen dense array with\n  // frozen own string symbols has a stable lookup. Keep the last duplicate,\n  // matching priceMap; the separate uniqueness and evidence checks still run.\n  sourcePrices(session,build){\n   if(!plain(session)||!ownData(session,'prices'))return build();\n   const rows=session.prices;\n   if(!Array.isArray(rows)||!Object.isFrozen(rows))return build();\n   if(!priceIndexes.has(rows)){\n    const safe=safeArray(rows)&&rows.every(row=>plain(row)&&Object.isFrozen(row)&&\n     ownData(row,'symbol')&&typeof row.symbol==='string'&&row.symbol.length>0);\n    if(!safe)priceIndexes.set(rows,null);\n    else {const index=build();priceIndexes.set(rows,key=>index.get(key));}\n   }\n   const lookup=priceIndexes.get(rows);\n   return lookup?{get:lookup}:build();\n  },\n  // Cache only the result of the pure six-close evidence filter. The same\n  // sorted pool and the exact six audited session identities are required.\n  // A different/revised history, sparse window or accessor uses its own gate.\n  sourceQualified(pool,history,index,date,build,check){\n   const original=poolIdentity.get(pool);\n   if(!original||typeof check!=='function'||!Object.isFrozen(history)||!Number.isSafeInteger(index)||index<5||\n      history[index]?.date!==date||original.length!==pool.length||\n      !original.every((row,i)=>pool[i]===row))return build();\n   let known=qualifiedWindows.get(original);\n   if(known){\n    if(known.date===date&&known.check===check&&known.last===history[index]&&check(history,index))return known.rows.slice();\n    return build();\n   }\n   if(!check(history,index))return build();\n   const value=build();\n   qualifiedWindows.set(original,{check,date,last:history[index],rows:Object.freeze(value.slice())});\n   return value;\n  },\n  sourceRankContext(session,config,build){"
+      },
+      {
+        "before": "sourceRankCounts.poolHits++;return source.pools.get(key).slice();",
+        "after": "sourceRankCounts.poolHits++;return copiedPool(source.pools.get(key));"
+      },
+      {
+        "before": "if(source.pools.size<4)source.pools.set(key,Object.freeze(value.slice()));return value;",
+        "after": "if(source.pools.size<4){const saved=Object.freeze(value.slice());source.pools.set(key,saved);poolIdentity.set(value,saved);}return value;"
+      }
+    ]
+  },
+  "lib/c1R6NativeSimulator.js": {
+    "beforeHash": "8677cd24547732d2262427ddbe3257bd67709b87",
+    "afterHash": "eb9bf57692b4ee2e22da37ecc4d5e19d778aa307",
+    "chunks": [
+      {
+        "before": "  const qualifiedReview=createC1QualifiedMomentumReview(recentHistory);",
+        "after": "  const qualifiedReview=createC1QualifiedMomentumReview(recentHistory);\n  const sourceMemo=liveRecentMomentum&&currentC1WeeklyContext()?.entryQualificationMemo;\n  const reviewDates=sourceMemo&&new Map(recentHistory.map((row,i)=>[row.date,i]));"
+      },
+      {
+        "before": "    const prices = priceMap(session);",
+        "after": "    const prices = sourceMemo?sourceMemo.sourcePrices(session,()=>priceMap(session)):priceMap(session);"
+      },
+      {
+        "before": "    const entrySignals = entrySignalPool(session, config);\n    if (expandedResearchSource(config))\n      updateResearchPersistence(researchPersistence, entrySignals, config);",
+        "after": "    const daySource=sourceMemo&&sourceMemo.sourceEntries(session,config,()=>entrySignalPool(session,config),symbolOf);\n    const entrySignals = daySource?daySource.entries:entrySignalPool(session, config);\n    // With a one-session minimum and a deduplicated expanded pool,\n    // today's literal hard pass is equivalent to a positive current streak.\n    if (expandedResearchSource(config)) {\n      if(!daySource)updateResearchPersistence(researchPersistence, entrySignals, config);\n    }"
+      },
+      {
+        "before": "      const signalMap = new Map(",
+        "after": "      const signalMap = daySource&&!session.accountHoldingSignals?daySource:new Map("
+      },
+      {
+        "before": "      const qualifiedPool=qualifiedSelection?c1MomentumQualifiedPool(rankedPool,signal=>qualifiedReview(session.date,symbolOf(signal)),session.date):rankedPool;",
+        "after": "      const qualify=()=>c1MomentumQualifiedPool(rankedPool,signal=>qualifiedReview(session.date,symbolOf(signal)),session.date);\n      const qualifiedPool=!qualifiedSelection?rankedPool:daySource?\n        sourceMemo.sourceQualified(rankedPool,recentHistory,reviewDates.get(session.date),session.date,qualify,currentC1WeeklyContext()?.completedMomentumIndex):qualify();"
+      },
+      {
+        "before": "      const rankedEligibleSignals = rankedSelection\n        ? rankRebalance\n          ? rankedPool.filter(eligibleForRankedEntry)",
+        "after": "      // rankedPool is already hard-qualified, in original full rank order.\n      // Always apply account, allocation and cooldown restrictions afresh.\n      const availableToday=signal=>{\n        const symbol=symbolOf(signal);\n        return !allocationBlocked.has(symbol)&&!blockedAccountStock(session,symbol)&&\n          sessionIndex>number(cooldownThrough.get(symbol),-1);\n      };\n      const rankedEligibleSignals = rankedSelection\n        ? rankRebalance\n          ? rankedPool.filter(daySource?availableToday:eligibleForRankedEntry)"
+      },
+      {
+        "before": "      const rankedTargetIndexBySymbol = new Map(",
+        "after": "      const rankedTargetIndexBySymbol = daySource?null:new Map("
+      }
+    ]
+  },
+  "tools/generate-c1-r6-native.cjs": {
+    "beforeHash": "472d0293aea8df3448a740afbca16933807bbddc",
+    "afterHash": "fc80efd7f4f5d83dbd48e758344a8e888d393b40",
+    "chunks": [
+      {
+        "before": "  const configEnd=text.indexOf(",
+        "after": "  once(\"  const qualifiedReview=createC1QualifiedMomentumReview(recentHistory);\",\"  const qualifiedReview=createC1QualifiedMomentumReview(recentHistory);\\n  const sourceMemo=liveRecentMomentum&&currentC1WeeklyContext()?.entryQualificationMemo;\\n  const reviewDates=sourceMemo&&new Map(recentHistory.map((row,i)=>[row.date,i]));\");\n  once(\"    const prices = priceMap(session);\",\"    const prices = sourceMemo?sourceMemo.sourcePrices(session,()=>priceMap(session)):priceMap(session);\");\n  once(\"    const entrySignals = entrySignalPool(session, config);\\n    if (expandedResearchSource(config))\\n      updateResearchPersistence(researchPersistence, entrySignals, config);\",\"    const daySource=sourceMemo&&sourceMemo.sourceEntries(session,config,()=>entrySignalPool(session,config),symbolOf);\\n    const entrySignals = daySource?daySource.entries:entrySignalPool(session, config);\\n    // With a one-session minimum and a deduplicated expanded pool,\\n    // today's literal hard pass is equivalent to a positive current streak.\\n    if (expandedResearchSource(config)) {\\n      if(!daySource)updateResearchPersistence(researchPersistence, entrySignals, config);\\n    }\");\n  once(\"      const signalMap = new Map(\",\"      const signalMap = daySource&&!session.accountHoldingSignals?daySource:new Map(\");\n  once(\"      const qualifiedPool=qualifiedSelection?c1MomentumQualifiedPool(rankedPool,signal=>qualifiedReview(session.date,symbolOf(signal)),session.date):rankedPool;\",\"      const qualify=()=>c1MomentumQualifiedPool(rankedPool,signal=>qualifiedReview(session.date,symbolOf(signal)),session.date);\\n      const qualifiedPool=!qualifiedSelection?rankedPool:daySource?\\n        sourceMemo.sourceQualified(rankedPool,recentHistory,reviewDates.get(session.date),session.date,qualify,currentC1WeeklyContext()?.completedMomentumIndex):qualify();\");\n  once(\"      const rankedEligibleSignals = rankedSelection\\n        ? rankRebalance\\n          ? rankedPool.filter(eligibleForRankedEntry)\",\"      // rankedPool is already hard-qualified, in original full rank order.\\n      // Always apply account, allocation and cooldown restrictions afresh.\\n      const availableToday=signal=>{\\n        const symbol=symbolOf(signal);\\n        return !allocationBlocked.has(symbol)&&!blockedAccountStock(session,symbol)&&\\n          sessionIndex>number(cooldownThrough.get(symbol),-1);\\n      };\\n      const rankedEligibleSignals = rankedSelection\\n        ? rankRebalance\\n          ? rankedPool.filter(daySource?availableToday:eligibleForRankedEntry)\");\n  once(\"      const rankedTargetIndexBySymbol = new Map(\",\"      const rankedTargetIndexBySymbol = daySource?null:new Map(\");\n  const configEnd=text.indexOf("
+      }
+    ]
+  },
+  "lib/c1OpeningPriceReview.js": {
+    "beforeHash": "f0dcc43417a7edf39c76be31af274400b08b3d1d",
+    "afterHash": "53d0481409c99d580fd9fe6df58732d277050890",
+    "chunks": [
+      {
+        "before": "import {verifiedC1OpeningPriceBasis} from './c1OpeningPriceBasis';",
+        "after": "import {verifiedC1OpeningPriceBasis} from './c1OpeningPriceBasis';\nimport {currentC1WeeklyContext} from './c1WeeklyDispatch';"
+      },
+      {
+        "before": " const revised=JSON.parse(JSON.stringify(sessions)),latest=revised.at(-1);",
+        "after": " // The overlay edits only the last day. Keep sealed earlier market inputs\n // by exact request identity so their audited source indexes still apply.\n // Always copy the edited day, unsealed history and any account supplements.\n const accepted=currentC1WeeklyContext()?.book?.model?.sessions;\n const revised=accepted?sessions.map((row,i)=>i<sessions.length-1&&Object.isFrozen(row)&&accepted.includes(row)\n  ?row:JSON.parse(JSON.stringify(row))):JSON.parse(JSON.stringify(sessions));\n const latest=revised.at(-1);"
+      }
+    ]
+  }
+}

@@ -15,6 +15,7 @@ function undo(file,source,pin){
  return source;
 }
 function restoreDailyRefresh(file,source){
+ source=undo(file,source,require('./fixtures/c1-r6-source-work-inverse.json')[file]);
  source=undo(file,source,require('./fixtures/c1-r6-protective-opening-inverse.json')[file]);
  source=undo(file,source,require('./fixtures/c1-dec14-trade-save-inverse.json')[file]);
  return undo(file,source,require('./fixtures/c1-daily-timeout-inverse.json')[file]);
