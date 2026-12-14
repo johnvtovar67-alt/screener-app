@@ -9,7 +9,13 @@ assert.deepEqual(Object.keys(fixture.files),['lib/c1BrokerStatementReview.js','l
 assert.equal(Object.keys(fixture.preservedFixtures).length,97);
 for(const [file,pin]of Object.entries(fixture.preservedFixtures))assert.equal(sha(fs.readFileSync(file)),pin,'Published fixture unchanged: '+file);
 for(const [file,patch]of Object.entries(fixture.files)){
- const current=fs.readFileSync(file,'utf8'),prior=inverse.restore(file,current);
+ const raw=fs.readFileSync(file,'utf8');
+ // Check the exact current importer first. Recover only its reviewed label
+ // change for this historical comparison. The prior hashes remain mandatory.
+ const parser=file==='lib/c1BrokerStatementReview.js';
+ if(parser)assert.equal(inverse.blob(raw),'7415f3c2e6fffa966d3a0dacf82a4cd197f3512a');
+ const current=parser?require('./c1-saved-weekly-sale-inverse.cjs').restoreDailyRefresh(file,raw):raw;
+ const prior=inverse.restore(file,current);
  assert.equal(inverse.blob(current),patch.afterHash);assert.equal(inverse.blob(prior),patch.beforeHash);
  assert.equal(inverse.restore(file,prior),prior);
  const unknown=current+'\n// unreviewed source\n';assert.equal(inverse.restore(file,unknown),unknown);
