@@ -55,6 +55,31 @@ const mutable={prices:[{symbol:'AAA'}]};
 let builds=0;
 const mutableLookup=()=>memo.sourcePrices(mutable,()=>{builds++;return new Map(mutable.prices.map(row=>[symbol(row),row]));});
 mutableLookup();mutable.prices[0].symbol='BBB';assert(mutableLookup().get('BBB'));assert.equal(builds,2);
+
+// A private supplemental row must be evaluated on its own merits, and a
+// second pass can reuse only its own fully audited six-session window.
+memoWindow();
+function memoWindow(){
+ const m=createC1EntryQualificationMemo(),config=cfg();
+ m.register(config,sessions);
+ const history=Object.freeze(sessions.map((s,i)=>i===3?{...s,prices:[{symbol:'AAA',date:s.date,adjusted:true,close:77}]}:s));
+ let calls=0;
+ const apply=h=>{
+  const list=m.sourceRankedPool(last,config,new Set(['SCHW']),()=>[last.signals[0]]);
+  return m.sourceQualified(list,h,5,last.date,()=>{calls++;return h[3]===sessions[3]?[]:list;},check);
+ };
+ assert.equal(apply(sessions).length,0);
+ assert.equal(apply(history).length,1);
+ assert.equal(apply(history).length,1);
+ assert.equal(apply(sessions).length,0);
+ assert.equal(calls,2);
+ const dynamic=history.slice();
+ let value=55;
+ dynamic[3]={...history[3],prices:[{symbol:'AAA',date:dates[3],adjusted:true,get close(){return value;}}]};
+ Object.freeze(dynamic);
+ apply(dynamic);value=81;apply(dynamic);
+ assert.equal(calls,4,'Accessor-backed history must always take the literal path');
+}
 const dispatch=loader.load('lib/c1WeeklyDispatch.js');
 const {c1OpeningRevisionSources}=loader.load('lib/c1OpeningPriceReview.js');
 const ctx=dispatch.registerC1WeeklyContext({book:{model:{sessions}}});
