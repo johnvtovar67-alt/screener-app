@@ -1,0 +1,30 @@
+{
+  "lib/c1WeeklyPolicy.js": {
+    "beforeHash": "1a90121448b27e1cfc13c6d459db6a737cad015b",
+    "afterHash": "d1a80e5b713d8d5442333d8074fc1a06063caaee",
+    "chunks": [
+      {
+        "before": "export function c1R6ScheduledF(date){return isUsMarketSessionDay(date)&&date>=C1_R6_PHASE_ANCHOR&&c1R6SourceIndex(date)%5===0;}",
+        "after": "// One owner-approved extra review. The regular phase and index are unchanged.\n// The existing next-session rule binds this close to December 15 only.\nexport const C1_R6_EXTRA_CLOSE='2026-12-14';\nexport function c1R6ScheduledF(date){\n return isUsMarketSessionDay(date)&&date>=C1_R6_PHASE_ANCHOR&&(date===C1_R6_EXTRA_CLOSE||c1R6SourceIndex(date)%5===0);\n}"
+      }
+    ]
+  },
+  "lib/c1WeeklyEngine.js": {
+    "beforeHash": "4ed990bd73ef79256f4075a48e53a86f99d8d2aa",
+    "afterHash": "f9b0e2a35a4c3185444dd8101bb2eeb25f8696c0",
+    "chunks": [
+      {
+        "before": "import {C1_R6_ENGINE,c1R6Activation,c1R6ScheduledF,c1R6SourceIndex,C1_R6_REFERENCE_COST} from './c1WeeklyPolicy';",
+        "after": "import {C1_R6_ENGINE,C1_R6_EXTRA_CLOSE,c1R6Activation,c1R6ScheduledF,c1R6SourceIndex,C1_R6_REFERENCE_COST} from './c1WeeklyPolicy';\nimport {c1AccountCashAvailability} from './c1BrokerageCash';"
+      },
+      {
+        "before": "import {c1CashAccountingDatedEconomicPrefix,reconcileC1FinancialCurrentBooks} from './c1CashAccounting';",
+        "after": "import {c1CashAccountingDatedEconomicPrefix,reconcileC1FinancialCurrentBooks,reconcileC1FinancialIntraday} from './c1CashAccounting';"
+      },
+      {
+        "before": "  if(date<activation.sourceDate||!context.isScheduled(date)||!views.features.has(date)||researchFullWeeklyGetFSeal(date))return continued;",
+        "after": "  if(date<activation.sourceDate||!context.isScheduled(date)||!views.features.has(date)||researchFullWeeklyGetFSeal(date))return continued;\n  // Never originate a missed extra review on a later session. A prior seal\n  // is immutable and remains available to the ordinary historical replay.\n  if(date===C1_R6_EXTRA_CLOSE){\n   if(context.completedSourceDate!==date||latestCompletedMarketSessionDay(now)!==date||latestCompletedMarketSessionDay(clock())!==date)return continued;\n   // A new statement correction changes the dated ledger identity. Do not\n   // freeze it while this account still fails the existing cash comparison.\n   // Tuesday's confirmed fills affect the comparison only, never F holdings.\n   if(input.cashAccounting){\n    const activity=context.account.intradayActivity,options={completedContinued:continued,cashAccounting:input.cashAccounting,now};\n    const current=activity&&activity.date>date?reconcileC1FinancialIntraday({...options,activity,effectiveOpeningBooks:continued.books,\n     originalResult:r1_reconcileC1ActualAccountFills({plan:activity.plan,fills:activity.fills,observedAt:now.toISOString()})}):reconcileC1FinancialCurrentBooks(options);\n    const {brokerageCash}=c1AccountCashAvailability({account:context.account,strategyCash:current.actualCash,now});\n    if(!Number.isFinite(current.actualCash)||!Number.isFinite(brokerageCash)||Math.abs(current.actualCash-brokerageCash)>5)return continued;\n   }\n  }"
+      }
+    ]
+  }
+}
