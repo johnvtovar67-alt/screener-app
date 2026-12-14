@@ -233,11 +233,15 @@ export default function Home(){
         if(r.status===409&&!readOnly&&body?.operation!=='update-brokerage-cash'){
           const latest=await fetch('/api/c1-account',{method:'GET',headers:{authorization:`Bearer ${key}`},cache:'no-store'}),view=await readC1AccountResponse(latest,{stage:'conflict-recovery'});
           if(requestId!==accountRequestId.current)return;
-          if(latest.ok){observeStopOwnership(view.decision);bindC1JourneyReceipt(view,latest);publish({view,absent:false,verified:true});recovered=true;}
+          if(latest.ok){
+            observeStopOwnership(view.decision);bindC1JourneyReceipt(view,latest);publish({view,absent:false,verified:true});recovered=true;
+            if(body?.operation==='record-intraday'&&key===localStorage.getItem(SYNC_KEY)&&
+              view.intradaySession?.tickets?.some(row=>row.id===body.ticket.id&&JSON.stringify(row)===JSON.stringify(body.ticket)))return view;
+          }
         }
         if(r.status===404&&!body){observeStopOwnership(null);publish({view:null,absent:true,verified:false});return null;}
         if([401,403].includes(r.status)){observeStopOwnership(null);publish({view:null,absent:false,verified:false});}
-        const failure=new Error(recovered?'Your saved account was reloaded. Please retry the change.':r.status===409&&body?.operation==='update-brokerage-cash'?'The saved account changed. Reload before updating brokerage cash.':d.error||"C1 account refresh failed.");
+        const failure=new Error(recovered&&body?.operation==='record-intraday'?'The saved account changed. Check Saved completed trades before trying again.':recovered?'Your saved account was reloaded. Please retry the change.':r.status===409&&body?.operation==='update-brokerage-cash'?'The saved account changed. Reload before updating brokerage cash.':d.error||"C1 account refresh failed.");
         failure.uncertainTradeWrite=r.status>=500&&body?.operation==='record-intraday';throw failure;
       }
       observeStopOwnership(d.decision);
@@ -277,7 +281,7 @@ export default function Home(){
     const screenOwner=screenRequestId.current;
     const isCurrent=()=>requestId===accountRequestId.current&&screenOwner===screenRequestId.current&&localStorage.getItem(SYNC_KEY)===key;
     try{
-      const {response:r,execution}=await readC1OpeningReview(key,isCurrent,fetch);
+      const {response:r,execution}=await readC1OpeningReview(key,isCurrent,fetch,{deferTradeHistory:true});
       if(!isCurrent())return;
       if(!r.ok)throw new Error(execution.error||'Opening checks unavailable.');
       const completedDecision=execution.actionVersion?execution.completedDecision:execution.decision;
@@ -346,7 +350,7 @@ export default function Home(){
     return {key:localStorage.getItem(SYNC_KEY),signature:localStorage.getItem(KEY)||'[]',revision:syncRevision.current};
   }
 
-  async function syncC1RecordedPortfolio(decision,input,accountOwner,afterSync){
+  async function syncC1RecordedPortfolio(decision,input,accountOwner,refreshAnalysis=true){
     const queue=syncQueue.current;
     await queue;
     const isCurrent=()=>input.key&&input.key===localStorage.getItem(SYNC_KEY)&&accountOwner===accountRequestId.current;
@@ -373,8 +377,7 @@ export default function Home(){
     localStorage.setItem(KEY,updatedSignature);setPortfolio(updated);setResults([]);setAnalysisCapitalReady(false);
     const synced=await pushCloudPortfolio(updated,input.key,revision.c1ControlState,{revision,isCurrent});
     if(synced&&isCurrent()&&localStorage.getItem(KEY)===updatedSignature){
-      if(afterSync)afterSync(updated);
-      else await analyze(updated);
+      if(refreshAnalysis)await analyze(updated);
     }
     return synced;
   }
@@ -392,34 +395,26 @@ export default function Home(){
     setAccountBusy(true);setErr('');
     try{
       const input=captureC1PortfolioInput(),plannedSale=ticket.side==='sell'&&ticket.saleSelection?.kind==='planned';
-      const request=refreshC1Account({operation:'record-intraday',ticket,expectedRevision,...(plannedSale?{preferSaleReceipt:true}:{})});
+      const request=refreshC1Account({operation:'record-intraday',ticket,expectedRevision,preferTradeReceipt:true,...(plannedSale?{preferSaleReceipt:true}:{})});
       let accountOwner=accountRequestId.current,d;
       try{d=await request;}catch(error){
         // An interrupted reply can follow a committed write. Only read the
         // same account and accept its exact ticket. Never replay the POST.
         const uncertain=error.uncertainTradeWrite||error.code==='FINANCIAL_REQUEST_UNCONFIRMED'||error.name==='TypeError'||String(error.code||'').startsWith('ACCOUNT_RESPONSE_');
-        if(!plannedSale||!uncertain||accountOwner!==accountRequestId.current||input.key!==localStorage.getItem(SYNC_KEY))throw error;
+        if(!uncertain||accountOwner!==accountRequestId.current||input.key!==localStorage.getItem(SYNC_KEY))throw error;
         const read=refreshC1Account();accountOwner=accountRequestId.current;
         d=await read;
-        if(!d?.intradaySession?.tickets.some(row=>row.id===ticket.id&&JSON.stringify(row)===JSON.stringify(ticket)))throw error;
+        if(!d?.intradaySession?.tickets?.some(row=>row.id===ticket.id&&JSON.stringify(row)===JSON.stringify(ticket)))
+          throw new Error('No matching receipt was found. Your entries are still here. Check Saved completed trades before trying again.');
       }
-      if(!d)throw new Error('Trade save was interrupted. Reload the saved account before retrying.');
+      if(!d||accountOwner!==accountRequestId.current||input.key!==localStorage.getItem(SYNC_KEY))throw new Error('Trade save was interrupted. Reload the saved account before retrying.');
       const savedTicket=d.savedTradeTicket||d.intradaySession?.tickets?.find(row=>row.id===ticket.id);
-      if(!savedTicket)throw new Error('The recorder did not confirm the trade was retained. Reload the saved account before retrying.');
+      if(!savedTicket||JSON.stringify(savedTicket)!==JSON.stringify(ticket))throw new Error('The recorder did not confirm the trade was retained. Reload the saved account before retrying.');
       let warning='';
       try{
-        const afterSync=plannedSale&&d.decision.weeklyPolicy?updated=>{
-          // R6 still owes these sales a receipt. A normal Reload can always
-          // request a fresh review. Start one automatically after the batch.
-          const session=d.intradaySession;
-          const remaining=session?.plan?.weeklyPolicy?.engine===d.decision.weeklyPolicy.contract&&session?.plan?.orders.some(order=>order.fullWeeklySale&&!order.condition&&
-            order.shares>session.fills.filter(fill=>fill.orderId===order.id).reduce((sum,fill)=>sum+fill.shares,0));
-          if(!remaining)void analyze(updated).catch(()=>{
-            if(localStorage.getItem(SYNC_KEY)===input.key&&localStorage.getItem(KEY)===JSON.stringify(updated))
-              setErr('Trade saved. Reload to refresh recommendations.');
-          });
-        }:null;
-        if(!await syncC1RecordedPortfolio(d.decision,input,accountOwner,afterSync))warning='The trade is saved. Portfolio sync needs a retry; do not enter this trade again.';
+        // A new R6 review is independent of recording completed fills. In
+        // particular it must not replace the next form or its receipt.
+        if(!await syncC1RecordedPortfolio(d.decision,input,accountOwner,!d.decision.weeklyPolicy))warning='The trade is saved. Portfolio sync needs a retry; do not enter this trade again.';
       }catch(error){warning='The trade is saved. Account analysis needs a refresh; do not enter this trade again.';}
       if(warning)setErr(warning);
       return {view:d,ticket:savedTicket,warning};
@@ -1205,9 +1200,10 @@ export default function Home(){
     {accountView?.holdingReviewError&&<p role="status">{accountView.holdingReviewError}</p>}
     {!accountView&&marketState&&!marketState.isOpen&&<div className="marketClosedBanner"><b>Market {marketState.phase}</b><span>Signals use the latest completed U.S. session. Any capital action shown now is a plan only and must be revalidated after regular trading opens.</span></div>}
     {["opportunities","portfolio"].includes(tab)&&c1PriorActivityRequired(accountView)&&<section className="card" aria-label="Prior C1 session activity">
-      <h2>Complete prior C1 session — {accountView.pendingSession.date}</h2>
+      <h2>Complete prior {policyName} session — {accountView.pendingSession?.date||accountView.deferredTradeDates.at(-1)}</h2>
       <p role="status">A prior session still needs its actual activity recorded before C1 can complete today's Buy/Add review. This form records fills that already occurred at Schwab; it does not place an order. If no orders filled, leave the fills blank, confirm that all activity is included, and save the session.</p>
-      <C1AccountActivity key={accountView.pendingSession.date} pending={accountView.pendingSession} pendingSessions={accountView.pendingSessions} onSave={saveC1Activity} busy={accountBusy}/>
+      {accountView.pendingSession?<C1AccountActivity key={accountView.pendingSession.date} pending={accountView.pendingSession} pendingSessions={accountView.pendingSessions} onSave={saveC1Activity} busy={accountBusy}/>:
+       <C1DeferredAccountActivity key={[accountRequestId.current,accountView.decision.revision,accountView.decision.sourceSessionDate].join('/')} dates={accountView.deferredTradeDates} accountKey={syncKey} revision={accountView.decision.revision} source={accountView.decision.sourceSessionDate} onSave={saveC1Activity} busy={accountBusy}/>}
     </section>}
     {["opportunities","portfolio"].includes(tab)&&accountView&&!accountMatches&&<p role="status">Account details need attention. <button onClick={()=>setTab("account-tools")}>Open Account settings</button></p>}
     {["opportunities","portfolio"].includes(tab)&&marketScope?.selectionScanStatus==="incomplete"&&<section className="card" role="status" aria-label="C1 universe scan status"><b>Opportunity scan incomplete</b><p>{marketScope.selectionScanReason} Verified {marketScope.c1UniverseScan?.completed??marketScope.c1UniverseScan?.scanned??0} of {marketScope.c1UniverseScan?.total??"the supported"} candidates. Refresh to continue the bounded scan.</p></section>}
