@@ -107,7 +107,7 @@ const __c1R6OriginalProjection=projectC1AccountSession;
 projectC1AccountSession=function(input){
  const context=currentC1WeeklyContext();
  if(!c1WeeklyPolicyApplies(input.opening?.date))return __c1R6OriginalProjection(input);
- const prepared=context.prepareProjection(input);
+ const prepared=context.prepareProjection(input,__c1R6OriginalProjection);
  let plan=context.captureProjection(__c1R6OriginalProjection(prepared),prepared);
  // The first all-sleeve D seal completes the account-wide exit restrictions.
  // Publish and compare only after the same original input sees that fixed D.
