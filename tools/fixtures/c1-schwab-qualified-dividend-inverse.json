@@ -1,0 +1,16 @@
+{
+  "lib/c1BrokerStatementReview.js": {
+    "beforeHash": "e85a8dd897f0b3d3aff31ba3c7b0c9ba66318b77",
+    "afterHash": "7415f3c2e6fffa966d3a0dacf82a4cd197f3512a",
+    "chunks": [
+      {
+        "before": "  const raw=Object.fromEntries(columns.map((name,index)=>[name,source.fields[index].trim()])),action=actions[raw.action.toLowerCase().replace(/[^a-z]/g,'')];",
+        "after": "  const raw=Object.fromEntries(columns.map((name,index)=>[name,source.fields[index].trim()]));\n  // Keep Schwab's label in the evidence. A qualified cash distribution uses\n  // the same signed credit, validation and duplicate key as Cash Dividend.\n  const qualified=/^qualified[ \\t]+dividend$/i.test(raw.action);\n  const action=qualified?'Cash Dividend':actions[raw.action.toLowerCase().replace(/[^a-z]/g,'')];"
+      },
+      {
+        "before": "   ...(raw.description?{description:raw.description}:{})};",
+        "after": "   ...(qualified?{reportedAction:raw.action}:{}),...(raw.description?{description:raw.description}:{})};"
+      }
+    ]
+  }
+}
