@@ -1,0 +1,50 @@
+{
+  "lib/c1AccountExecution.js": {
+    "beforeHash": "106ffeeb048734f55442fb499d23c0597a1bd9f1",
+    "afterHash": "2373220cffb59c059b8dcf05663dfb079312d5e4",
+    "chunks": [
+      {
+        "before": " if(!cashAccounting)return hasC1WeeklyRecordedSales(activity);\n  c1CashAccountingPlanIdentity(cashAccounting);\n  return Boolean(activity?.fills?.some(fill=>fill.side==='sell'&&activity.plan.orders.some(order=>\n    order.id===fill.orderId&&order.side==='sell'&&!order.condition&&order.reason!==ownerExitReason)));\n",
+        "after": " if(!cashAccounting)return hasC1WeeklyRecordedSales(activity);\n  c1CashAccountingPlanIdentity(cashAccounting);\n  if(hasC1WeeklyRecordedSales(activity,true))return true;\n  return Boolean(activity?.fills?.some(fill=>fill.side==='sell'&&activity.plan.orders.some(order=>\n    order.id===fill.orderId&&order.side==='sell'&&!order.condition&&order.reason!==ownerExitReason)));\n"
+      },
+      {
+        "before": "      ...(order.fullWeeklyPurchase?{}:{targetShares:Number.isFinite(order.targetShares)?order.targetShares:\n        (activity.plan.openingBooks[order.sleeve].positions[order.symbol]?.shares||0)+order.shares})}:financialFacts?{...order,shares:filledByOrder.get(order.id)}:{...order});\n  const idsSeen=new Set(evidenceOrders.map(o=>o.id)),futureOrders=remaining.orders.map(order=>{\n    let id=order.id;\n",
+        "after": "      ...(order.fullWeeklyPurchase?{}:{targetShares:Number.isFinite(order.targetShares)?order.targetShares:\n        (activity.plan.openingBooks[order.sleeve].positions[order.symbol]?.shares||0)+order.shares})}:financialFacts?{...order,shares:filledByOrder.get(order.id)}:{...order});\n  // Recording-only exits lack model phases. Restore the phase on the\n  // reconciled copy only for exact protective orders from c1RecordedExitPlan.\n  if(remaining.researchFullWeeklyConstruction?.FSeal&&activity.plan.recordingOnly){\n    for(const order of evidenceOrders){\n      if(order.side!=='sell'||order.phase!==undefined||order.executable!==false||order.date!==activity.date)continue;\n      const prefix='recorded-exit:'+order.sleeve+':'+activity.date+':';\n      if(order.id===prefix+'stop:'+order.symbol&&order.reason==='initial-stop'&&order.condition==='stop-triggered')order.phase=4;\n      if(order.id===prefix+order.symbol&&!order.condition){\n        if(order.reason==='portfolio-drawdown-stop')order.phase=2;\n        if(['recent-momentum-profit-protection','initial-stop','invalidation-stop','ratcheted-stop','profit-trailing-stop'].includes(order.reason))order.phase=1;\n      }\n    }\n  }\n  const idsSeen=new Set(evidenceOrders.map(o=>o.id)),futureOrders=remaining.orders.map(order=>{\n    let id=order.id;\n"
+      }
+    ]
+  },
+  "lib/c1R6AccountProjection.js": {
+    "beforeHash": "c892b78f8e2cfa1151060b6265e3af6d39a3a75a",
+    "afterHash": "72cfc569408a99f80eef81ae44d57fbaa91e6d88",
+    "chunks": [
+      {
+        "before": " const context=currentC1WeeklyContext();\n if(!c1WeeklyPolicyApplies(input.opening?.date))return __c1R6OriginalProjection(input);\n const prepared=context.prepareProjection(input);\n let plan=context.captureProjection(__c1R6OriginalProjection(prepared),prepared);\n // The first all-sleeve D seal completes the account-wide exit restrictions.\n",
+        "after": " const context=currentC1WeeklyContext();\n if(!c1WeeklyPolicyApplies(input.opening?.date))return __c1R6OriginalProjection(input);\n const prepared=context.prepareProjection(input,__c1R6OriginalProjection);\n let plan=context.captureProjection(__c1R6OriginalProjection(prepared),prepared);\n // The first all-sleeve D seal completes the account-wide exit restrictions.\n"
+      }
+    ]
+  },
+  "lib/c1WeeklyDispatch.js": {
+    "beforeHash": "4e25957351c602615d5bef0d1ecfe335acfdac16",
+    "afterHash": "78ad435d0c0fd8d1d66b4c808d5ff5b12aabdbca",
+    "chunks": [
+      {
+        "before": " context.captureSuppressed=(context.captureSuppressed||0)+1;\n try{return action();}finally{context.captureSuppressed--;context.account=prior;}}\nexport function hasC1WeeklyRecordedSales(activity){const context=currentC1WeeklyContext();if(!context||!activity?.plan||activity.date<context.activation.effectiveOpeningDate)return false;context.verifyConstruction(activity.plan);\n return activity.fills.some(fill=>activity.plan.orders.some(order=>order.id===fill.orderId&&!order.condition&&\n  (fill.side==='sell'||fill.side==='buy'&&order.fullWeeklyPurchase&&order.reason==='recorded-issued-buy'&&context.verifiedWeeklyBuyReason(activity.plan,order))));}\n\n",
+        "after": " context.captureSuppressed=(context.captureSuppressed||0)+1;\n try{return action();}finally{context.captureSuppressed--;context.account=prior;}}\nexport function hasC1WeeklyRecordedSales(activity,stopsOnly=false){const context=currentC1WeeklyContext();if(!context||!activity?.plan||activity.date<context.activation.effectiveOpeningDate)return false;context.verifyConstruction(activity.plan);\n // A filled protective order is an actual sale. Its original quantities\n // must be reconciled against the pre-sale books, even with a cash journal.\n if(activity.fills.some(fill=>fill.side==='sell'&&activity.plan.orders.some(order=>order.id===fill.orderId&&\n    order.side==='sell'&&order.symbol===fill.symbol&&order.condition==='stop-triggered')))return true;\n return !stopsOnly&&activity.fills.some(fill=>activity.plan.orders.some(order=>order.id===fill.orderId&&!order.condition&&\n  (fill.side==='sell'||fill.side==='buy'&&order.fullWeeklyPurchase&&order.reason==='recorded-issued-buy'&&context.verifiedWeeklyBuyReason(activity.plan,order))));}\n\n"
+      }
+    ]
+  },
+  "lib/c1WeeklyEngine.js": {
+    "beforeHash": "3e01e8a1a64029313a120f0fb2d1b9272b50a266",
+    "afterHash": "4ed990bd73ef79256f4075a48e53a86f99d8d2aa",
+    "chunks": [
+      {
+        "before": "import {c1ProjectionFills} from './c1AccountExecution';\nimport {c1CashAccountingForAccount} from './c1BrokerCashJournal';\nimport {c1CashAccountingDatedEconomicPrefix} from './c1CashAccounting';\nimport {verifiedC1OpeningPriceBasis} from './c1OpeningPriceBasis';\nimport {researchFullWeeklyBindInputs,researchFullWeeklyBeginCompletedClose,researchFullWeeklyClose,researchFullWeeklyEndCompletedClose,researchFullWeeklyGetFSeal,researchFullWeeklyReviewPermission,researchFullWeeklySealProjection,researchFullWeeklyEvidence,hydrateC1WeeklySeals,bindC1WeeklyVerifiedOpening} from './c1R6NativeSimulator';\n",
+        "after": "import {c1ProjectionFills} from './c1AccountExecution';\nimport {c1CashAccountingForAccount} from './c1BrokerCashJournal';\nimport {c1CashAccountingDatedEconomicPrefix,reconcileC1FinancialCurrentBooks} from './c1CashAccounting';\nimport {verifiedC1OpeningPriceBasis} from './c1OpeningPriceBasis';\nimport {researchFullWeeklyBindInputs,researchFullWeeklyBeginCompletedClose,researchFullWeeklyClose,researchFullWeeklyEndCompletedClose,researchFullWeeklyGetFSeal,researchFullWeeklyReviewPermission,researchFullWeeklySealProjection,researchFullWeeklyEvidence,hydrateC1WeeklySeals,bindC1WeeklyVerifiedOpening} from './c1R6NativeSimulator';\n"
+      },
+      {
+        "before": " };\n context.permission=input=>researchFullWeeklyReviewPermission(input);\n context.prepareProjection=input=>{\n  let firstOutstanding=null;\n  const activity=context.account.intradayActivity;\n  if(activity?.date===input.opening.date&&activity.fills.length){\n   const actual=r1_reconcileC1ActualAccountFills({plan:activity.plan,fills:activity.fills,observedAt:input.observedAt});\n",
+        "after": " };\n context.permission=input=>researchFullWeeklyReviewPermission(input);\n // A protective sale can be recorded before the first verified opening.\n // Construct the original risk reference from the completed books first.\n // Only the subsequent projection with confirmed fills may leave this request.\n context.prepareProjection=(input,projectOriginal)=>{\n  const activity=context.account.intradayActivity,date=input.opening.date;\n  if(projectOriginal&&activity?.date===date&&activity.fills.length&&context.openingReady(date)&&\n     context.discretionAllowed(date)&&researchFullWeeklyGetFSeal(input.baseline.date)?.review.reviewComplete&&\n     !researchFullWeeklyEvidence().DSeals.some(row=>row.openingDate===date)){\n   const completed=input.financialContinued;\n   if(!completed?.books||completed.sourceSessionDate!==input.baseline.date)throw new Error('Original completed books required for opening review');\n   const financialCurrent=input.cashAccounting?reconcileC1FinancialCurrentBooks({completedContinued:completed,\n    cashAccounting:input.cashAccounting,now:new Date(input.observedAt)}):null;\n   const before=prepareWithActivity({...input,books:financialCurrent?.books||completed.books,financialCurrent,projectionFills:{}},null);\n   context.captureProjection(projectOriginal(before),before);\n  }\n  return prepareWithActivity(input,activity);\n };\n const prepareWithActivity=(input,activity)=>{\n  let firstOutstanding=null;\n  if(activity?.date===input.opening.date&&activity.fills.length){\n   const actual=r1_reconcileC1ActualAccountFills({plan:activity.plan,fills:activity.fills,observedAt:input.observedAt});\n"
+      }
+    ]
+  }
+}
