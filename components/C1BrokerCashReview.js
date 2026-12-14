@@ -9,12 +9,13 @@ const amount=rows=>(rows||[]).filter(row=>row.shares>0).map(row=>`${row.shares} 
 const byteLength=value=>new TextEncoder().encode(value).byteLength;
 const cashEventName={journal:'Transfer / journal','core-purchase':'Core purchase','core-sale':'Core sale',interest:'Interest',fee:'Fee'};
 
-export default function C1BrokerCashReview({decision,onReview,onConfirm,busy=false,ready=false,applied=false}){
+export default function C1BrokerCashReview({decision,onReview,onConfirm,busy=false,ready=false,applied=false,cashNotice=null}){
  const [statementText,setStatementText]=useState(''),[fileName,setFileName]=useState(''),[reviewState,setReviewState]=useState(null);
  const [confirmedId,setConfirmedId]=useState(null),[attributionId,setAttributionId]=useState(null),[invalidId,setInvalidId]=useState(null);
  const [working,setWorking]=useState(''),[error,setError]=useState(''),[receipt,setReceipt]=useState(null);
  const generation=useRef(0),currentRevision=useRef(decision?.revision),operation=useRef(false);
  const [recovery,setRecovery]=useState(null);
+ const manualOnly=Boolean(applied||cashNotice);
  currentRevision.current=decision?.revision;
  const review=reviewState?.proposal,revision=decision?.revision,accountReady=Number.isSafeInteger(revision)&&revision>=0;
  const valid=Boolean(review&&reviewState.revision===revision&&reviewState.statementText===statementText&&reviewState.generation===generation.current&&invalidId!==review.reviewId);
@@ -24,6 +25,8 @@ export default function C1BrokerCashReview({decision,onReview,onConfirm,busy=fal
  const canConfirm=Boolean(valid&&!saved&&review.financialValid!==false&&review.remainingRoundedBalanceAdjustment?.allowed===true&&confirmed&&(!requiresAttribution||attributionConfirmed)&&onConfirm&&!blocked);
 
  useEffect(()=>{
+  // An earlier completed correction never supplies a draft for a new mismatch.
+  if(manualOnly)return;
   const restore=()=>{try{const draft=loadC1BrokerCashRecovery({location:window.location,history:window.history,storage:window.sessionStorage});
    if(draft){generation.current++;setStatementText(draft.source.statementText);setRecovery(draft);setReviewState(null);setConfirmedId(null);setAttributionId(null);setReceipt(null);
     setError(draft.storageUnavailable?'Your statement is loaded. Keep this page open and select Review statement; the browser could not retain the draft.':'');}}
@@ -31,13 +34,13 @@ export default function C1BrokerCashReview({decision,onReview,onConfirm,busy=fal
   const changed=()=>{if(window.location.hash.startsWith(C1_BROKER_CASH_RECOVERY_PREFIX))restore();};
   restore();window.addEventListener('hashchange',changed);
   return()=>window.removeEventListener('hashchange',changed);
- },[]);
+ },[manualOnly]);
  useEffect(()=>{
-  if(applied||!recovery||recovery.attempted||recovery.expired||!ready||busy||!accountReady||operation.current||!onReview)return;
+  if(manualOnly||!recovery||recovery.attempted||recovery.expired||!ready||busy||!accountReady||operation.current||!onReview)return;
   try{if(markC1BrokerCashRecoveryAttempt(window.sessionStorage,recovery)){
    setRecovery({...recovery,attempted:true});void preview({preventDefault(){}});
   }}catch{setError('Automatic review could not retain its attempt marker. Your loaded statement is ready for an explicit review.');}
- },[recovery,ready,busy,revision,onReview,working,applied]);
+ },[recovery,ready,busy,revision,onReview,working,manualOnly]);
 
  function edit(value,name=''){
   generation.current++;setStatementText(value);setFileName(name);setConfirmedId(null);setAttributionId(null);setError('');setReceipt(null);
@@ -87,12 +90,14 @@ export default function C1BrokerCashReview({decision,onReview,onConfirm,busy=fal
  }
  const allocations=Array.isArray(review?.financialPreview?.allocations)?review.financialPreview.allocations:[];
  const preserved=Array.isArray(review?.financialPreview?.preserved)?review.financialPreview.preserved.filter(value=>typeof value==='string'):[];
- if(applied)return null;
- return <section className="card c1TradeRecorder" aria-label="Review brokerage cash and statement">
+ if(applied&&!cashNotice)return null;
+ return <section className="card c1TradeRecorder" aria-label="Review brokerage cash and statement" id="c1-statement-review" tabIndex={-1}>
   <h3>Optional Schwab statement review</h3>
   <p>Current Schwab cash available to trade: <strong>{money(decision?.brokerageCash)}</strong>.</p>
   {decision?.brokerageCashObservedAt&&<p className="sub">Broker balance observed {new Date(decision.brokerageCashObservedAt).toLocaleString()} · {decision.brokerageCashCurrent?'Current':'Update required'}</p>}
-  <p>Opportunities and My Portfolio use your saved trades and cash. You can leave this form blank. Use a Schwab statement here when you want to compare account activity and confirm a cash correction.</p>
+  {cashNotice?<><p role="status">{cashNotice.message}</p>
+   <p>Use the complete Schwab transaction history for this account from its first screener session through today. Include Core activity, transfers, fees, dividends and already recorded trades. Review the comparison before confirming any change.</p>
+   </>:<p>Opportunities and My Portfolio use your saved trades and cash. You can leave this form blank. Use a Schwab statement here when you want to compare account activity and confirm a cash correction.</p>}
   {recovery&&<p role="status">Your previously supplied statement is loaded. No upload or retyping is needed.{recovery.expired?' Select Review statement to check the current account.':''}</p>}
   <form onSubmit={preview}>
    {!recovery&&<label>Private Schwab statement (CSV or TSV, up to 500 KB)<input aria-label="Private Schwab statement file" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" disabled={blocked||!accountReady} onChange={upload}/></label>}

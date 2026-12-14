@@ -141,6 +141,35 @@ function winnerHistoryFor(p={}){
   return{};
 }
 
+// Display only. Compare the saved balance with the same actual books used
+// by the server. Projected orders and the pre-fill plan never fund this view.
+function c1CashReviewNotice(view){
+  const decision=view?.decision,plan=view?.openingPlan;
+  if(!decision?.current||decision.accountMismatch||decision.currentCashSource!=='confirmed-brokerage-balance'||
+    decision.cashAccountingStatus?.status!=='applied'||decision.cashAccounting?.sourceSessionDate!==decision.sourceSessionDate)return null;
+  const cash=decision.brokerageCash,required=plan?.cashAccountingStatus==='review-required';
+  if(plan&&(!required||plan.sourceSessionDate!==decision.sourceSessionDate||plan.providerVerified!==true))return null;
+  const unavailable=required?{paused:true,message:'The cash difference could not be verified. Check the saved balance and review account activity.'}:null;
+  if(!Number.isFinite(cash)||!decision.brokerageCashCurrent||(plan&&plan.brokerageCash!==cash))return unavailable;
+  let activityCash;
+  if(!plan&&view.intradaySession?.fills?.length){
+    // With saved fills the decision carries the reconciled post-fill amount.
+    // The completed books alone would omit those fills.
+    if(view.intradaySession.revision!==decision.revision)return null;
+    activityCash=decision.recordedLedgerCash;
+  }else{
+    const books=plan?plan.openingBooks:decision.financialOpeningBooks;
+    const amounts=['base','cooldown15','sector40'].map(id=>books?.[id]?.cash);
+    if(!amounts.every(Number.isFinite)||Object.keys(books).length!==amounts.length)return unavailable;
+    activityCash=amounts.reduce((total,value)=>total+value,0);
+  }
+  const difference=activityCash-cash;
+  if(!Number.isFinite(activityCash)||!Number.isFinite(difference)||Math.abs(difference)<=5)return unavailable;
+  const amount=Math.abs(difference).toLocaleString('en-US',{style:'currency',currency:'USD'});
+  const message='Recorded activity implies '+amount+(difference>0?' more':' less')+' cash than the saved Schwab balance.';
+  return {paused:required,message};
+}
+
 function c1ApprovedRepairReceipt(view){
   const receipt=view?.approvedAccountRepairReceipt;
   return receipt?.contract==='c1-approved-account-repair-receipt-v1'&&receipt.status==='applied'&&
@@ -966,6 +995,7 @@ export default function Home(){
     brokerageCashCurrent:false,brokerageCashReason:'Reload after the Core holding change to verify brokerage cash.'}:accountView?.decision;
   const accountHoldingMismatch=accountDifferences.length>0;
   const accountMatches=accountDifferences.length===0;
+  const cashNotice=accountResponseVerified&&accountMatches&&!coreCashReviewPending?c1CashReviewNotice(accountView):null;
   const stopOwnershipCurrent=accountMatches&&stopAccountObserved.current===c1StopDecisionIdentity(accountView?.decision);
   const stopBinding=c1StopVerificationBinding({decision:accountView?.decision,portfolio,
     reconciled:Boolean(accountView)&&stopOwnershipCurrent&&!accountBusy,
@@ -1182,7 +1212,7 @@ export default function Home(){
       <C1NonCashAdoption decision={accountView?.decision} portfolio={portfolio} onReview={reviewMRNAAdoption} onConfirm={confirmMRNAAdoption} busy={accountBusy||reloading||loading} ready={syncStatus==='Synced'&&!syncDirty.current}/>
       <C1PositionContextImport ready={syncStatus==='Synced'&&!reloading&&!loading&&!accountBusy} decision={accountView?.decision} portfolio={portfolio} onImport={importPositionContext} onRefresh={recoverC1Account} refreshing={accountBusy}/>
       {accountView?.intradaySession&&<C1IntradayActivity session={accountView.intradaySession} policy={policyName} onSave={saveC1Intraday} onCorrectDetails={correctC1IntradayDetails} onCorrectAttribution={correctC1SaleAllocation} busy={accountBusy}/>}
-      {accountView?.decision&&<C1BrokerCashReview applied={Boolean(c1ApprovedRepairReceipt(accountView))} decision={accountView.decision} onReview={reviewBrokerCashHistory} onConfirm={confirmBrokerCashHistory} busy={accountBusy||reloading||loading} ready={syncStatus==='Synced'&&!syncDirty.current&&!reloading&&!loading}/>}
+      {accountView?.decision&&<C1BrokerCashReview applied={Boolean(c1ApprovedRepairReceipt(accountView))} cashNotice={cashNotice} decision={accountView.decision} onReview={reviewBrokerCashHistory} onConfirm={confirmBrokerCashHistory} busy={accountBusy||reloading||loading} ready={syncStatus==='Synced'&&!syncDirty.current&&!reloading&&!loading}/>}
       {accountView?.retainedTradeSessions?.length>0&&<details><summary>Previously issued buys awaiting recording review</summary><p>These dated entries are retained for completed-trade accounting. They do not authorize a purchase now.</p>{accountView.retainedTradeSessions.map(session=><C1IntradayActivity key={session.date} session={session} policy={policyName} onSave={saveC1Intraday} onCorrectDetails={correctC1IntradayDetails} busy={accountBusy}/>)}</details>}
       {accountView?.intradaySession&&accountView.openingError&&<p role="status">You can record an already filled trade above. New purchase authorization is paused: {accountView.openingError}</p>}
       {accountView&&!accountView.intradaySession&&<section className="card" aria-label="Completed trade entry status"><h3>Record a completed trade</h3><p role="status">{accountView.openingError||(!accountView.decision?.current?'Account analysis is not current. Refresh it to load the trade-entry form.':accountView.pendingSession?'Use Record completed trades below for the completed session.':'The current-session trade plan is unavailable. Retry during regular market hours.')}</p><button disabled={accountBusy||loading||reloading} onClick={recoverC1Account}>{accountBusy?'Checking trade entry…':'Retry trade entry'}</button>{accountError&&<p role="alert">{accountError}</p>}</section>}
@@ -1207,6 +1237,15 @@ export default function Home(){
     </section>}
     {["opportunities","portfolio"].includes(tab)&&accountView&&!accountMatches&&<p role="status">Account details need attention. <button onClick={()=>setTab("account-tools")}>Open Account settings</button></p>}
     {["opportunities","portfolio"].includes(tab)&&marketScope?.selectionScanStatus==="incomplete"&&<section className="card" role="status" aria-label="C1 universe scan status"><b>Opportunity scan incomplete</b><p>{marketScope.selectionScanReason} Verified {marketScope.c1UniverseScan?.completed??marketScope.c1UniverseScan?.scanned??0} of {marketScope.c1UniverseScan?.total??"the supported"} candidates. Refresh to continue the bounded scan.</p></section>}
+    {tab==="opportunities"&&cashNotice&&!reloading&&!loading&&!accountBusy&&<section className="card" aria-label="Brokerage cash review">
+      <h2>{cashNotice.paused?'Purchases paused for cash review':'Cash needs review'}</h2>
+      <p role="status">{cashNotice.message}</p>
+      <p>Check transfers, Core trades, dividends and fees. Leave correctly recorded sales in place.</p>
+      <button type="button" onClick={()=>{
+        setTab("account-tools");
+        window.requestAnimationFrame(()=>{const panel=document.getElementById('c1-statement-review');panel?.focus();panel?.scrollIntoView({block:'start'});});
+      }}>Review cash activity</button>
+    </section>}
     {["opportunities","portfolio"].includes(tab)&&accountView&&<C1AccountOpportunities view={tab} portfolio={portfolio} positionRows={stopPositionRows} screenRows={stocks} screenCurrent={!reloading&&feedHealth.status==="healthy"} executionDecision={accountView.executionDecision} manualRecommendations={manualRecommendations} purchaseDiagnostics={accountView.purchaseDiagnostics} openingPlan={accountMatches&&accountResponseVerified?accountView.openingPlan:null} openingError={accountView.openingError} decision={stopOwnershipCurrent?accountView.decision:{...accountView.decision,current:false,accountMismatch:true,opportunities:[],explanation:"Resolve the holding differences in Account settings to restore candidates and checked quantities."}}/>}
     {["opportunities","portfolio"].includes(tab)&&!accountView&&availableMarketReview&&<C1PartialMarketReview review={availableMarketReview} portfolio={portfolio} quoteRows={results} portfolioOnly={tab==="portfolio"}/>}
     {tab==="opportunities"&&!accountView&&!availableMarketReview&&<section className="card" aria-label="Saved account unavailable">
