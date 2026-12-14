@@ -78,26 +78,52 @@ function withCoreCashDecision(decision,account,now){
  return {...decision,brokerageCashCurrent,executableCash,brokerageCashStatus,brokerageCashReason};
 }
 
-function completedAnalysisView({account,book,now,holdingReviewError=null,analysis=deriveC1AccountAnalysis({account,book,now})}){
+function completedAnalysisView({account,book,now,holdingReviewError=null,analysis}){
+ let replay;
+ if(!analysis)analysis=deriveC1AccountAnalysis({account,book,now,onCompletedReplay:value=>{replay=value;}});
  const decision=withCoreCashDecision(analysis.decision,account,now);
  const activity=account.intradayActivity,clock=easternMarketClock(now);
  const intradaySession=activity?.date===clock?.key?{date:activity.date,revision:account.revision,plan:activity.plan,fills:activity.fills||[],tickets:activity.tickets||[],...(activity.plan.recordingOnly?{sellOnly:true}:{}),...(clock.minutes>=marketSessionCloseMinutes(clock.key)?{afterClose:true}:{})}:null;
- const available=intradaySession||(clock?.key>='2026-11-16'?c1CompletedAddRecordingSession({account,book,now}):null);
+ const available=intradaySession||(clock?.key>='2026-11-16'?c1CompletedAddRecordingSession({account,book,now,replay}):null);
  const recording=account.issuedC1Entries?.length?c1SessionWithIssuedTrades(available||c1RetainedEntrySession({account,now}),account):available;
  const attributionReview=recording?reviewC1SaleAttribution({account,now}):null;
  if(attributionReview)recording.saleAttributionReview=attributionReview;
  return applyC1SaleAttributionHold({account,now,view:{decision,pendingSession:null,pendingSessions:[],intradaySession:recording,...(account.cashAccountingCorrections?{cashAccountingStatus:c1BrokerCashJournalStatus(account)}:{}),...(account.issuedC1Entries?.length?{retainedTradeSessions:c1RetainedTradeSessions({account,now})}:{}),openingPlan:null,openingError:null,manualRecommendations:buildC1ManualRecommendations({decision,now}),holdingReviewError}});
 }
 
+// Keep one server-issued recording receipt until the first sale transfers
+// that exact plan into today's activity. This is never an order source for
+// recommendations. Bind it to the completed account, not the browser.
+function saleBasis(account){
+ const {issuedC1WeeklySale,issuedC1Entries,weeklyState,weeklyPolicy,firstR6SourceAdmission,coreCashObservationRequired,...basis}=account;
+ return createHash('sha256').update(JSON.stringify(basis)).digest('hex');
+}
+function retainWeeklySale(account,prepared){
+ const context=currentC1WeeklyContext(),plan=prepared.intradaySession?.plan;
+ if(!context||!plan||prepared.account.intradayActivity||prepared.manualRecommendations?.status!=='ready'||
+    plan.providerVerified!==true||plan.recordingOnly||!plan.researchFullWeeklyConstruction?.FSeal||
+    !plan.researchFullWeeklyConstruction.DSeal||plan.sourceSessionDate!==context.completedSourceDate||
+    !context.admittedOpenings.has(plan.date)||!context.discretionAllowed(plan.date))return account;
+ const sales=plan.orders.filter(o=>o.side==='sell'&&!o.condition&&o.fullWeeklySale&&o.shares>0);
+ if(!sales.length||!sales.every(o=>prepared.manualRecommendations.orders.some(row=>row.id===o.id&&row.side==='sell'&&
+    row.symbol===o.symbol&&row.sleeve===o.sleeve&&row.shares===o.shares&&row.fullWeeklySale)))return account;
+ context.verifyConstruction(plan);
+ const basis=saleBasis(prepared.account);
+ const key=createHash('sha256').update(JSON.stringify([basis,plan.date,plan.researchFullWeeklyConstruction.DSeal.fingerprint,
+  sales.map(o=>[o.id,o.symbol,o.sleeve,o.shares,o.reason])])).digest('hex');
+ if(account.issuedC1WeeklySale?.key===key)return account;
+ return {...account,issuedC1WeeklySale:{key,basis,plan}};
+}
+
 // An actual sale from the account's stored, already issued weekly plan can
 // be booked without preparing another market opening. Never accept a plan
 // or allocation from the request. The existing recorder validates ownership,
 // remaining quantities, order IDs, execution time and the original fill split.
-function savedWeeklySalePlan(account,ticket,now){
- const activity=account.intradayActivity,plan=activity?.plan,context=currentC1WeeklyContext(),clock=easternMarketClock(now);
+function savedWeeklySalePlan(plan,ticket,now){
+ const context=currentC1WeeklyContext(),clock=easternMarketClock(now);
  if(!clock?.isSessionDay||clock.minutes<570||clock.minutes>=marketSessionCloseMinutes(clock.key))return null;
  if(!context||ticket?.side!=='sell'||ticket.recordingReason||ticket.saleSelection?.kind!=='planned'||
-    activity?.date!==clock.key||plan?.date!==activity.date||
+    plan?.date!==clock.key||!plan.researchFullWeeklyConstruction?.FSeal||
     plan?.providerVerified!==true||plan.recordingOnly||!plan.researchFullWeeklyConstruction?.DSeal||
     !context.admittedOpenings.has(plan.date)||!context.discretionAllowed(plan.date))return null;
  const ids=ticket.saleSelection.orderIds;
@@ -105,6 +131,35 @@ function savedWeeklySalePlan(account,ticket,now){
     order.symbol===ticket.symbol&&order.side==='sell'&&!order.condition&&order.fullWeeklySale)))return null;
  context.verifyConstruction(plan);
  return plan;
+}
+
+function firstWeeklySale({account,book,now,ticket}){
+ const receipt=account.issuedC1WeeklySale,day=easternMarketClock(now)?.key;
+ if(!receipt||receipt.plan?.date!==day||account.intradayActivity?.date===day||
+    receipt.plan.sourceSessionDate!==currentC1WeeklyContext()?.completedSourceDate)return null;
+ const prefix=deriveC1CompletedAccount({account,book,now,beforeDate:day});
+ if(prefix.intradayActivity||saleBasis(prefix)!==receipt.basis)return null;
+ const {issuedC1WeeklySale,...current}=prefix;
+ const plan=savedWeeklySalePlan(receipt.plan,ticket,now);
+ return plan?{account:current,plan}:null;
+}
+
+// Reconstruct only the accounting choices that the saved-close form shows.
+// An actual owner sale has no weekly instruction. A selected exit or stop
+// must match our server plan, including its complete set of allocation IDs.
+// Live weekly instructions still require their original verified authority.
+function completedSaleSource({account,book,now,ticket}){
+ const clock=easternMarketClock(now);
+ if(!currentC1WeeklyContext()||ticket?.side!=='sell'||!clock?.isSessionDay||clock.minutes<570||
+    clock.minutes>=marketSessionCloseMinutes(clock.key))return null;
+ const owner=ticket.recordingReason==='owner-discretionary-exit';
+ const ids=ticket.saleSelection?.orderIds;
+ if(!owner&&(!Array.isArray(ids)||!ids.length||!ids.every(id=>typeof id==='string'&&(id.startsWith('recorded-exit:')||id.includes(':stock-momentum-exit:')))))return null;
+ const prefix=deriveC1CompletedAccount({account,book,now,beforeDate:clock.key});
+ const session=c1CompletedAddRecordingSession({account:prefix,book,now});
+ if(!session||session.date!==clock.key||session.plan.recordingOnly!==true)return null;
+ if(!owner&&!ids.every(id=>session.plan.orders.some(o=>o.id===id&&o.side==='sell'&&o.symbol===ticket.symbol)))return null;
+ return {account:prefix,plan:session.plan};
 }
 
 // Missing daily holding prices must be verified before they can be displayed
@@ -118,7 +173,10 @@ async function verifyAccountHoldingPrices({account,book,now,collectHoldings,join
  // private replay solely to identify symbols for a price request is redundant.
  // The opening below still performs the complete account and source replay.
  const weekly=joinedOpening&&currentC1WeeklyContext();
- if(weekly&&account.weeklyState?.FSeals?.length&&!weekly.isScheduled(through)&&!weekly.isScheduled(weekly.completedSourceDate)){
+ const confirmed=weekly&&account.weeklyState?.FSeals?.at(-1);
+ if(confirmed&&!weekly.invalidatedFSources.size&&!weekly.unavailableFSources.size&&
+    (!weekly.isScheduled(through)||account.weeklyState.FSeals.some(seal=>seal.sourceDate===through))&&
+    (!weekly.isScheduled(weekly.completedSourceDate)||confirmed.sourceDate===weekly.completedSourceDate)){
   const symbols=new Set([
    ...Object.values(account.adoption.seeds).flatMap(seed=>seed.positions.map(row=>row.symbol)),
    ...(account.adoption.nonCashHoldings||[]).map(row=>row.original.symbol),
@@ -222,6 +280,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     (typeof body.targetAccountHash!=='string'||!/^[a-f0-9]{64}$/.test(body.targetAccountHash)||
      body.targetAccountHash!==createHash('sha256').update(key).digest('hex')))
     throw new Error('This private recovery link belongs to a different C1 account.');
+   if(operation==='record-intraday')console.info('C1_TRADE_RECORD',JSON.stringify({code:'RECEIVED',requestId}));
    const now=clock();let saved=await checkedStore.read(path);
    if(environment==='production'&&operation==='adopt'&&!saved)return res.status(403).json({error:'New production accounts are disabled. Connect the existing saved account.'});
    if(operation!=='adopt'&&!saved)return res.status(404).json({error:'No C1 account has been initialized.'});
@@ -252,6 +311,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
    // A normal joined tab read may return the existing full opening response in
    // one trip. First admission, weekly review days and legacy clients retain
    // their original read sequence. The server selects the path from saved state.
+   const deferHistory=req.headers['x-c1-defer-trade-history']==='1';
    const joined=req.method==='GET'&&operation==='refresh-analysis'&&req.headers['x-c1-account-tabs']==='1';
    if(joined&&account?.weeklyState?.FSeals?.length){
     const context=currentC1WeeklyContext(),market=easternMarketClock(now);
@@ -284,7 +344,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     phase('account-analysis');
    }
    if(operation==='refresh-analysis'){
-    account=await verifyAccountHoldingPrices({account,book,now,collectHoldings:checkedHoldings});
+    account=await verifyAccountHoldingPrices({account,book,now,collectHoldings:checkedHoldings,joinedOpening:deferHistory||Boolean(account.weeklyPolicy)});
     const view=approvedRepairView&&account===saved.record?approvedRepairView:completedAnalysisView({account,book,now});
     observeResponse=true;
     return res.status(200).json({...view,...(approvedAccountRepairReceipt?{approvedAccountRepairReceipt:{...approvedAccountRepairReceipt,revision:view.decision.revision}}:{})});
@@ -317,14 +377,24 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     if(operation==='record-intraday')assertC1SaleAttributionHold({account:saved.record,ticket:body.ticket,now});
     account=await withCoreCashFreshness({account,key,readPortfolio});
     const receiptRequested=operation==='record-intraday'&&body.preferSaleReceipt===true&&body.ticket?.side==='sell'&&body.ticket.saleSelection?.kind==='planned';
-    const savedPlan=receiptRequested&&savedWeeklySalePlan(account,body.ticket,now);
-    if(savedPlan){
-     const ticket=body.ticket,activity=account.intradayActivity;
-     const sameFill=!activity.tickets.some(row=>row.id===ticket.id)&&activity.tickets.some(row=>row.side===ticket.side&&row.symbol===ticket.symbol&&
-      row.shares===ticket.shares&&row.price===ticket.price&&row.fee===ticket.fee&&Date.parse(row.executedAt)===Date.parse(ticket.executedAt));
-     if(sameFill)return res.status(422).json({error:'A matching sale is already in Saved completed trades. Check its receipt before recording another fill.'});
+    const direct=operation==='record-intraday'&&body.preferTradeReceipt===true&&Boolean(currentC1WeeklyContext());
+    const activity=account.intradayActivity;
+    const savedPlan=receiptRequested&&activity?.date===activity?.plan?.date&&savedWeeklySalePlan(activity?.plan,body.ticket,now);
+    if(direct||savedPlan){
+     const ticket=body.ticket,tickets=account.intradayActivity?.tickets||[];
+     if(ticket&&!tickets.some(row=>row.id===ticket.id)&&tickets.some(row=>row.side===ticket.side&&row.symbol===ticket.symbol&&
+       row.shares===ticket.shares&&row.price===ticket.price&&row.fee===ticket.fee&&Date.parse(row.executedAt)===Date.parse(ticket.executedAt)))
+      return res.status(422).json({error:'A matching trade is already in Saved completed trades. Check its receipt before recording another fill.'});
+    }
+    if(!savedPlan&&(!receiptRequested||sourceSessionDate!==(account.records.at(-1)?.date||account.adoption.sourceSessionDate)))
+     account=await verifyAccountHoldingPrices({account,book,now,collectHoldings:checkedHoldings,joinedOpening:direct||deferHistory});
+    const first=direct&&receiptRequested&&!savedPlan&&firstWeeklySale({account,book,now,ticket:body.ticket});
+    const recorded=first||direct&&!savedPlan&&completedSaleSource({account,book,now,ticket:body.ticket});
+    if(savedPlan||recorded){
+     const ticket=body.ticket;
+     if(recorded)account=recorded.account;
      phase('saved-sale-validation');
-     const next=recordC1IntradayActivity({account,plan:savedPlan,ticket,expectedRevision:body.expectedRevision,now});
+     const next=recordC1IntradayActivity({account,plan:savedPlan||recorded.plan,ticket,expectedRevision:body.expectedRevision,now});
      const view=completedAnalysisView({account:next,book,now});
      const savedTradeTicket=view.intradaySession?.tickets.find(row=>row.id===ticket.id);
      if(!savedTradeTicket)throw new Error('Saved trade receipt is unavailable');
@@ -332,23 +402,20 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
       phase('account-save');
       await saveC1AccountUpdate({store:checkedStore,path,saved,account:withoutCoreCashFreshness(next,saved.record),operation,book,now});
      }
-     return res.status(200).json({...view,savedTradeTicket,recordedFromSavedWeeklyPlan:true});
+     return res.status(200).json({...view,savedTradeTicket,...(savedPlan||first?{recordedFromSavedWeeklyPlan:true}:{})});
     }
-    // No intervening closed session can need a price supplement. The normal
-    // opening path below still runs the complete account/source validation.
-    if(!receiptRequested||sourceSessionDate!==(account.records.at(-1)?.date||account.adoption.sourceSessionDate))
-     account=await verifyAccountHoldingPrices({account,book,now,collectHoldings:checkedHoldings,joinedOpening:joined&&req.headers['x-c1-defer-trade-history']==='1'});
     if(operation==='record-intraday'&&['owner-confirmed-completed-add','recorded-issued-buy'].includes(body.ticket?.recordingReason)){
      const record=body.ticket.recordingReason==='recorded-issued-buy'?recordC1IssuedBuy:recordC1CompletedAddRecovery;
-     const next=record({account,book,ticket:body.ticket,expectedRevision:body.expectedRevision,now});
+     let validated;
+     const next=record({account,book,ticket:body.ticket,expectedRevision:body.expectedRevision,now,onValidated:value=>{validated=value;}});
+     const view=completedAnalysisView({account:next,book,now,analysis:validated});
      phase('account-save');
      account=await saveC1AccountUpdate({store:checkedStore,path,saved,account:withoutCoreCashFreshness(next,saved.record),operation,book,now});
-     const current=next.coreCashObservationRequired?{...account,coreCashObservationRequired:next.coreCashObservationRequired}:account;
-     return res.status(200).json({...completedAnalysisView({account:current,book,now}),savedTradeTicket:account.intradayActivity?.tickets.find(row=>row.id===body.ticket.id)});
+     return res.status(200).json({...view,savedTradeTicket:account.intradayActivity?.tickets.find(row=>row.id===body.ticket.id)});
     }
     phase('opening-analysis');
     let opening;
-    const args={account,book,now,deferTradeHistory:joined&&req.headers['x-c1-defer-trade-history']==='1',collectOpening:input=>(opening??=(async()=>{const at=Date.now();try{return await collectOpening(input);}finally{openingProviderMs+=Date.now()-at;}})()),...(operation==='record-intraday'?{recordTicket:body.ticket,expectedRevision:body.expectedRevision}:{includePurchaseDiagnostics:true,diagnosticCommit:commit})};
+    const args={account,book,now,deferTradeHistory:deferHistory||direct,collectOpening:input=>(opening??=(async()=>{const at=Date.now();try{return await collectOpening(input);}finally{openingProviderMs+=Date.now()-at;}})()),...(operation==='record-intraday'?{recordTicket:body.ticket,expectedRevision:body.expectedRevision}:{includePurchaseDiagnostics:true,diagnosticCommit:commit})};
     let prepared=await prepareC1AccountExecution(args);
     if(operation==='prepare-execution'&&(account.cashAccountingCorrections?.length||account.weeklyPolicy)&&prepared.manualRecommendations.orders.some(order=>order.side==='buy'&&!order.condition)){
      // Provider work can outlast a Core save on another device. Recheck the
@@ -362,11 +429,13 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     prepared.decision=withCoreCashDecision(prepared.decision,prepared.account,now);
     if(operation==='prepare-execution'){
      const retained=prepared.manualRecommendations?.date>='2026-11-16'&&prepared.manualRecommendations.status==='ready'&&prepared.manualRecommendations.orders.some(order=>order.side==='buy'&&!order.condition)?retainC1IssuedEntries({account:prepared.account,view:prepared}):prepared.account;
-     if(retained!==prepared.account){
-      // Persist recommendation evidence before publishing a checked Buy. This
-      // never saves derived carry records, observations, fills or a revision.
+     // A checked offer can add recording evidence, never carry rows,
+     // inferred fills, revised cash or a new financial revision.
+     const buys=retained===prepared.account?saved.record:{...saved.record,issuedC1Entries:retained.issuedC1Entries};
+     const offers=deferHistory?retainWeeklySale(buys,prepared):buys;
+     if(offers!==saved.record){
       phase('account-save');
-      await saveC1AccountUpdate({store:checkedStore,path,saved,account:withoutCoreCashFreshness({...saved.record,issuedC1Entries:retained.issuedC1Entries},saved.record),operation:'retain-issued-entries',book,now});
+      await saveC1AccountUpdate({store:checkedStore,path,saved,account:withoutCoreCashFreshness(offers,saved.record),operation:'retain-issued-entries',book,now});
      }
      if(retained.issuedC1Entries?.length)prepared.intradaySession=c1SessionWithIssuedTrades(prepared.intradaySession||c1RetainedEntrySession({account:retained,now}),retained);
     }
