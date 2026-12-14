@@ -26,8 +26,13 @@ export default function C1BrokerCashReview({decision,onReview,onConfirm,busy=fal
 
  useEffect(()=>{
   // An earlier completed correction never supplies a draft for a new mismatch.
-  if(manualOnly)return;
-  const restore=()=>{try{const draft=loadC1BrokerCashRecovery({location:window.location,history:window.history,storage:window.sessionStorage});
+  const restore=()=>{try{
+   if(manualOnly){
+    const {hash,pathname,search}=window.location;
+    if(hash.startsWith(C1_BROKER_CASH_RECOVERY_PREFIX))window.history.replaceState(null,'',pathname+search);
+    return;
+   }
+   const draft=loadC1BrokerCashRecovery({location:window.location,history:window.history,storage:window.sessionStorage});
    if(draft){generation.current++;setStatementText(draft.source.statementText);setRecovery(draft);setReviewState(null);setConfirmedId(null);setAttributionId(null);setReceipt(null);
     setError(draft.storageUnavailable?'Your statement is loaded. Keep this page open and select Review statement; the browser could not retain the draft.':'');}}
   catch{setError('The statement recovery draft could not be restored. Keep this page open if your statement is already shown.');}};

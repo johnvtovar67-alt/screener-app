@@ -23,7 +23,7 @@
   },
   "components/C1BrokerCashReview.js": {
     "beforeHash": "fe4520d85aa40ca9606cbeb9cd23db9e2838fe43",
-    "afterHash": "0645f86f8a268fcb9c9486c5aae3070783488d96",
+    "afterHash": "36972734d6bae1517e7ea25151d079ebd2a09eef",
     "chunks": [
       {
         "before": "busy=false,ready=false,applied=false}){",
@@ -43,7 +43,7 @@
       },
       {
         "before": "  const restore=()=>{try{const draft=loadC1BrokerCashRecovery",
-        "after": "  // An earlier completed correction never supplies a draft for a new mismatch.\n  if(manualOnly)return;\n  const restore=()=>{try{const draft=loadC1BrokerCashRecovery"
+        "after": "  // An earlier completed correction never supplies a draft for a new mismatch.\n  const restore=()=>{try{\n   if(manualOnly){\n    const {hash,pathname,search}=window.location;\n    if(hash.startsWith(C1_BROKER_CASH_RECOVERY_PREFIX))window.history.replaceState(null,'',pathname+search);\n    return;\n   }\n   const draft=loadC1BrokerCashRecovery"
       },
       {
         "before": "return()=>window.removeEventListener('hashchange',changed);\n },[]);",

@@ -293,7 +293,7 @@
     "lib/c1IssuedTradeLog.js": "b95c764842e02bd4be2d3ca8bbc668f00c8ab5cc",
     "lib/c1StockMomentumExit.js": "90ba04900264d6c509e67ba6499d01d749eea6dd",
     "lib/portfolioSectorLabel.js": "d116f843ac11255e651fdae84f6e0318ea190870",
-    "components/C1BrokerCashReview.js": "0645f86f8a268fcb9c9486c5aae3070783488d96",
+    "components/C1BrokerCashReview.js": "36972734d6bae1517e7ea25151d079ebd2a09eef",
     "lib/c1BrokerCashJournal.js": "fa8dffdfcb9847c2c9cf78ab871b07afde71f2e9",
     "lib/c1BrokerCashReviewService.js": "2c6444bcc64b6549f2d87298972ae11880fc81cd",
     "lib/c1BrokerStatementReview.js": "e85a8dd897f0b3d3aff31ba3c7b0c9ba66318b77",

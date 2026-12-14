@@ -51,11 +51,18 @@ assert(home.includes('accountResponseVerified&&accountMatches&&!coreCashReviewPe
 assert(home.includes('Review cash activity')&&home.includes("getElementById('c1-statement-review')")&&form.includes('id="c1-statement-review"'));
 // Exercise the component's actual pre-render guards and effects without JSX.
 const pre=form.slice(form.indexOf('function C1BrokerCashReview('),form.indexOf(' return <section className="card c1TradeRecorder"'));
+const win={location:{hash:'#review=old',pathname:'/',search:'?view=account'},history:{replaceState:(_,title,url)=>{
+ assert.equal(url,'/?view=account');win.location.hash='';
+}},addEventListener:(event,fn)=>{assert.equal(event,'hashchange');win.changed=fn;}};
 const render=vm.runInNewContext('('+pre+'return "visible";})',{
+ window:win,C1_BROKER_CASH_RECOVERY_PREFIX:'#review=',
  useState:v=>[v,()=>{}],useRef:v=>({current:v}),useEffect:fn=>fn(),
  loadC1BrokerCashRecovery(){throw Error('No earlier recovery may start');}
 });
 assert.equal(render({decision,applied:true}),null);
+assert.equal(win.location.hash,'');
+win.location.hash='#other';win.changed();assert.equal(win.location.hash,'#other');
+win.location.hash='#review=again';win.changed();assert.equal(win.location.hash,'');
 assert.equal(render({decision,applied:true,cashNotice:notice(view),ready:true}),'visible');
 assert.equal(render({decision,applied:false,cashNotice:notice(view),ready:true}),'visible');
 assert(form.includes('if(manualOnly||!recovery')&&form.includes('confirmed&&(!requiresAttribution||attributionConfirmed)'));
