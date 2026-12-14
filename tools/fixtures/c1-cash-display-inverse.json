@@ -1,0 +1,66 @@
+{
+  "pages/index.js": {
+    "beforeHash": "eebaf80625aabef7dcdca2871e8973796cd37a0b",
+    "afterHash": "5bd40c15467185a33a91b31c68ea476c14c28f93",
+    "chunks": [
+      {
+        "before": "function c1ApprovedRepairReceipt(view){",
+        "after": "// Display only. Compare the saved balance with the same actual books used\n// by the server. Projected orders and the pre-fill plan never fund this view.\nfunction c1CashReviewNotice(view){\n  const decision=view?.decision,plan=view?.openingPlan;\n  if(!decision?.current||decision.accountMismatch||decision.currentCashSource!=='confirmed-brokerage-balance'||\n    decision.cashAccountingStatus?.status!=='applied'||decision.cashAccounting?.sourceSessionDate!==decision.sourceSessionDate)return null;\n  const cash=decision.brokerageCash,required=plan?.cashAccountingStatus==='review-required';\n  if(plan&&(!required||plan.sourceSessionDate!==decision.sourceSessionDate||plan.providerVerified!==true))return null;\n  const unavailable=required?{paused:true,message:'The cash difference could not be verified. Check the saved balance and review account activity.'}:null;\n  if(!Number.isFinite(cash)||!decision.brokerageCashCurrent||(plan&&plan.brokerageCash!==cash))return unavailable;\n  let activityCash;\n  if(!plan&&view.intradaySession?.fills?.length){\n    // With saved fills the decision carries the reconciled post-fill amount.\n    // The completed books alone would omit those fills.\n    if(view.intradaySession.revision!==decision.revision)return null;\n    activityCash=decision.recordedLedgerCash;\n  }else{\n    const books=plan?plan.openingBooks:decision.financialOpeningBooks;\n    const amounts=['base','cooldown15','sector40'].map(id=>books?.[id]?.cash);\n    if(!amounts.every(Number.isFinite)||Object.keys(books).length!==amounts.length)return unavailable;\n    activityCash=amounts.reduce((total,value)=>total+value,0);\n  }\n  const difference=activityCash-cash;\n  if(!Number.isFinite(activityCash)||!Number.isFinite(difference)||Math.abs(difference)<=5)return unavailable;\n  const amount=Math.abs(difference).toLocaleString('en-US',{style:'currency',currency:'USD'});\n  const message='Recorded activity implies '+amount+(difference>0?' more':' less')+' cash than the saved Schwab balance.';\n  return {paused:required,message};\n}\n\nfunction c1ApprovedRepairReceipt(view){"
+      },
+      {
+        "before": "  const accountMatches=accountDifferences.length===0;",
+        "after": "  const accountMatches=accountDifferences.length===0;\n  const cashNotice=accountResponseVerified&&accountMatches&&!coreCashReviewPending?c1CashReviewNotice(accountView):null;"
+      },
+      {
+        "before": "applied={Boolean(c1ApprovedRepairReceipt(accountView))} decision={accountView.decision}",
+        "after": "applied={Boolean(c1ApprovedRepairReceipt(accountView))} cashNotice={cashNotice} decision={accountView.decision}"
+      },
+      {
+        "before": "    {[\"opportunities\",\"portfolio\"].includes(tab)&&accountView&&<C1AccountOpportunities view={tab}",
+        "after": "    {tab===\"opportunities\"&&cashNotice&&!reloading&&!loading&&!accountBusy&&<section className=\"card\" aria-label=\"Brokerage cash review\">\n      <h2>{cashNotice.paused?'Purchases paused for cash review':'Cash needs review'}</h2>\n      <p role=\"status\">{cashNotice.message}</p>\n      <p>Check transfers, Core trades, dividends and fees. Leave correctly recorded sales in place.</p>\n      <button type=\"button\" onClick={()=>{\n        setTab(\"account-tools\");\n        window.requestAnimationFrame(()=>{const panel=document.getElementById('c1-statement-review');panel?.focus();panel?.scrollIntoView({block:'start'});});\n      }}>Review cash activity</button>\n    </section>}\n    {[\"opportunities\",\"portfolio\"].includes(tab)&&accountView&&<C1AccountOpportunities view={tab}"
+      }
+    ]
+  },
+  "components/C1BrokerCashReview.js": {
+    "beforeHash": "fe4520d85aa40ca9606cbeb9cd23db9e2838fe43",
+    "afterHash": "36972734d6bae1517e7ea25151d079ebd2a09eef",
+    "chunks": [
+      {
+        "before": "busy=false,ready=false,applied=false}){",
+        "after": "busy=false,ready=false,applied=false,cashNotice=null}){"
+      },
+      {
+        "before": " const [recovery,setRecovery]=useState(null);",
+        "after": " const [recovery,setRecovery]=useState(null);\n const manualOnly=Boolean(applied||cashNotice);"
+      },
+      {
+        "before": "  if(applied||!recovery||recovery.attempted",
+        "after": "  if(manualOnly||!recovery||recovery.attempted"
+      },
+      {
+        "before": " },[recovery,ready,busy,revision,onReview,working,applied]);",
+        "after": " },[recovery,ready,busy,revision,onReview,working,manualOnly]);"
+      },
+      {
+        "before": "  const restore=()=>{try{const draft=loadC1BrokerCashRecovery",
+        "after": "  // An earlier completed correction never supplies a draft for a new mismatch.\n  const restore=()=>{try{\n   if(manualOnly){\n    const {hash,pathname,search}=window.location;\n    if(hash.startsWith(C1_BROKER_CASH_RECOVERY_PREFIX))window.history.replaceState(null,'',pathname+search);\n    return;\n   }\n   const draft=loadC1BrokerCashRecovery"
+      },
+      {
+        "before": "return()=>window.removeEventListener('hashchange',changed);\n },[]);",
+        "after": "return()=>window.removeEventListener('hashchange',changed);\n },[manualOnly]);"
+      },
+      {
+        "before": " if(applied)return null;",
+        "after": " if(applied&&!cashNotice)return null;"
+      },
+      {
+        "before": "<section className=\"card c1TradeRecorder\" aria-label=\"Review brokerage cash and statement\">",
+        "after": "<section className=\"card c1TradeRecorder\" aria-label=\"Review brokerage cash and statement\" id=\"c1-statement-review\" tabIndex={-1}>"
+      },
+      {
+        "before": "  <p>Opportunities and My Portfolio use your saved trades and cash. You can leave this form blank. Use a Schwab statement here when you want to compare account activity and confirm a cash correction.</p>",
+        "after": "  {cashNotice?<><p role=\"status\">{cashNotice.message}</p>\n   <p>Use the complete Schwab transaction history for this account from its first screener session through today. Include Core activity, transfers, fees, dividends and already recorded trades. Review the comparison before confirming any change.</p>\n   </>:<p>Opportunities and My Portfolio use your saved trades and cash. You can leave this form blank. Use a Schwab statement here when you want to compare account activity and confirm a cash correction.</p>}"
+      }
+    ]
+  }
+}
