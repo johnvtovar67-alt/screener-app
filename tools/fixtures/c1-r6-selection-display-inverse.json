@@ -1,0 +1,30 @@
+{
+  "lib/c1WeeklyAccountBoundary.js": {
+    "beforeHash": "187fbb85c0e0ceba5ff949d75239ac55be782d61",
+    "afterHash": "1cea3e139191110636078288e839202d78a31cc5",
+    "chunks": [
+      {
+        "before": "  const blocked=(view.openingPlan?.blockedOrders||[]).find(row=>row.symbol===symbol&&row.side==='buy');",
+        "after": "  // A failed weekly permission can leave only generic allocation limits in\n  // entryReviews. Report the actual check from this opening and review only.\n  if(selected&&status==='ACTIVE'&&decision.current===true&&!decision.accountMismatch&&\n     decision.sourceSessionDate===source&&view.openingPlan?.sourceSessionDate===source&&\n     view.openingPlan.date===seal?.openingDate&&d?.FSealSHA256===seal?.fingerprint){\n   const capacity=view.openingPlan.additionalSwingCapacity;\n   if(capacity?.sourceSessionDate===source&&capacity.scan?.fullWeeklySignalSHA256===seal.fingerprint){\n    const rows=capacity.reviews?.filter(row=>row.symbol===symbol)||[];\n    if(rows.length===1&&rows[0].rating==='Watch'){\n     const why=rows[0].reason;\n     if(why==='Original hard purchase check blocks target: eventClear')return 'The opening company event check did not clear. No new purchase.';\n     if(why==='Original hard purchase check blocks target: openingGapClear')return 'The opening price gap exceeded the entry limit.';\n     if(why==='Original hard purchase check blocks target: quoteVerified')return 'The opening price could not be verified.';\n    }\n   }\n  }\n  const blocked=(view.openingPlan?.blockedOrders||[]).find(row=>row.symbol===symbol&&row.side==='buy');"
+      }
+    ]
+  },
+  "components/C1AccountOpportunitiesView.js": {
+    "beforeHash": "d92e56758dae305fc2fc839fdf2482dfed1e6ef5",
+    "afterHash": "117336a966830e55ff40141d231fea5a47243613",
+    "chunks": [
+      {
+        "before": "// Hook-free synchronous rendering keeps time-sensitive callbacks in the parent render.",
+        "after": "// Read the saved weekly list, including targets excluded from Watch. Only\n// existing checked instructions can describe a purchase or supply a quantity.\nfunction weeklySelections({weekly,decision,watchSelection,ready,openingError,actionableBuys,sellActions}){\n const saved=weekly?.lastCompletedMembership,screen=decision.weeklyScreenEvidence;\n const targets=weekly?.targets,version=decision.actionVersion||decision.decisionId;\n if(!['PENDING_OPENING','ACTIVE'].includes(weekly?.status)||decision.current!==true||decision.accountMismatch||\n    !weekly.FSealSHA256||!weekly.sourceDate||weekly.sourceDate!==decision.sourceSessionDate||\n    saved?.sourceDate!==weekly.sourceDate||saved.FSealSHA256!==weekly.FSealSHA256||\n    !version||screen?.decisionId!==version||screen.sourceSessionDate!==weekly.sourceDate||\n    screen.engine!==weekly.contract||screen.FSealSHA256!==weekly.FSealSHA256||screen.DSealSHA256!==weekly.DSealSHA256||\n    (weekly.status==='ACTIVE')!==Boolean(weekly.DSealSHA256)||!Array.isArray(targets)||targets.length>3||\n    !Array.isArray(saved.targets)||saved.targets.length!==targets.length||new Set(targets).size!==targets.length||\n    targets.some((symbol,i)=>typeof symbol!=='string'||!symbol||symbol!==saved.targets[i])||\n    !watchSelection?.verified||watchSelection.sourceSessionDate!==weekly.sourceDate)return null;\n const account=decision.accountPolicy,checked=weekly.status==='ACTIVE'&&ready&&!openingError;\n return targets.map(symbol=>{\n  const row=watchSelection.diagnostics?.find(item=>item.symbol===symbol);\n  const sale=sellActions.find(item=>item.symbol===symbol);\n  const excluded=code=>row?.rejectionReasons?.includes(code);\n  const cooldown=account?.stockCooldowns?.find(item=>item.symbol===symbol&&item.active===true);\n  const held=excluded('already-held')||decision.positions?.some(item=>item.symbol===symbol);\n  const rating=screen.ratings?.find(item=>item.symbol===symbol);\n  function detail(){\n   if(sale?.holding?.stopTriggered)return 'Stop triggered. See My Portfolio for the exit status.';\n   if(sale||decision.activeExitSymbols?.includes(symbol)||excluded('active-account-exit'))return 'Exit takes priority. See My Portfolio.';\n   if(cooldown)return 'Loss cooldown'+(cooldown.resumesOn?' until '+cooldown.resumesOn:'')+'.';\n   if(account?.blockedSymbols?.includes(symbol)||excluded('account-stock-cooldown'))return 'Account restriction blocks reentry.';\n   if(checked&&actionableBuys.some(order=>order.symbol===symbol))return 'See the checked quantity below.';\n   if(row?.currentChecks?.event==='VERIFIED_BLOCKED')return 'A verified company event blocks new purchases.';\n   if(checked&&rating?.rating==='Watch'&&rating.screenReview?.why&&rating.screenReview.why!==weekly.reason)\n    return accountPolicyCopy(rating.screenReview.why,'R6');\n   if(held)return 'Already held. Counts toward the weekly limit.';\n   return checked?'No checked purchase.':'Opening and account checks pending.';\n  }\n  return {symbol,detail:detail()};\n });\n}\n// Hook-free synchronous rendering keeps time-sensitive callbacks in the parent render."
+      },
+      {
+        "before": " const cashReason=copy(presentation.cashReason);",
+        "after": " const cashReason=copy(presentation.cashReason);\n const selections=weekly&&!portfolioOnly?weeklySelections({weekly,decision,watchSelection,ready,openingError,actionableBuys,sellActions}):null;"
+      },
+      {
+        "before": "  {selectionEvidence?.evidenceComplete===false&&",
+        "after": "  {selections&&<div aria-label=\"R6 weekly selections\">\n   <b>Weekly selections \u00b7 {weekly.sourceDate} \u00b7 {selections.length} of 3</b>\n   {selections.length>0&&<ul>{selections.map(row=><li key={row.symbol}><b>{row.symbol}</b> \u2014 {row.detail}</li>)}</ul>}\n   <p className=\"sub\">The account can hold four Swing stocks. R6 selects up to three each week, including holdings. Blocked picks have no substitutes.</p>\n  </div>}\n  {selectionEvidence?.evidenceComplete===false&&"
+      }
+    ]
+  }
+}

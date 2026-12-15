@@ -1,6 +1,43 @@
 import {c1HoldPillLabel,c1HoldPillStyle} from '../lib/c1HoldPill';
 import {accountPolicyName,accountPolicyCopy,c1PlainDecisionReason} from '../lib/c1DecisionCopy';
 import {C1_WATCH_REASON_TEXT} from '../lib/c1CurrentWatchSelection';
+// Read the saved weekly list, including targets excluded from Watch. Only
+// existing checked instructions can describe a purchase or supply a quantity.
+function weeklySelections({weekly,decision,watchSelection,ready,openingError,actionableBuys,sellActions}){
+ const saved=weekly?.lastCompletedMembership,screen=decision.weeklyScreenEvidence;
+ const targets=weekly?.targets,version=decision.actionVersion||decision.decisionId;
+ if(!['PENDING_OPENING','ACTIVE'].includes(weekly?.status)||decision.current!==true||decision.accountMismatch||
+    !weekly.FSealSHA256||!weekly.sourceDate||weekly.sourceDate!==decision.sourceSessionDate||
+    saved?.sourceDate!==weekly.sourceDate||saved.FSealSHA256!==weekly.FSealSHA256||
+    !version||screen?.decisionId!==version||screen.sourceSessionDate!==weekly.sourceDate||
+    screen.engine!==weekly.contract||screen.FSealSHA256!==weekly.FSealSHA256||screen.DSealSHA256!==weekly.DSealSHA256||
+    (weekly.status==='ACTIVE')!==Boolean(weekly.DSealSHA256)||!Array.isArray(targets)||targets.length>3||
+    !Array.isArray(saved.targets)||saved.targets.length!==targets.length||new Set(targets).size!==targets.length||
+    targets.some((symbol,i)=>typeof symbol!=='string'||!symbol||symbol!==saved.targets[i])||
+    !watchSelection?.verified||watchSelection.sourceSessionDate!==weekly.sourceDate)return null;
+ const account=decision.accountPolicy,checked=weekly.status==='ACTIVE'&&ready&&!openingError;
+ return targets.map(symbol=>{
+  const row=watchSelection.diagnostics?.find(item=>item.symbol===symbol);
+  const sale=sellActions.find(item=>item.symbol===symbol);
+  const excluded=code=>row?.rejectionReasons?.includes(code);
+  const cooldown=account?.stockCooldowns?.find(item=>item.symbol===symbol&&item.active===true);
+  const held=excluded('already-held')||decision.positions?.some(item=>item.symbol===symbol);
+  const rating=screen.ratings?.find(item=>item.symbol===symbol);
+  function detail(){
+   if(sale?.holding?.stopTriggered)return 'Stop triggered. See My Portfolio for the exit status.';
+   if(sale||decision.activeExitSymbols?.includes(symbol)||excluded('active-account-exit'))return 'Exit takes priority. See My Portfolio.';
+   if(cooldown)return 'Loss cooldown'+(cooldown.resumesOn?' until '+cooldown.resumesOn:'')+'.';
+   if(account?.blockedSymbols?.includes(symbol)||excluded('account-stock-cooldown'))return 'Account restriction blocks reentry.';
+   if(checked&&actionableBuys.some(order=>order.symbol===symbol))return 'See the checked quantity below.';
+   if(row?.currentChecks?.event==='VERIFIED_BLOCKED')return 'A verified company event blocks new purchases.';
+   if(checked&&rating?.rating==='Watch'&&rating.screenReview?.why&&rating.screenReview.why!==weekly.reason)
+    return accountPolicyCopy(rating.screenReview.why,'R6');
+   if(held)return 'Already held. Counts toward the weekly limit.';
+   return checked?'No checked purchase.':'Opening and account checks pending.';
+  }
+  return {symbol,detail:detail()};
+ });
+}
 // Hook-free synchronous rendering keeps time-sensitive callbacks in the parent render.
 export function renderC1AccountOpportunitiesView({portfolioOnly,evidence,openingError,manualRecommendations,ready,decision,presentation,sellActions,plainReason:explain,positionOrders,actionableBuys,holdingPresentation,verifyActions,exits,orders,ratedTiles,waitingReason,actionTone,buys,watch,watchView,ratedRows,selectionEvidence,watchSelection}){
  const policy=accountPolicyName(decision.weeklyPolicy?.contract),weekly=policy==='R6'?decision.weeklyPolicy:null;
@@ -10,6 +47,7 @@ export function renderC1AccountOpportunitiesView({portfolioOnly,evidence,opening
  const noWeeklyBuy=offCycleChecked&&!accountChecksIncomplete&&manualRecommendations.orders.every(order=>order.side!=='buy');
  const isolated=decision.stockScreen?.scan?.isolatedHistorySymbols||[];
  const cashReason=copy(presentation.cashReason);
+ const selections=weekly&&!portfolioOnly?weeklySelections({weekly,decision,watchSelection,ready,openingError,actionableBuys,sellActions}):null;
  return <><section className={portfolioOnly?"card rotationBox":"card"} aria-label={portfolioOnly?"Portfolio actions":policy+" account opportunities"} data-c1-decision-version={decision.actionVersion}>
   <h2>{portfolioOnly?'Portfolio Action':'Opportunities'}</h2>
   {isolated.length>0&&<p role="status" aria-label="Unavailable stock histories">Price history unavailable for <b>{isolated.join(', ')}</b> on {decision.sourceSessionDate}. R6 excluded {isolated.length===1?'this stock':'these stocks'} from ranking. Other stocks with verified data are shown below.</p>}
@@ -17,6 +55,11 @@ export function renderC1AccountOpportunitiesView({portfolioOnly,evidence,opening
    {positionOrders.map(order=><p key={order.id}><b>Sell {order.shares} {order.shares===1?'share':'shares'} of {order.symbol}.</b> See My Portfolio for the sale details.</p>)}
   </div>}
   {weekly&&<p role="status" aria-label="Weekly strategy status"><b>R6 weekly momentum</b> — {decision.current!==true?'Last returned status: ':''}{weekly.status==='OFF_CYCLE'?(openingError?'Between scheduled weekly reviews. Today’s opening checks are incomplete.':weekly.reason):<>{weekly.status==='ACTIVE'?'Weekly review available.':weekly.status==='PENDING_SOURCE'?'Weekly review pending.':weekly.status==='PENDING_OPENING'?'Waiting for verified opening checks.':'Weekly instructions paused.'} {weekly.reason}</>}</p>}
+  {selections&&<div aria-label="R6 weekly selections">
+   <b>Weekly selections · {weekly.sourceDate} · {selections.length} of 3</b>
+   {selections.length>0&&<ul>{selections.map(row=><li key={row.symbol}><b>{row.symbol}</b> — {row.detail}</li>)}</ul>}
+   <p className="sub">The account can hold four Swing stocks. R6 selects up to three each week, including holdings. Blocked picks have no substitutes.</p>
+  </div>}
   {selectionEvidence?.evidenceComplete===false&&(!offCycleChecked||selectionEvidence.accountEvidenceComplete===false)&&<p role="status" aria-label="Current candidate evidence">{weekly?'Some purchase checks are incomplete. R6 can show a verified trade, but it cannot rule out other buys.':'Current candidate evidence is incomplete. Only independently checked quantities for verified stocks are authorized. Refresh to complete missing quote, event or history checks.'}</p>}
   {!portfolioOnly&&evidence.pending&&<div role="status" aria-label="Entry verification details"><p>{c1PlainDecisionReason({action:'NO PURCHASE',reason:evidence.reason})}</p><ul>{evidence.issues.map(issue=><li key={issue}>{issue}</li>)}</ul>{!ready&&<p>Account/opening review: {openingError||manualRecommendations?.reason||'No checked opening review has returned. Tap Reload to request it.'}</p>}</div>}
   {!portfolioOnly&&<><p className="sub">Signals based on {decision.sourceSessionDate} close · Schwab cash available to trade: {Number.isFinite(decision.brokerageCash)?decision.brokerageCash.toLocaleString('en-US',{style:'currency',currency:'USD'}):'Not entered'}</p>
