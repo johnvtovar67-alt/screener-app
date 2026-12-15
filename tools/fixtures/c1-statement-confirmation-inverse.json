@@ -1,0 +1,56 @@
+{
+  "lib/c1AccountService.js": {
+    "beforeHash": "d7f7910ebab891591dc3de216af3054038d713fe",
+    "afterHash": "854b318186713498f8acc0d076aaec4ca8bd55f6",
+    "chunks": [
+      {
+        "before": "function completedThrough({account,book,now=new Date(),beforeDate},evaluatingLast) {",
+        "after": "function completedThrough({account,book,now=new Date(),beforeDate},evaluatingLast,statementPass=false) {"
+      },
+      {
+        "before": "  if(weekly&&weekly.completedSourceDate===session.date&&account.weeklyState?.FSeals?.at(-1)?.sourceDate===session.date&&\n     !weekly.invalidatedFSources.size&&!weekly.unavailableFSources.size)bindC1WeeklyActualAccount(derived);",
+        "after": "  // A statement pass immediately evaluates this exact completed account.\n  // Its continuation calls captureCompleted before constructing the decision.\n  // Keep intermediate closes in order and preserve preview suppression.\n  if(weekly&&weekly.completedSourceDate===session.date&&(statementPass||\n     (account.weeklyState?.FSeals?.at(-1)?.sourceDate===session.date&&\n      !weekly.invalidatedFSources.size&&!weekly.unavailableFSources.size)))bindC1WeeklyActualAccount(derived);"
+      },
+      {
+        "before": "export function deriveC1AccountAnalysis({account,book,now=new Date(),onCompletedReplay}={}) {\n bindC1WeeklyActualAccount(account);\n const completed=completedThrough({account,book,now},true);",
+        "after": "export function deriveC1AccountAnalysis({account,book,now=new Date(),onCompletedReplay,statementPass=false}={}) {\n bindC1WeeklyActualAccount(account);\n const completed=completedThrough({account,book,now},true,statementPass===true);"
+      }
+    ]
+  },
+  "lib/c1BrokerCashReviewService.js": {
+    "beforeHash": "2c6444bcc64b6549f2d87298972ae11880fc81cd",
+    "afterHash": "4ace83a3baf39a753fd71f8c4623eae375d28252",
+    "chunks": [
+      {
+        "before": "function financialPreview({account,staged,book,now}){\n const view=deriveC1AccountAnalysis({account:staged,book,now}),continued=c1CashAccountingDecisionContinued(view.decision);",
+        "after": "function analyzeCorrection({account,staged,book,now,onCompletedReplay}){\n const view=deriveC1AccountAnalysis({account:staged,book,now,onCompletedReplay,statementPass:true}),continued=c1CashAccountingDecisionContinued(view.decision);"
+      },
+      {
+        "before": " attributionConfirmed=false,now=new Date()}={}){",
+        "after": " attributionConfirmed=false,now=new Date(),onConfirmedAnalysis}={}){"
+      },
+      {
+        "before": " // Re-evaluate with the final bound journal identity before any storage write.\n financialPreview({account,staged,book,now});",
+        "after": " // Re-evaluate with the final bound journal identity before any storage write.\n // Only the confirming handler needs a publishable decision. Hand it the\n // fully checked final analysis and the recorder's pre-overlay evidence\n // synchronously, without a third replay or any cross-request cache.\n if(typeof onConfirmedAnalysis==='function'){\n  let replay;\n  const {view}=analyzeCorrection({account,staged,book,now,onCompletedReplay:value=>{replay=value;}});\n  onConfirmedAnalysis(view,replay);\n }else financialPreview({account,staged,book,now});"
+      },
+      {
+        "before": "const __c1WeeklyOriginalFinancialPreview=financialPreview;\nfinancialPreview=function(input){return c1WeeklyFinancialPreview(()=>__c1WeeklyOriginalFinancialPreview(input));};",
+        "after": "function financialPreview(input){return c1WeeklyFinancialPreview(()=>analyzeCorrection(input));}"
+      }
+    ]
+  },
+  "pages/api/c1-account.js": {
+    "beforeHash": "a5eb8b7bfc4afd34c6edd10a2cb138eaa18cdb72",
+    "afterHash": "dbfbfab09f389bec78eb70e2d8a9a8249ec4af81",
+    "chunks": [
+      {
+        "before": "function completedAnalysisView({account,book,now,holdingReviewError=null,analysis}){\n let replay;",
+        "after": "function completedAnalysisView({account,book,now,holdingReviewError=null,analysis,replay}){"
+      },
+      {
+        "before": "    const next=confirmC1BrokerCashCorrection({...args,reviewId:body.reviewId,confirmed:body.confirmed===true,attributionConfirmed:body.attributionConfirmed===true});\n    phase('broker-cash-confirm-analysis');\n    const view=completedAnalysisView({account:next,book,now});",
+        "after": "    let analysis,replay;\n    const next=confirmC1BrokerCashCorrection({...args,reviewId:body.reviewId,confirmed:body.confirmed===true,attributionConfirmed:body.attributionConfirmed===true,\n     onConfirmedAnalysis:(checked,completed)=>{analysis=checked;replay=completed;}});\n    phase('broker-cash-confirm-analysis');\n    // An already saved receipt supplies no new analysis and uses the normal read.\n    const view=completedAnalysisView({account:next,book,now,analysis,replay});"
+      }
+    ]
+  }
+}

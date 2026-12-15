@@ -78,8 +78,7 @@ function withCoreCashDecision(decision,account,now){
  return {...decision,brokerageCashCurrent,executableCash,brokerageCashStatus,brokerageCashReason};
 }
 
-function completedAnalysisView({account,book,now,holdingReviewError=null,analysis}){
- let replay;
+function completedAnalysisView({account,book,now,holdingReviewError=null,analysis,replay}){
  if(!analysis)analysis=deriveC1AccountAnalysis({account,book,now,onCompletedReplay:value=>{replay=value;}});
  const decision=withCoreCashDecision(analysis.decision,account,now);
  const activity=account.intradayActivity,clock=easternMarketClock(now);
@@ -355,9 +354,12 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     const args={account,book,portfolioRecord,statementText:body.statementText,expectedRevision:body.expectedRevision,now};
     phase(operation==='review-broker-cash-history'?'broker-cash-review':'broker-cash-confirm');
     if(operation==='review-broker-cash-history')return res.status(200).json({cashReview:reviewC1BrokerCashCorrection(args)});
-    const next=confirmC1BrokerCashCorrection({...args,reviewId:body.reviewId,confirmed:body.confirmed===true,attributionConfirmed:body.attributionConfirmed===true});
+    let analysis,replay;
+    const next=confirmC1BrokerCashCorrection({...args,reviewId:body.reviewId,confirmed:body.confirmed===true,attributionConfirmed:body.attributionConfirmed===true,
+     onConfirmedAnalysis:(checked,completed)=>{analysis=checked;replay=completed;}});
     phase('broker-cash-confirm-analysis');
-    const view=completedAnalysisView({account:next,book,now});
+    // An already saved receipt supplies no new analysis and uses the normal read.
+    const view=completedAnalysisView({account:next,book,now,analysis,replay});
     phase('account-save');
     account=await saveC1AccountUpdate({store:checkedStore,path,saved,account:next,operation,book,now});
     return res.status(200).json({...view,brokerCashCorrectionReceipt:{reviewId:body.reviewId,revision:account.revision}});
