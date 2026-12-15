@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "prebuild": "node tools/c1-release-freeze-check.cjs && node tools/canonical-integrity.cjs && node tools/run-regressions.cjs",
+    "prebuild": "node tools/r6-independent-signal-audit.cjs && node tools/c1-release-freeze-check.cjs && node tools/canonical-integrity.cjs && node tools/run-regressions.cjs",
     "build": "next build",
     "start": "next start",
     "verify": "node tools/c1-release-freeze-check.cjs && node tools/canonical-integrity.cjs && node tools/run-regressions.cjs",
