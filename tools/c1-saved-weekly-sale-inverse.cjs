@@ -20,7 +20,11 @@ function restorePlainOpeningCopy(file,source){
 function restoreHistoryRetry(file,source){
  return undo(file,source,require('./fixtures/c1-r6-member-history-retry-inverse.json')[file]);
 }
+function restoreCooldownTargetOpening(file,source){
+ return undo(file,source,require('./fixtures/c1-r6-cooldown-target-opening-inverse.json')[file]);
+}
 function restoreSelectionDisplay(file,source){
+ source=restoreCooldownTargetOpening(file,source);
  source=restoreHistoryRetry(file,source);
  source=restorePlainOpeningCopy(file,source);
  return undo(file,source,require('./fixtures/c1-r6-selection-display-inverse.json')[file]);
@@ -50,4 +54,4 @@ function restore(file,source){
  source=undo(file,source,require('./fixtures/c1-r6-preopen-hardening-inverse.json')[file]);
  return undo(file,source,files[file]||require('./fixtures/c1-r6-exited-opening-inverse.json')[file]);
 }
-module.exports={restore,restoreOpeningTransport,restoreMemberHistory,restoreDailyRefresh,restoreSelectionDisplay,restorePlainOpeningCopy,restoreHistoryRetry};
+module.exports={restore,restoreOpeningTransport,restoreMemberHistory,restoreDailyRefresh,restoreSelectionDisplay,restorePlainOpeningCopy,restoreHistoryRetry,restoreCooldownTargetOpening};

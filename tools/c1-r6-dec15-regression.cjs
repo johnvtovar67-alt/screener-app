@@ -2,11 +2,11 @@
 // No provider, storage, research replay or live execution.
 const assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node:crypto');
 const pins=require('./fixtures/c1-r6-dec15-inverse.json');
-const {restoreDailyRefresh}=require('./c1-saved-weekly-sale-inverse.cjs');
+const {restoreDailyRefresh,restoreCooldownTargetOpening}=require('./c1-saved-weekly-sale-inverse.cjs');
 const clone=x=>JSON.parse(JSON.stringify(x)),hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const blob=s=>crypto.createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0'+s).digest('hex');
 for(const [file,pin] of Object.entries(pins)){
- const source=fs.readFileSync(file,'utf8');
+ const source=restoreCooldownTargetOpening(file,fs.readFileSync(file,'utf8'));
  assert.equal(blob(source),pin.afterHash);
  let original=source;
  for(const {before,after} of [...pin.chunks].reverse()){
