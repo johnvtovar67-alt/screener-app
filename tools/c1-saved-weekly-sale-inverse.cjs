@@ -14,7 +14,11 @@ function undo(file,source,pin){
  assert.equal(blob(source),pin.beforeHash,file);
  return source;
 }
+function restorePlainOpeningCopy(file,source){
+ return undo(file,source,require('./fixtures/c1-r6-plain-opening-copy-inverse.json')[file]);
+}
 function restoreSelectionDisplay(file,source){
+ source=restorePlainOpeningCopy(file,source);
  return undo(file,source,require('./fixtures/c1-r6-selection-display-inverse.json')[file]);
 }
 function restoreDailyRefresh(file,source){
@@ -42,4 +46,4 @@ function restore(file,source){
  source=undo(file,source,require('./fixtures/c1-r6-preopen-hardening-inverse.json')[file]);
  return undo(file,source,files[file]||require('./fixtures/c1-r6-exited-opening-inverse.json')[file]);
 }
-module.exports={restore,restoreOpeningTransport,restoreMemberHistory,restoreDailyRefresh,restoreSelectionDisplay};
+module.exports={restore,restoreOpeningTransport,restoreMemberHistory,restoreDailyRefresh,restoreSelectionDisplay,restorePlainOpeningCopy};

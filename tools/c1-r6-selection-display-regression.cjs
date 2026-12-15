@@ -1,10 +1,10 @@
 // Fictional symbols only. Use the current boundary and the raw component.
 const assert=require('node:assert/strict'),fs=require('node:fs'),{createHash}=require('node:crypto');
-const {restoreSelectionDisplay}=require('./c1-saved-weekly-sale-inverse.cjs');
+const {restoreSelectionDisplay,restorePlainOpeningCopy}=require('./c1-saved-weekly-sale-inverse.cjs');
 const pins=require('./fixtures/c1-r6-selection-display-inverse.json');
 const blob=text=>createHash('sha1').update('blob '+Buffer.byteLength(text)+'\0'+text).digest('hex');
 for(const [file,pin] of Object.entries(pins)){
- const source=fs.readFileSync(file,'utf8');
+ const source=restorePlainOpeningCopy(file,fs.readFileSync(file,'utf8'));
  assert.equal(blob(source),pin.afterHash);
  const before=restoreSelectionDisplay(file,source);
  assert.equal(blob(before),pin.beforeHash);
@@ -85,12 +85,22 @@ const clone=x=>JSON.parse(JSON.stringify(x));
  const record={exports:{}};
  new Function('require','module','exports',compiled)(name=>name.startsWith('../lib/')?loader.load(name,path.resolve(file)):require(name.startsWith('@babel/runtime/')?'next/dist/compiled/'+name:name),record,record.exports);
  function render(info,portfolioOnly=false){
-  const props={...info,portfolioOnly,evidence:{pending:false},presentation:{},positionOrders:[],buys:[],watch:[],ratedTiles:[],
+  const props={...info,portfolioOnly,evidence:{pending:false},presentation:info.presentation||{},positionOrders:[],buys:[],watch:[],ratedTiles:[],
    sellActions:[],verifyActions:[],orders:[],exits:[],plainReason:()=>'',ratedRows:[],watchView:{rows:[]}};
   return renderToStaticMarkup(record.exports.renderC1AccountOpportunitiesView(props));
  }
  assert.match(render(pending),/Weekly selections.*3 of 3.*AAA.*Exit takes priority.*BBB.*cooldown.*CCC.*checks pending/s);
  assert.match(render(live),/company event check did not clear/);
+ const staleCash='Brokerage cash is from an earlier Eastern date. Update Brokerage Cash before a new R6 purchase.';
+ const pendingMessage=render({...pending,weeklyPolicy:{...pending.weeklyPolicy,reason:'Verified regular-session native opening evidence is pending. Daily protection remains active.'},decision:{...pending.decision,weeklyPolicy:{...pending.decision.weeklyPolicy,reason:'Verified regular-session native opening evidence is pending. Daily protection remains active.'},stockScreen:{...pending.decision.stockScreen,scan:{isolatedHistorySymbols:['ZZZ']}}},waitingReason:'Manual quantities become available during the regular session after opening checks pass.'});
+ assert.match(render({...pending,presentation:{cashReason:staleCash}}),/Your saved Schwab cash balance is from a previous day/);
+ assert.match(pendingMessage,/Rankings may differ if the missing data is recovered/);
+ assert.match(pendingMessage,/R6 still needs to verify regular-session opening prices and purchase checks/);
+ assert.match(pendingMessage,/R6 purchase checks are pending/);
+ assert.match(pendingMessage,/During regular market hours, reload Opportunities/);
+ assert.doesNotMatch(pendingMessage,/native opening evidence/);
+ assert.match(render({...pending,openingError:'unavailable'}),/R6 could not complete purchase checks/);
+
  assert.doesNotMatch(render(live),/data-action="BUY"|position slots are allocated/);
  assert.doesNotMatch(render(live,true),/Weekly selections/);
  assert.doesNotMatch(render({...live,decision:{...live.decision,current:false}}),/Weekly selections/);
