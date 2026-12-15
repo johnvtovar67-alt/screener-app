@@ -1,0 +1,12 @@
+{
+  "lib/c1CashAccounting.js": {
+    "beforeHash": "bb02783b21ac6bb6ef0f14d58c6580f864dd6c10",
+    "afterHash": "0d26e7e86efc0d7a4fee92022b035bba5048496d",
+    "chunks": [
+      {
+        "before": " state.days.push(day);",
+        "after": " // The ledger posts an in-kind receipt to accepted.books after this call.\n // Earlier no-fill days can share those same books. Retain their pre-posting\n // state for predecessor journals without cloning plans or fill evidence.\n const pendingReceipt=state.nonCash.some(event=>event.effectiveSessionDate>=day.date);\n state.days.push(pendingReceipt?{...day,accepted:{...day.accepted,books:clone(day.accepted.books)}}:day);"
+      }
+    ]
+  }
+}
