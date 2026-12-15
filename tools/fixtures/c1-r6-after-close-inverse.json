@@ -1,0 +1,24 @@
+{
+  "lib/c1WeeklyAccountBoundary.js": {
+    "beforeHash": "1129c8555e115a6433f6ea73be2d1a074f092204",
+    "afterHash": "187fbb85c0e0ceba5ff949d75239ac55be782d61",
+    "chunks": [
+      {
+        "before": "import {previousMarketSessionDay,easternMarketClock} from './marketSession';",
+        "after": "import {previousMarketSessionDay,easternMarketClock,marketSessionCloseMinutes} from './marketSession';"
+      },
+      {
+        "before": " const evidence=researchFullWeeklyEvidence(),date=easternMarketClock(context.now)?.key,initialRelevant=",
+        "after": " const evidence=researchFullWeeklyEvidence(),clock=easternMarketClock(context.now),date=clock?.key;\n const initialRelevant="
+      },
+      {
+        "before": ",source=initialRelevant?context.initialSourceDate:previousMarketSessionDay(date),seal=evidence.FSeals.find(row=>row.sourceDate===source),d=context.admittedOpenings.has(date)?evidence.DSeals.find(row=>row.openingDate===date):null,latestF=",
+        "after": ";\n // After a scheduled close, show its saved review alongside the same day's\n // closing signals. Today's opening belongs to the previous session's review.\n const closedReview=!initialRelevant&&clock?.isSessionDay&&clock.minutes>=marketSessionCloseMinutes(date)&&\n  date===context.completedSourceDate&&date===view.decision?.sourceSessionDate&&view.decision.current===true&&\n  view.manualRecommendations?.status!=='ready'&&context.isScheduled(date)&&\n  evidence.FSeals.some(row=>row.sourceDate===date&&row.openingDate===nextC1PolicySession(date));\n const source=initialRelevant?context.initialSourceDate:closedReview?date:previousMarketSessionDay(date);\n const seal=evidence.FSeals.find(row=>row.sourceDate===source);\n const d=!closedReview&&context.admittedOpenings.has(date)?evidence.DSeals.find(row=>row.openingDate===date):null;\n const latestF="
+      },
+      {
+        "before": " const reason=completionPending&&!unavailable&&!invalid?",
+        "after": " const reason=closedReview&&status==='PENDING_OPENING'?\n  'The '+source+' review is complete. Instructions wait for the '+nextC1PolicySession(source)+' market open and account checks. Daily protection remains active.':\n  completionPending&&!unavailable&&!invalid?"
+      }
+    ]
+  }
+}

@@ -15,6 +15,7 @@ function undo(file,source,pin){
  return source;
 }
 function restoreDailyRefresh(file,source){
+ source=undo(file,source,require('./fixtures/c1-r6-after-close-inverse.json')[file]);
  source=undo(file,source,require('./fixtures/c1-statement-confirmation-inverse.json')[file]);
  source=undo(file,source,require('./fixtures/c1-in-kind-journal-replay-inverse.json')[file]);
  source=undo(file,source,require('./fixtures/c1-schwab-qualified-dividend-inverse.json')[file]);
