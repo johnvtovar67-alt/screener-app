@@ -1,6 +1,6 @@
 // Fictional symbols only. Use the current boundary and the raw component.
 const assert=require('node:assert/strict'),fs=require('node:fs'),{createHash}=require('node:crypto');
-const {restoreSelectionDisplay,restorePlainOpeningCopy}=require('./c1-saved-weekly-sale-inverse.cjs');
+const {restoreSelectionDisplay,restorePlainOpeningCopy,restoreDec16}=require('./c1-saved-weekly-sale-inverse.cjs');
 const pins=require('./fixtures/c1-r6-selection-display-inverse.json');
 const blob=text=>createHash('sha1').update('blob '+Buffer.byteLength(text)+'\0'+text).digest('hex');
 for(const [file,pin] of Object.entries(pins)){
@@ -19,11 +19,11 @@ const boundary=createResearchModuleLoader(process.cwd(),{
  'lib/c1R6NativeSimulator.js':{...loader.load('lib/c1R6NativeSimulator.js'),researchFullWeeklyEvidence:()=>evidence}
 }).load('lib/c1WeeklyAccountBoundary.js');
 const F='2026-12-14',D='2026-12-15',targets=['AAA','BBB','CCC'];
-async function inspect({active=true,key='eventClear',fingerprint='F',duplicate=false,openingF='F'}={}){
+async function inspect({active=true,key='eventClear',fingerprint='F',duplicate=false,openingF='F',trend=null}={}){
  const account={weeklyPolicy:{}},now=new Date(active?D+'T15:00:00Z':D+'T03:30:00Z');
  evidence={FSeals:[{sourceDate:F,openingDate:D,fingerprint:'F',review:{targetSymbols:targets,reviewComplete:true}}],
   DSeals:active?[{openingDate:D,FSealSHA256:openingF,fingerprint:'D'}]:[]};
- context={account,now,completedSourceDate:F,initialSourceDate:'2026-11-30',initialOpeningDate:'2026-12-01',activation:{},
+ context={account,now,trend:{block:symbol=>symbol==='CCC'?trend:null},completedSourceDate:F,initialSourceDate:'2026-11-30',initialOpeningDate:'2026-12-01',activation:{},
   isScheduled:c1R6ScheduledF,sourceViews:{features:new Map(),native:[],bindings:[]},nativeHooks:{researchFeasibleOriginalFConsumers:()=>({})},
   admittedOpenings:new Set(active?[D]:[]),invalidatedFSources:new Set(),unavailableFSources:new Set(),finish:x=>x,assertFirstPublication:()=>{}};
  const event={symbol:'CCC',rating:'Watch',reason:'Original hard purchase check blocks target: '+key};
@@ -42,6 +42,11 @@ async function inspect({active=true,key='eventClear',fingerprint='F',duplicate=f
  return result;
 }
 const file='components/C1AccountOpportunitiesView.js',source=fs.readFileSync(file,'utf8');
+const priorView=restoreDec16(file,source);
+assert.equal(blob(priorView),require('./fixtures/c1-r6-reconciled-orders-inverse.json')[file].afterHash);
+assert.equal(restoreDec16(file,priorView),priorView);
+assert.equal(restoreDec16(file,source+' '),source+' ');
+assert.equal(restoreDec16('unknown/'+file,source),source);
 const list=new Function('accountPolicyCopy',source.slice(source.indexOf('function weeklySelections('),source.indexOf('// Hook-free'))+';return weeklySelections;')(s=>s);
 function inputs(value){
  return {...value,ready:value.weeklyPolicy.status==='ACTIVE',weekly:value.weeklyPolicy,
@@ -84,11 +89,45 @@ const clone=x=>JSON.parse(JSON.stringify(x));
  const compiled=babel.transformSync(source,{filename:file,babelrc:false,configFile:false,presets:[[require.resolve('next/babel'),{'preset-env':{modules:'commonjs'}}]]}).code;
  const record={exports:{}};
  new Function('require','module','exports',compiled)(name=>name.startsWith('../lib/')?loader.load(name,path.resolve(file)):require(name.startsWith('@babel/runtime/')?'next/dist/compiled/'+name:name),record,record.exports);
- function render(info,portfolioOnly=false){
+ function render(info,portfolioOnly=false,overrides={}){
   const props={...info,portfolioOnly,evidence:{pending:false},presentation:info.presentation||{},positionOrders:[],buys:[],watch:[],ratedTiles:[],
-   sellActions:[],verifyActions:[],orders:[],exits:[],plainReason:()=>'',ratedRows:[],watchView:{rows:[]}};
+   sellActions:[],verifyActions:[],orders:[],exits:[],plainReason:()=>'',ratedRows:[],watchView:{rows:[]},...overrides};
   return renderToStaticMarkup(record.exports.renderC1AccountOpportunitiesView(props));
  }
+ // The dated server trend veto survives pending openings. No opening message
+ // or advisory on its own can become an executable purchase.
+ for(const active of [false,true])for(const [trend,copy] of [
+  ['r6-trend-invalidation',/Trend invalidated.*Two closes below.*No purchase or increase/],
+  ['r6-trend-unverified',/Trend unverified.*could not be verified.*No purchase or increase/]
+ ]){
+  const html=render(inputs(await inspect({active,trend})));
+  assert.match(html,copy);
+  assert.doesNotMatch(html,/idea green|Buy \d+ shares?/);
+ }
+ const advised=clone(live),snapshot=advised.decision.stockScreen;
+ Object.assign(snapshot,{sourceSessionDate:F,scan:{complete:true,sourceSessionDate:F}});
+ snapshot.candidates[2].sourceTiming={asOf:F,available:true,pass:false,strongPass:false};
+ const checked={symbol:'CCC',id:'checked',side:'buy',shares:4,estimatedPrice:52};
+ const tile={symbol:'CCC',rating:'Buy',order:checked,entryEvidence:{momentumScore:99,close:52}};
+ const purchase={ratedTiles:[tile],holdingPresentation:()=>null,actionTone:()=>'',actionableBuys:[checked]};
+ const blockedHtml=render(advised);
+ assert.match(blockedHtml,/Watch rank reflects historical strength/);
+ assert.match(blockedHtml,/Blocked picks have no substitutes.*keeps unused funds in cash/);
+ assert.match(blockedHtml,/company event check did not clear.*Timing advisory.*Wait for Reset/);
+ assert.doesNotMatch(blockedHtml,/idea green|Buy 4 shares/);
+ advised.decision.weeklyScreenEvidence.ratings[2].rating='Buy';
+ const prior=JSON.stringify({advised,purchase}),html=render(advised,false,purchase);
+ assert.match(html,/idea green.*Timing advisory.*Wait for Reset.*Buy 4 shares/);
+ assert.equal(html.match(/Wait for Reset/g).length,1);
+ assert.equal(JSON.stringify({advised,purchase}),prior);
+ for(const change of [{pass:true},{available:false},{asOf:D},{staleFallback:true},{current:false},{strongPass:true}]){
+  const copy=clone(advised);
+  Object.assign(copy.decision.stockScreen.candidates[2].sourceTiming,change);
+  assert.doesNotMatch(render(copy),/Wait for Reset/);
+ }
+ for(const copy of [pending,{...advised,ready:false},{...advised,openingError:'failed'}])
+  assert.doesNotMatch(render(copy,false,purchase),/idea green|Buy 4 shares/);
+ for(const shares of [0,1.5,-1])assert.doesNotMatch(render(advised,false,{...purchase,actionableBuys:[{...checked,shares}]}),/idea green/);
  assert.match(render(pending),/Weekly selections.*3 of 3.*AAA.*Exit takes priority.*BBB.*cooldown.*CCC.*checks pending/s);
  assert.match(render(live),/company event check did not clear/);
  const staleCash='Brokerage cash is from an earlier Eastern date. Update Brokerage Cash before a new R6 purchase.';

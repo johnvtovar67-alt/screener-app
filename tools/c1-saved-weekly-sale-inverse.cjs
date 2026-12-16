@@ -3,6 +3,7 @@
 const assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
 const files=require('./fixtures/c1-saved-weekly-sale-inverse.json');
+const {restore:restoreGT10}=require('./c1-r6-gt10-inverse.cjs');
 const blob=text=>createHash('sha1').update('blob '+Buffer.byteLength(text)+'\0').update(text).digest('hex');
 
 function undo(file,source,pin){
@@ -15,6 +16,8 @@ function undo(file,source,pin){
  return source;
 }
 function restoreDec16(file,source){
+ source=undo(file,source,require('./fixtures/c1-r6-opportunities-copy-inverse.json')[file]);
+ source=restoreGT10(file,source);
  return undo(file,source,require('./fixtures/c1-r6-dec16-inverse.json')[file]);
 }
 function restoreReconciledOrders(file,source){
@@ -26,6 +29,7 @@ function restorePlainOpeningCopy(file,source){
  return undo(file,source,require('./fixtures/c1-r6-plain-opening-copy-inverse.json')[file]);
 }
 function restoreHistoryRetry(file,source){
+ source=restoreGT10(file,source);
  return undo(file,source,require('./fixtures/c1-r6-member-history-retry-inverse.json')[file]);
 }
 function restoreCooldownTargetOpening(file,source){

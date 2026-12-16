@@ -8,7 +8,7 @@ const blob=s=>crypto.createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0'
 const extra=require('./fixtures/c1-r6-dec16-inverse.json');
 assert.deepEqual(Object.keys(extra).sort(),['lib/c1WeeklyEngine.js','lib/c1WeeklyPolicy.js']);
 for(const [file,pin] of Object.entries(extra)){
- const raw=fs.readFileSync(file,'utf8');
+ const raw=require('./c1-r6-gt10-inverse.cjs').restore(file,fs.readFileSync(file,'utf8'));
  assert.equal(blob(raw),pin.afterHash);
  assert.equal(blob(restoreDec16(file,raw)),pin.beforeHash);
  assert.equal(restoreDec16(file,raw+' '),raw+' ');
