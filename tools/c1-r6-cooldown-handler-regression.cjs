@@ -198,4 +198,32 @@ async function main(){
  results.recovery={pending:checks(pending).length,confirmed:checks(checked).length,earlierEvidenceIntact:true};
  console.log('SYNTHETIC_RESULT '+JSON.stringify(results));
 }
-main().catch(e=>{console.error(e.stack);process.exitCode=1});
+async function ordinaryReview(){
+ // Newly adopted on Thursday. A current Monday cash observation cannot
+ // supply Friday's missing activity. Explicit confirmation permits review.
+ source.book=null;
+ complete('2026-12-17');
+ const api=create(),f=api.fixture;
+ complete('2026-12-18');
+ f.now=new Date('2026-12-21T15:00:00Z');f.setCash(35000);
+ async function post(body={operation:'prepare-execution'}){
+  const r=await api.request('POST',body);assert.equal(r.status,200,r.body.error);return r.body;
+ }
+ const count=v=>v.manualRecommendations.orders.filter(o=>o.side==='buy').length;
+ const before=await post(),p=before.pendingSession;
+ assert.equal(p.date,'2026-12-18');
+ assert.equal(before.openingError,null);assert.equal(before.decision.brokerageCashCurrent,true);
+ assert.equal(count(before),0);assert(!before.openingPlan.orders.some(o=>o.side==='buy'));
+ assert(!f.account.issuedC1Entries?.length);
+ const previous=clone(f.account.weeklyState);
+ const record={date:p.date,openingObservedAt:p.openingObservedAt,complete:true,
+  ...(p.plan.completionPolicy?{completionPolicy:p.plan.completionPolicy}:{}),fills:[]};
+ await post({operation:'record-session',record,expectedRevision:f.account.revision});
+ const after=await post();
+ assert.equal(after.weeklyPolicy.sourceDate,'2026-12-18');
+ assert.equal(after.openingError,null);assert.equal(count(after),9);
+ assert.equal(f.account.issuedC1Entries.length,1);
+ for(const k of ['FSeals','DSeals'])assert.deepEqual(clone(f.account.weeklyState[k]),previous[k]);
+ console.log('PASS: Friday review keeps seals, withholds Buy/Add until activity confirmed, then issues only once.');
+}
+main().then(ordinaryReview).catch(e=>{console.error(e.stack);process.exitCode=1});
