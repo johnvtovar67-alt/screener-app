@@ -75,7 +75,7 @@
     "lib/c1IndexObservationStore.js": "f577e5980c8b7b80db6e5622835b79e038187022",
     "lib/c1InputArchive.js": "704beba7016268c1d77d36c23198b7d4df175eee",
     "lib/c1LegacyCapitalAdoption.js": "43fad6d25fc6e0e869944eecb197d3927acf4eaf",
-    "lib/c1LiveInput.js": "a125a7e9c4e407dac0a3823bed9fd963dab902cd",
+    "lib/c1LiveInput.js": "de85932746d95e14b9eee7f260edb5eb5a26b61a",
     "lib/c1LiveInputProvider.js": "f7d35c27ca1f6a59785d52636b8a8ded851b2fb6",
     "lib/c1ManualRecommendations.js": "8376b775d46955a725af503cc2ad48fb1351945f",
     "lib/c1OpeningPlan.js": "4f45b4497cbd119da064f1a7f85264f26ac328b4",
@@ -197,7 +197,7 @@
     "pages/api/research/v11-forward-extension.js": "125c55e063e4216d99f6fa78d00ef320fe23b067",
     "pages/api/research/v11-stress-test.js": "6c9d2257bd1753c9b069ef9b5f449850a1b6de33",
     "pages/api/top5.js": "2d75e478a955d9cf452dd82791cadb6eb7fb51cc",
-    "pages/api/version.js": "f5e779282555759a73822496035efdf16bf4c99f",
+    "pages/api/version.js": "c4048aeaadfbe3bb2c1d1c48e2f1b5a1f56545d1",
     "pages/index.js": "5bd40c15467185a33a91b31c68ea476c14c28f93",
     "styles/card-layout.css": "4ac831e11c630ac2927089e2b10dd767ce44f5ce",
     "lib/c1OrderDisplay.js": "652caf4da9ebb08ddf812e8d96a40f7c6850ffd5",
@@ -242,7 +242,7 @@
     "pages/api/ops/c1-acceptance.js": "f65137d297a6d2dd0a4940ce35daec4f4bf9d1c1",
     "lib/c1PurchaseDiagnostics.js": "5bfb089b71ae673a93c28eb0c1219fb6f0b13423",
     "lib/c1CurrentEventEvidence.js": "6e237dca006813ce4d5068046d88b71503f25a86",
-    "components/C1AccountOpportunitiesView.js": "d1d055986fcdb1c2c862e797d02ebe6804fad5ea",
+    "components/C1AccountOpportunitiesView.js": "564997c88b92fe7ef85b9a74b35b98e3e96c793d",
     "lib/blobErrors.js": "7fdd02966515b29acf8a1b36fd2150d2ad5252a9",
     "lib/c1SimulatorAccounting.js": "dacc9188b7e387fa6bd781396b1063f98983c002",
     "lib/c1OpportunitiesProjection.js": "665f21a1a257423d2ff632e3967f60ec089a7825",
@@ -338,7 +338,7 @@
     "lib/c1PartialAccountFacts.js": "bae1d46bc25518870a04ca9d438b1b0b8e16c528",
     "lib/c1PriorActivity.js": "aad3d5e2e68a0cf1194527a39545ff2672fae469",
     "lib/c1R6Trend.js": "585335594fef72ee31213221eb8d5dc7dcae7bf9",
-    "lib/c1R6TrendPolicy.js": "a9017341c9c9f01ccd4853204cd1382449ad4f18",
+    "lib/c1R6TrendPolicy.js": "bde25674fdec23622293c321023783a41455b82c",
     "lib/c1R6TrendReview.js": "dcb35f8d60bdaad3498ea92078d207c095ac7640"
   },
   "buyAuthorityAuthorization": "Owner identified a live-capital inconsistency on September 30: Portfolio Actions authorized a replacement buy that the verified Opportunities screen did not classify as Buy/Strong Buy. Fail closed by requiring the same current verified C1 opportunity classification before any Portfolio Actions replacement buy is displayed. No exit, ranking, sizing, cash, stop, fill, or execution rule is changed.",
@@ -508,5 +508,6 @@
   "firstR6SourceInitializationAuthorization20261130": "Direct owner approval: Approve November 30 close → December 1 start, at2026-11-30T20:34:58.303Z. ONE first F981/D982 initialization; regular phaseanchor/Dec4F985 unchanged. Prefer complete genuine original Mon certificate; own separately persisted source only for the approved price-vintage exception with all other original receipt/cohort/sector/compiler/window keys exact. Preserve prior C1 captures/financial facts/records and old issued recording. Genuine Mon-held ledger; overnight metadata permitted, Tue regular checked instructions only, real async/CAS publication cutoff and no pre-initialization attribution for new weekly fills/corrections. No new research, service, credentials, broker execution, financial correction or deadlines. Exact6088 inverse and all original fixtures/release jobs retained. See docs/operations/c1-r6-first-source-20261130.md.",
   "firstFCompletionAuthorization20261130": "Owner-authorized necessary repair of reproduced premature first-R6 F sealing on released6f718cd. Require original durable explicit Monday completion or genuine as-of-F adoption before initial capture/admission; derived carry is not confirmation. Withhold initial-session discretion on an already-stored unconfirmed first F without deleting/resealing or changing its ledger; unchanged explicit empty completion may release that same seal, actual F fills keep original invalidation. Preserve ordinary financial carry, source readiness, all history/recording/risk/intent/math/cadence and all prior fixtures through an exact6f inverse. Only lib/c1WeeklyEngine.js and lib/c1WeeklyAccountBoundary.js pins change. See docs/operations/c1-r6-first-f-completion-20261130.md.",
   "r6OpeningRevisionAuthorization": "December1 owner normal opening fails on protected entry-review reason; reproduce actual held target, finalize original projection once under its completed immutable all-sleeve D before strict price comparison. Only generated projection wrapper hash changes; original/native/financial/source/risk/cash/targets/timing/comparison/recording unchanged. Preserve138 prior fixtures via exact dd014765 inverse and all original head/main/preview/production gates.",
-  "isolatedR6TrendReview20261216": "Owner requested isolated GT10 implementation and independent QA. Default off. Preserve earlier R6 decisions and source oracles. Only the listed R6 trend, signal capture, permission, replay and explanatory paths change for this candidate. No approval for production, account changes or activation. See docs/operations/r6-isolated-20261216.md."
+  "isolatedR6TrendReview20261216": "Owner requested isolated GT10 implementation and independent QA. Default off. Preserve earlier R6 decisions and source oracles. Only the listed R6 trend, signal capture, permission, replay and explanatory paths change for this candidate. No approval for production, account changes or activation. See docs/operations/r6-isolated-20261216.md.",
+  "r6ProductionAuthorization20261216": "Owner explicitly approved the R6 two-close methodology conditional on successful hosted CI, independent operational validation and preservation of all safeguards. Supersedes isolatedR6TrendReview20261216. Start fresh observations at December 16 close, preserve incumbent recovery review and ordinary cadence. Include public first-close metadata and clearer opportunity labels. No account migration, trade or historical edit. See docs/operations/r6-isolated-20261216.md."
 }

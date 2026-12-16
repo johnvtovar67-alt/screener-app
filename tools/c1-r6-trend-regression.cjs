@@ -2,9 +2,10 @@ const assert=require('node:assert/strict');
 const {createResearchModuleLoader}=require('./research-module-loader.cjs');
 require('./c1-r6-trend-predicate.cjs');
 const load=createResearchModuleLoader(process.cwd());
-const {r6TrendFirstClose}=load.load('lib/c1R6TrendPolicy.js');
-assert.equal(r6TrendFirstClose(),null,'An unconfigured release must preserve the incumbent');
-const {createR6TrendReview}=load.load('lib/c1R6TrendReview.js');
+const {r6TrendFirstClose,validatedR6TrendFirstClose}=load.load('lib/c1R6TrendPolicy.js');
+const start='2026-12-16';
+assert.equal(r6TrendFirstClose(),start,'The production first close must be fixed');
+const {createR6TrendReview:deployed}=load.load('lib/c1R6TrendReview.js');
 const {applyC1StockMomentumOrders}=load.load('lib/c1R6StockMomentumExit.js');
 const date='2026-12-18',next='2026-12-21',last='2026-12-22';
 const history=(day,weak=true)=>({
@@ -15,15 +16,26 @@ const history=(day,weak=true)=>({
 });
 const sources=['2026-12-17',date,next].map(d=>history(d)).concat(history(last,false));
 const before=JSON.stringify(sources);
-assert.equal(createR6TrendReview(sources),null);
-const key='R6_ISOLATED_FIRST_CLOSE';
-const previous=process.env[key];
-try{
- for(const invalid of ['2026-12-17','2026-12-19','2026-12-25','2026-13-01','true']){
-  process.env[key]=invalid;
-  assert.throws(()=>r6TrendFirstClose(),/prospective/);
- }
- process.env[key]=date;
+const configured=day=>createResearchModuleLoader(process.cwd(),{
+ 'lib/c1R6TrendPolicy.js':{r6TrendFirstClose:()=>day}
+}).load('lib/c1R6TrendReview.js').createR6TrendReview;
+assert.equal(configured(null)(sources),null);
+for(const invalid of [null,'2026-12-15','2026-12-19','2026-12-25','2026-13-01','true']){
+ assert.throws(()=>validatedR6TrendFirstClose(invalid),/prospective/);
+}
+const second='2026-12-17',priorClose='2026-12-15';
+const active=deployed([history(start),history(second)]);
+assert.equal(active.block('ABC',priorClose),null);
+assert.equal(active.version(start),null);
+assert.equal(active.version(second).firstClose,start);
+const held=(reader,day)=>reader.held({ABC:{openedAt:start,episodeId:'x'}},{},day).ABC;
+assert(!held(active,start).confirmed);
+assert.equal(held(active,second).trigger.sourceSessionDate,second);
+const incomplete=deployed([history(second)]);
+assert(!held(incomplete,second).confirmed);
+assert.equal(incomplete.block('ABC',second),'r6-trend-unverified');
+{
+ const createR6TrendReview=configured(date);
  const trend=createR6TrendReview(sources);
  const seal={review:{targetSymbols:['ABC','DEF'],reviewComplete:true}};
  const permission=trend.permit({blocks:{DEF:'account-active-exit'},receipt:{sourceDate:date,FSeal:seal}});
@@ -55,7 +67,5 @@ try{
  assert.equal(sell.reason,reason);assert.equal(sell.shares,5);assert.equal(sell.phase,1);
  assert.equal(sell.estimatedPrice,100*(1-2.25/10000));
  assert.equal(JSON.stringify(sources),before);
-}finally{
- if(previous===undefined)delete process.env[key];else process.env[key]=previous;
 }
 console.log('PASS: R6 two-close authorization, episode continuity, precedence, sale cost, evidence limits and unchanged sources.');

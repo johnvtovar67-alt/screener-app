@@ -19,15 +19,15 @@ const changes = {
   },
   "lib/c1LiveInput.js": {
     "beforeSHA256": "3470fc464ffd40f57dab2bf24b154f6095d05af5a9dabfb1493f76ceb15b8cc1",
-    "afterSHA256": "f5c498c09bc76f3f7be5391ae5c7e5b4ccf4632a33dfcbe96515f1d524bf11fc",
+    "afterSHA256": "e3f0211b013c4bd21cd0f3b180703688a74e94bbf958b3ab842e2aad2c2f1fe7",
     "edits": [
       {
         "before": "import { compactReplaySession } from './replayDatasetCompaction';\nimport { isUsMarketSessionDay, latestCompletedMarketSessionDay } from './marketSession';\nimport {c1FullUniverseSelectionApplies} from './c1QualifiedSelection';\n",
-        "after": "import { compactReplaySession } from './replayDatasetCompaction';\nimport { isUsMarketSessionDay, latestCompletedMarketSessionDay, previousMarketSessionDay } from './marketSession';\nimport { r6TrendFirstClose } from './c1R6TrendPolicy';\nimport {c1FullUniverseSelectionApplies} from './c1QualifiedSelection';\n"
+        "after": "import { compactReplaySession } from './replayDatasetCompaction';\nimport { isUsMarketSessionDay, latestCompletedMarketSessionDay } from './marketSession';\nimport { r6TrendFirstClose } from './c1R6TrendPolicy';\nimport {c1FullUniverseSelectionApplies} from './c1QualifiedSelection';\n"
       },
       {
         "before": "  const session = compactReplaySession(compiled.sessions[0]);\n  // Preserve the original compiler's causal return witnesses before the old\n",
-        "after": "  const session = compactReplaySession(compiled.sessions[0]);\n  // Preserve only the compiler's adjusted observations on fresh S&P captures.\n  // The preceding close warms the first purchase review. Never splice daily\n  // prices from different adjustment vintages into a new moving average.\n  const firstClose = universe === 'sp500' ? r6TrendFirstClose() : null;\n  if (firstClose && sessionDate >= previousMarketSessionDay(firstClose)) {\n    for (const field of ['signals', 'positionSignals']) {\n      const timings = new Map((compiled.sessions[0][field] || []).map(row => [row.symbol, row.entryTiming]));\n      for (const row of session[field]) {\n        const timing = timings.get(row.symbol);\n        if (!timing || !row.entryTiming) continue;\n        for (const key of ['sma20', 'stockReturn20', 'spyReturn20']) {\n          if (Number.isFinite(timing[key])) row.entryTiming[key] = timing[key];\n        }\n      }\n    }\n  }\n  // Preserve the original compiler's causal return witnesses before the old\n"
+        "after": "  const session = compactReplaySession(compiled.sessions[0]);\n  // Preserve only the compiler's adjusted observations on fresh S&P captures.\n  // The first close starts the new observations. Never splice daily\n  // prices from different adjustment vintages into a new moving average.\n  const firstClose = universe === 'sp500' ? r6TrendFirstClose() : null;\n  if (firstClose && sessionDate >= firstClose) {\n    for (const field of ['signals', 'positionSignals']) {\n      const timings = new Map((compiled.sessions[0][field] || []).map(row => [row.symbol, row.entryTiming]));\n      for (const row of session[field]) {\n        const timing = timings.get(row.symbol);\n        if (!timing || !row.entryTiming) continue;\n        for (const key of ['sma20', 'stockReturn20', 'spyReturn20']) {\n          if (Number.isFinite(timing[key])) row.entryTiming[key] = timing[key];\n        }\n      }\n    }\n  }\n  // Preserve the original compiler's causal return witnesses before the old\n"
       }
     ]
   },

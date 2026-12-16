@@ -28,6 +28,12 @@ function weeklySelections({weekly,decision,watchSelection,ready,openingError,act
    if(sale||decision.activeExitSymbols?.includes(symbol)||excluded('active-account-exit'))return 'Exit takes priority. See My Portfolio.';
    if(cooldown)return 'Loss cooldown'+(cooldown.resumesOn?' until '+cooldown.resumesOn:'')+'.';
    if(account?.blockedSymbols?.includes(symbol)||excluded('account-stock-cooldown'))return 'Account restriction blocks reentry.';
+   // Only the two dated server vetoes apply before the opening checks run.
+   const why=rating?.rating==='Watch'&&rating.screenReview?.why;
+   if(why==='Two closes below the 20-session average with weaker 20-session returns than SPY. No purchase or increase at this review.')
+    return 'Trend invalidated. '+why;
+   if(why==='The two completed trend observations could not be verified. No purchase or increase at this review.')
+    return 'Trend unverified. '+why;
    if(checked&&actionableBuys.some(order=>order.symbol===symbol))return 'See the checked quantity below.';
    if(row?.currentChecks?.event==='VERIFIED_BLOCKED')return 'A verified company event blocks new purchases.';
    if(checked&&rating?.rating==='Watch'&&rating.screenReview?.why&&rating.screenReview.why!==weekly.reason)
@@ -51,6 +57,18 @@ export function renderC1AccountOpportunitiesView({portfolioOnly,evidence,opening
  const displayWeeklyReason=weekly?.reason==='Verified regular-session native opening evidence is pending. Daily protection remains active.'?'R6 still needs to verify regular-session opening prices and purchase checks. Daily stop and profit protection remain active.':weekly?.reason;
  const displayWaitingReason=policy==='R6'&&waitingReason==='Manual quantities become available during the regular session after opening checks pass.'?'During regular market hours, reload Opportunities to check eligible purchases and share quantities.':copy(waitingReason);
  const selections=weekly&&!portfolioOnly?weeklySelections({weekly,decision,watchSelection,ready,openingError,actionableBuys,sellActions}):null;
+ // Preserve the accepted close's timing warning, independent of trade authority.
+ function timingAdvisory(symbol){
+  const snapshot=decision.stockScreen,date=decision.sourceSessionDate;
+  if(!weekly||(!selections&&weekly.status!=='OFF_CYCLE')||!date||decision.current!==true||decision.accountMismatch||!watchSelection?.verified||watchSelection.sourceSessionDate!==date||
+     snapshot?.weeklyEngine!==weekly.contract||snapshot.sourceSessionDate!==date||snapshot.scan?.sourceSessionDate!==date||snapshot.scan.complete!==true)return null;
+  const rows=snapshot.candidates?.filter(candidate=>candidate.symbol===symbol);
+  const timing=rows?.length===1&&rows[0].sourceTiming;
+  if(timing?.asOf!==date||timing.available!==true||timing.pass!==false||timing.strongPass!==false||
+     timing.stale||timing.staleFallback||timing.staleVerification||timing.clientSnapshotFallback||timing.dataFeedSnapshotStale||
+     timing.current===false||timing.freshness?.stale)return null;
+  return <small> Timing advisory · Wait for Reset at the {date} close. This warning alone does not block a purchase.</small>;
+ }
  return <><section className={portfolioOnly?"card rotationBox":"card"} aria-label={portfolioOnly?"Portfolio actions":policy+" account opportunities"} data-c1-decision-version={decision.actionVersion}>
   <h2>{portfolioOnly?'Portfolio Action':'Opportunities'}</h2>
   {isolated.length>0&&<p role="status" aria-label="Unavailable stock histories">Price history unavailable for <b>{isolated.join(', ')}</b> on {decision.sourceSessionDate}. R6 excluded {isolated.length===1?'this stock':'these stocks'} from ranking because the required price history could not be verified. Rankings may differ if the missing data is recovered.</p>}
@@ -60,8 +78,8 @@ export function renderC1AccountOpportunitiesView({portfolioOnly,evidence,opening
   {weekly&&<p role="status" aria-label="Weekly strategy status"><b>R6 weekly momentum</b> — {decision.current!==true?'Last returned status: ':''}{weekly.status==='OFF_CYCLE'?(openingError?'Between scheduled weekly reviews. Today’s opening checks are incomplete.':weekly.reason):<>{weekly.status==='ACTIVE'?'Weekly review available.':weekly.status==='PENDING_SOURCE'?'Weekly review pending.':weekly.status==='PENDING_OPENING'?'Opening review pending.':'Weekly instructions paused.'} {displayWeeklyReason}</>}</p>}
   {selections&&<div aria-label="R6 weekly selections">
    <b>Weekly selections · {weekly.sourceDate} · {selections.length} of 3</b>
-   {selections.length>0&&<ul>{selections.map(row=><li key={row.symbol}><b>{row.symbol}</b> — {row.detail}</li>)}</ul>}
-   <p className="sub">The account can hold four Swing stocks. R6 selects up to three each week, including holdings. Blocked picks have no substitutes.</p>
+   {selections.length>0&&<ul>{selections.map(row=><li key={row.symbol}><b>{row.symbol}</b> — {row.detail}{!ratedTiles.some(tile=>tile.symbol===row.symbol)&&timingAdvisory(row.symbol)}</li>)}</ul>}
+   <p className="sub">The account can hold four Swing stocks. R6 selects up to three each week, including holdings. Blocked picks have no substitutes. R6 keeps unused funds in cash until a purchase clears all checks.</p>
   </div>}
   {selectionEvidence?.evidenceComplete===false&&(!offCycleChecked||selectionEvidence.accountEvidenceComplete===false)&&<p role="status" aria-label="Current candidate evidence">{weekly?'Some purchase checks are incomplete. R6 can show a verified trade, but it cannot rule out other buys.':'Current candidate evidence is incomplete. Only independently checked quantities for verified stocks are authorized. Refresh to complete missing quote, event or history checks.'}</p>}
   {!portfolioOnly&&evidence.pending&&<div role="status" aria-label="Entry verification details"><p>{c1PlainDecisionReason({action:'NO PURCHASE',reason:evidence.reason})}</p><ul>{evidence.issues.map(issue=><li key={issue}>{issue}</li>)}</ul>{!ready&&<p>Account/opening review: {openingError||manualRecommendations?.reason||'No checked opening review has returned. Tap Reload to request it.'}</p>}</div>}
@@ -80,7 +98,8 @@ export function renderC1AccountOpportunitiesView({portfolioOnly,evidence,opening
   {!portfolioOnly&&ratedTiles.length>0&&!ready?<p role="status">{displayWaitingReason}</p>:null}
  {!portfolioOnly&&ratedTiles.length>0?<div className="grid buyGrid">{ratedTiles.map(tile=>{const held=holdingPresentation(tile.symbol);
    const purchases=actionableBuys.filter(order=>order.symbol===tile.symbol&&Number.isSafeInteger(order.shares)&&order.shares>0);
-   const canPurchase=Boolean(ready&&tile.order&&purchases.length&&(!held||held.canAdd));
+   const reviewOpen=!weekly||weekly.status==='ACTIVE'&&!openingError&&decision.current===true&&!decision.accountMismatch;
+   const canPurchase=Boolean(reviewOpen&&ready&&tile.order&&purchases.length&&(!held||held.canAdd));
    const badge=held?.label||(canPurchase?tile.rating:'NO PURCHASE');
    const sale=held?.action==='Sell'?sellActions.find(row=>row.symbol===tile.symbol):null;
    const tone=held?.action==='Sell'?'exit':canPurchase?'green':'';
@@ -89,6 +108,7 @@ export function renderC1AccountOpportunitiesView({portfolioOnly,evidence,opening
    <p className="sub">{tile.entryEvidence?.sector||'Sector unavailable'} · {!canPurchase?'Prior screen: ':''}{tile.rating} rating as of {decision.sourceSessionDate}</p>
    <div className="price"><b>{Number.isFinite(tile.entryEvidence?.close)?'$'+tile.entryEvidence.close.toFixed(2):'Unavailable'}</b><small>Signal closing price</small></div>
    <p className="why">Momentum score: {Number.isFinite(tile.entryEvidence?.momentumScore)?tile.entryEvidence.momentumScore.toFixed(1)+'/100':'Unavailable'}</p>
+   {timingAdvisory(tile.symbol)}
    <div className="plan"><small>{held?'Your position':'Purchase check'}</small><b>{canPurchase?<>{purchases.map(order=><span key={order.id}>{held?'Add':'Buy'} {order.shares} {order.shares===1?'share':'shares'}; opening reference ${order.estimatedPrice.toFixed(2)}. </span>)}</>:sale?.sellInstruction?.shares?'SELL '+sale.sellInstruction.shares+' '+(sale.sellInstruction.shares===1?'share':'shares'):held?.label||'NO PURCHASE'}</b><p>{plainReason(tile.symbol,held?.label||(canPurchase?tile.accountAction:'NO PURCHASE'),held?.reason||tile.detail,held)}</p>{sale?.sellInstruction?.scopeText&&<p className="saleScope">{copy(sale.sellInstruction.scopeText)}</p>}{canPurchase&&<p>Confirm current broker price and cash before placing an order.</p>}</div>
   </article>;})}</div>:!portfolioOnly&&<div className="emptyState"><b>{noWeeklyBuy?'Opening review complete. No checked buys.':weekly&&(!ready||openingError)?(openingError?'R6 could not complete purchase checks.':'R6 purchase checks are pending.'):weekly&&accountChecksIncomplete?'R6 could not finish checking for buys.':selectionEvidence?.evidenceComplete===false?'Current candidate evidence is incomplete.':decision.current?'No purchases currently authorized.':weekly?'R6 review awaiting update.':'C1 ratings awaiting update.'}</b>{noWeeklyBuy&&weekly.nextReviewSourceDate&&<span> Next scheduled selection uses the {weekly.nextReviewSourceDate} close. Any new weekly purchase must pass the {weekly.nextScheduledOpeningDate} opening checks.</span>}{!ready&&<span> {displayWaitingReason}</span>}</div>}
 
@@ -97,8 +117,8 @@ export function renderC1AccountOpportunitiesView({portfolioOnly,evidence,opening
  {!portfolioOnly&&<section className="card" aria-label="Watch opportunities">
   <h2>🟡 Watch</h2>
   <p className="sub">{watchSelection?<>Up to {watchSelection.limit} stocks to watch · 1 is strongest · Based on {watchSelection.sourceSessionDate||'an unavailable source'} close. {watchSelection.provisional&&'Some dated evidence is missing; the list is provisional.'}</>:<>Includes blocked Buy-rated candidates and candidates awaiting a Buy rating · {decision.sourceSessionDate}</>}</p>
-  {watchSelection&&<><p role="status" aria-label="Watch monitoring status">Watch does not authorize a purchase. {watchSelection.commonWaitReasons.map(reason=>reason==='opening-review-not-current'&&openingError?c1PlainDecisionReason({action:'NO PURCHASE',reason:'Opening checks unavailable: '+openingError}):C1_WATCH_REASON_TEXT[reason]).join(' ')}</p></>}
-  {watch.length?<div className="scroll"><table><thead><tr><th>{watchSelection?'Watch rank':'Priority'}</th><th>Stock / Sector</th><th>Momentum score</th><th>Signal closing price</th><th>Entry check</th></tr></thead><tbody>{watchView.rows.map((row,index)=><tr key={row.symbol}><td>{watchSelection?index+1:row.priority}</td><td><b>{row.symbol}</b><div>{row.sector}</div><small>{watchSelection?(ratedRows.find(r=>r.symbol===row.symbol)?.rating?ratedRows.find(r=>r.symbol===row.symbol).rating+' rating':'Dated monitor'):<>{ratedRows.find(r=>r.symbol===row.symbol)?.rating} rating</>}</small></td><td>{row.momentum}</td><td>{row.close}</td><td><b className={`pill ${row.holding?actionTone(row.holding,false):'gray'}`} style={c1HoldPillStyle(row.holding?.label||'WATCH')} >{c1HoldPillLabel(row.holding?.label||'WATCH')}</b> {row.holding?plainReason(row.symbol,row.holding.label,row.review.why,row.holding):row.review.why||plainReason(row.symbol,'WATCH',row.review.why)}{row.review.next&&<div><small>Next: {copy(row.review.next)}</small></div>}</td></tr>)}</tbody></table></div>:<div className="emptyState"><b>{watchSelection?!watchSelection.verified?'Dated Watch source is unavailable or not current; monitoring eligibility is unknown.':watchSelection.provisional?'Dated facts are missing; no verified monitoring candidates can be shown.':'No dated monitoring candidates clear the stated restrictions.':selectionEvidence?.evidenceComplete===false?'Watch evidence is incomplete; eligibility is unverified.':decision.current&&!decision.accountMismatch?'No additional Watch candidates.':'Watch list unavailable until the account analysis is current.'}</b></div>}
+  {watchSelection&&<><p role="status" aria-label="Watch monitoring status">Watch does not authorize a purchase. {weekly&&'Watch rank reflects historical strength. Only green tiles show checked purchases. '}{watchSelection.commonWaitReasons.map(reason=>reason==='opening-review-not-current'&&openingError?c1PlainDecisionReason({action:'NO PURCHASE',reason:'Opening checks unavailable: '+openingError}):C1_WATCH_REASON_TEXT[reason]).join(' ')}</p></>}
+  {watch.length?<div className="scroll"><table><thead><tr><th>{watchSelection?'Watch rank':'Priority'}</th><th>Stock / Sector</th><th>Momentum score</th><th>Signal closing price</th><th>Entry check</th></tr></thead><tbody>{watchView.rows.map((row,index)=><tr key={row.symbol}><td>{watchSelection?index+1:row.priority}</td><td><b>{row.symbol}</b><div>{row.sector}</div><small>{watchSelection?(ratedRows.find(r=>r.symbol===row.symbol)?.rating?ratedRows.find(r=>r.symbol===row.symbol).rating+' rating':'Dated monitor'):<>{ratedRows.find(r=>r.symbol===row.symbol)?.rating} rating</>}</small></td><td>{row.momentum}</td><td>{row.close}</td><td><b className={`pill ${row.holding?actionTone(row.holding,false):'gray'}`} style={c1HoldPillStyle(row.holding?.label||'WATCH')} >{c1HoldPillLabel(row.holding?.label||'WATCH')}</b> {row.holding?plainReason(row.symbol,row.holding.label,row.review.why,row.holding):row.review.why||plainReason(row.symbol,'WATCH',row.review.why)}{!selections?.some(item=>item.symbol===row.symbol)&&timingAdvisory(row.symbol)}{row.review.next&&<div><small>Next: {copy(row.review.next)}</small></div>}</td></tr>)}</tbody></table></div>:<div className="emptyState"><b>{watchSelection?!watchSelection.verified?'Dated Watch source is unavailable or not current; monitoring eligibility is unknown.':watchSelection.provisional?'Dated facts are missing; no verified monitoring candidates can be shown.':'No dated monitoring candidates clear the stated restrictions.':selectionEvidence?.evidenceComplete===false?'Watch evidence is incomplete; eligibility is unverified.':decision.current&&!decision.accountMismatch?'No additional Watch candidates.':'Watch list unavailable until the account analysis is current.'}</b></div>}
 
  </section>}
  <style jsx>{`.buyGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}.price small{font-size:12px;color:#64748b}.saleScope{margin:8px 0;font-weight:700}`}</style>

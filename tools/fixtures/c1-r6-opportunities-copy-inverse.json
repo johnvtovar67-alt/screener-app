@@ -1,0 +1,44 @@
+{
+  "components/C1AccountOpportunitiesView.js": {
+    "beforeHash": "d1d055986fcdb1c2c862e797d02ebe6804fad5ea",
+    "afterHash": "564997c88b92fe7ef85b9a74b35b98e3e96c793d",
+    "chunks": [
+      {
+        "before": "ks reentry.';\n   if(chec",
+        "after": "ks reentry.';\n   // Only the two dated server vetoes apply before the opening checks run.\n   const why=rating?.rating==='Watch'&&rating.screenReview?.why;\n   if(why==='Two closes below the 20-session average with weaker 20-session returns than SPY. No purchase or increase at this review.')\n    return 'Trend invalidated. '+why;\n   if(why==='The two completed trend observations could not be verified. No purchase or increase at this review.')\n    return 'Trend unverified. '+why;\n   if(chec"
+      },
+      {
+        "before": "ns}):null;\n return <><se",
+        "after": "ns}):null;\n // Preserve the accepted close's timing warning, independent of trade authority.\n function timingAdvisory(symbol){\n  const snapshot=decision.stockScreen,date=decision.sourceSessionDate;\n  if(!weekly||(!selections&&weekly.status!=='OFF_CYCLE')||!date||decision.current!==true||decision.accountMismatch||!watchSelection?.verified||watchSelection.sourceSessionDate!==date||\n     snapshot?.weeklyEngine!==weekly.contract||snapshot.sourceSessionDate!==date||snapshot.scan?.sourceSessionDate!==date||snapshot.scan.complete!==true)return null;\n  const rows=snapshot.candidates?.filter(candidate=>candidate.symbol===symbol);\n  const timing=rows?.length===1&&rows[0].sourceTiming;\n  if(timing?.asOf!==date||timing.available!==true||timing.pass!==false||timing.strongPass!==false||\n     timing.stale||timing.staleFallback||timing.staleVerification||timing.clientSnapshotFallback||timing.dataFeedSnapshotStale||\n     timing.current===false||timing.freshness?.stale)return null;\n  return <small> Timing advisory · Wait for Reset at the {date} close. This warning alone does not block a purchase.</small>;\n }\n return <><se"
+      },
+      {
+        "before": "{row.detail}</li>)}</ul>",
+        "after": "{row.detail}{!ratedTiles.some(tile=>tile.symbol===row.symbol)&&timingAdvisory(row.symbol)}</li>)}</ul>"
+      },
+      {
+        "before": "o substitutes.</p>\n  </d",
+        "after": "o substitutes. R6 keeps unused funds in cash until a purchase clears all checks.</p>\n  </d"
+      },
+      {
+        "before": ");\n   const canPurchase=",
+        "after": ");\n   const reviewOpen=!weekly||weekly.status==='ACTIVE'&&!openingError&&decision.current===true&&!decision.accountMismatch;\n   const canPurchase="
+      },
+      {
+        "before": "ase=Boolean(ready&&tile.",
+        "after": "ase=Boolean(reviewOpen&&ready&&tile."
+      },
+      {
+        "before": "ilable'}</p>\n   <div cla",
+        "after": "ilable'}</p>\n   {timingAdvisory(tile.symbol)}\n   <div cla"
+      },
+      {
+        "before": "purchase. {watchSelectio",
+        "after": "purchase. {weekly&&'Watch rank reflects historical strength. Only green tiles show checked purchases. '}{watchSelectio"
+      },
+      {
+        "before": "eview.why)}{row.review.n",
+        "after": "eview.why)}{!selections?.some(item=>item.symbol===row.symbol)&&timingAdvisory(row.symbol)}{row.review.n"
+      }
+    ]
+  }
+}

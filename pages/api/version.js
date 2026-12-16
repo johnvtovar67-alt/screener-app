@@ -1,3 +1,4 @@
+import {r6TrendFirstClose} from "../../lib/c1R6TrendPolicy";
 import {RELEASE_MANIFEST} from "../../lib/releaseManifest";
 
 export default function handler(req,res){
@@ -9,6 +10,7 @@ export default function handler(req,res){
     commit:(process.env.VERCEL_GIT_COMMIT_SHA||"local").slice(0,7),
     buildCommit:process.env.VERCEL_GIT_COMMIT_SHA||"local",
     clientProtocol:1,
+    r6TrendFirstClose:r6TrendFirstClose(),
     branch:process.env.VERCEL_GIT_COMMIT_REF||"local",
     environment:process.env.VERCEL_ENV||process.env.NODE_ENV||"local",
     features:RELEASE_MANIFEST.features

@@ -7,7 +7,7 @@ const load = date => createResearchModuleLoader(process.cwd(), {
 });
 const loader = load(firstClose);
 const {createR6TrendReader} = loader.load('lib/c1R6Trend.js');
-const {compileC1LiveInput} = loader.load('lib/c1LiveInput.js');
+const {compileC1LiveInput} = createResearchModuleLoader(process.cwd()).load('lib/c1LiveInput.js');
 const {c1WeeklySourceCalendar} = loader.load('lib/c1WeeklySource.js');
 const copy = value => JSON.parse(JSON.stringify(value));
 const frame = date => ({
@@ -75,6 +75,16 @@ function input(date, factor) {
     })]));
   return {universe: 'sp500', histories, observedAt: date + 'T22:00:00.000Z', members, fromDate, includeWeeklyPublicFacts: true};
 }
+const legacy = input('2026-12-15', 1);
+assert.equal(JSON.stringify(compileC1LiveInput(legacy)) ===
+  JSON.stringify(load(null).load('lib/c1LiveInput.js').compileC1LiveInput(legacy)), true,
+  'December 15 recovery data must remain byte-identical');
+const capture = compileC1LiveInput({...input('2026-12-16', 1), includeWeeklyPublicFacts: false});
+const midweek = [...capture.session.signals,...capture.session.positionSignals];
+assert.equal(midweek.length,members.length);
+assert.ok(midweek.every(row => Number.isFinite(row.entryTiming?.sma20) &&
+  Number.isFinite(row.entryTiming?.stockReturn20) && Number.isFinite(row.entryTiming?.spyReturn20)),
+  'Ordinary midweek captures must retain all three point-in-time metrics');
 const previous = input(warm, 2);
 const inactive = load(null).load('lib/c1LiveInput.js').compileC1LiveInput(previous);
 const initial = compileC1LiveInput(previous);

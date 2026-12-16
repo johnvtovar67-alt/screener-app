@@ -16,6 +16,7 @@ function undo(file,source,pin){
  return source;
 }
 function restoreDec16(file,source){
+ source=undo(file,source,require('./fixtures/c1-r6-opportunities-copy-inverse.json')[file]);
  source=restoreGT10(file,source);
  return undo(file,source,require('./fixtures/c1-r6-dec16-inverse.json')[file]);
 }
