@@ -2,13 +2,16 @@
 // No provider, storage, research replay or live execution.
 const assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node:crypto');
 const pins=require('./fixtures/c1-r6-dec15-inverse.json');
-const {restoreDailyRefresh,restoreCooldownTargetOpening,restoreDec16}=require('./c1-saved-weekly-sale-inverse.cjs');
+const {restoreDailyRefresh,restoreCooldownTargetOpening,restoreDec16,restorePerformance}=require('./c1-saved-weekly-sale-inverse.cjs');
 const clone=x=>JSON.parse(JSON.stringify(x)),hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const blob=s=>crypto.createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0'+s).digest('hex');
 const extra=require('./fixtures/c1-r6-dec16-inverse.json');
 assert.deepEqual(Object.keys(extra).sort(),['lib/c1WeeklyEngine.js','lib/c1WeeklyPolicy.js']);
 for(const [file,pin] of Object.entries(extra)){
- const raw=require('./c1-r6-gt10-inverse.cjs').restore(file,fs.readFileSync(file,'utf8'));
+ // Undo only the exact reload edits before checking the original GT10 source.
+ const current=fs.readFileSync(file,'utf8');
+ assert.equal(restorePerformance(file,current+' '),current+' ');
+ const raw=require('./c1-r6-gt10-inverse.cjs').restore(file,restorePerformance(file,current));
  assert.equal(blob(raw),pin.afterHash);
  assert.equal(blob(restoreDec16(file,raw)),pin.beforeHash);
  assert.equal(restoreDec16(file,raw+' '),raw+' ');
