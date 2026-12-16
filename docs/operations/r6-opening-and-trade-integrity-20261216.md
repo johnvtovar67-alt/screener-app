@@ -16,6 +16,8 @@ The browser also displayed stale cash as available on a saved receipt, even with
 
 The owner explicitly approved one additional review using the December 15, 2026 close and the December 16 regular session. Both the producer and account engine use the same schedule. The extra-close guard requires the original dated book, the latest completed session on both clocks and the original cash comparison. The December 14 close remains tied to December 15. No earlier missed review can be created later. The new source is index 992. The next ordinary source stays at index 995 on December 18, for December 21. No other date or recurring schedule changes.
 
+A separate Wednesday replay on 5c8481f produced a prior activity warning and a current Buy on both screens at the same time. Its transient carry row had allowed an unconfirmed Tuesday to freeze a new target. The recovery close now checks the original saved account or a successful save against the same date range as the existing prior-session recorder before freezing anything. Normal adoption and genuine saved intraday activity do not require a second record. Where that form is outstanding, leave it to the owner to confirm what actually happened. Never auto-confirm an empty day. This guard affects only admission of new exceptional closes. It does not alter original seals, ordinary scheduled selection or protective trade recording.
+
 The producer must complete and verify the December 15 native supplement on the existing observation. A live account still requires reconciliation, matching membership and current opening checks. Absence of any required evidence keeps instructions paused. Neither this release nor a completed synthetic review implies a live Buy or authorizes a trade.
 
 ## Verification and scope

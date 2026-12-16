@@ -11,19 +11,15 @@
   },
   "lib/c1WeeklyEngine.js": {
     "beforeHash": "4a4dc5e051d42339b96f85b6bebba10a2e0e7429",
-    "afterHash": "01e8a42b2810cbc6bdd809926c8b1f9d0301e9ea",
+    "afterHash": "9735c8821e4d1b8d603bac5e96a4e4d59f642c70",
     "chunks": [
       {
         "before": "import {installC1WeeklyContextReader,registerC1WeeklyContext} from './c1WeeklyDispatch';\nimport {C1_R6_ENGINE,C1_R6_EXTRA_CLOSE,c1R6Activation,c1R6ScheduledF,c1R6SourceIndex,C1_R6_REFERENCE_COST} from './c1WeeklyPolicy';\nimport {c1AccountCashAvailability} from './c1BrokerageCash';\n",
         "after": "import {installC1WeeklyContextReader,registerC1WeeklyContext} from './c1WeeklyDispatch';\nimport {C1_R6_ENGINE,c1R6ExtraClose,c1R6Activation,c1R6ScheduledF,c1R6SourceIndex,C1_R6_REFERENCE_COST} from './c1WeeklyPolicy';\nimport {c1AccountCashAvailability} from './c1BrokerageCash';\n"
       },
       {
-        "before": "  // is immutable and remains available to the ordinary historical replay.\n  if(date===C1_R6_EXTRA_CLOSE){\n   if(context.completedSourceDate!==date||latestCompletedMarketSessionDay(now)!==date||latestCompletedMarketSessionDay(clock())!==date)return continued;\n",
-        "after": "  // is immutable and remains available to the ordinary historical replay.\n  if(c1R6ExtraClose(date)){\n   if(context.completedSourceDate!==date||latestCompletedMarketSessionDay(now)!==date||latestCompletedMarketSessionDay(clock())!==date)return continued;\n"
-      },
-      {
-        "before": "   // freeze it while this account still fails the existing cash comparison.\n   // Tuesday's confirmed fills affect the comparison only, never F holdings.\n   if(input.cashAccounting){\n",
-        "after": "   // freeze it while this account still fails the existing cash comparison.\n   // Next-session confirmed fills affect the comparison only, never F holdings.\n   if(input.cashAccounting){\n"
+        "before": "  // is immutable and remains available to the ordinary historical replay.\n  if(date===C1_R6_EXTRA_CLOSE){\n   if(context.completedSourceDate!==date||latestCompletedMarketSessionDay(now)!==date||latestCompletedMarketSessionDay(clock())!==date)return continued;\n   // A new statement correction changes the dated ledger identity. Do not\n   // freeze it while this account still fails the existing cash comparison.\n   // Tuesday's confirmed fills affect the comparison only, never F holdings.\n   if(input.cashAccounting){\n",
+        "after": "  // is immutable and remains available to the ordinary historical replay.\n  if(c1R6ExtraClose(date)){\n   if(context.completedSourceDate!==date||latestCompletedMarketSessionDay(now)!==date||latestCompletedMarketSessionDay(clock())!==date)return continued;\n   // The prior-session form can remain outstanding even with a current\n   // analysis and fresh cash. Match completedTradeDates on the stored\n   // account before admitting a recovery close. Analysis-only carry\n   // must never supply a missing session. Existing intraday saves count.\n   const durable=context.lastSavedAccount||account;\n   const through=durable.records.at(-1)?.date||durable.adoption.sourceSessionDate;\n   if(book.model.sessions.some(s=>s.date>through&&s.date<=date&&s.date!==durable.intradayActivity?.date))return continued;\n   // A new statement correction changes the dated ledger identity. Do not\n   // freeze it while this account still fails the existing cash comparison.\n   // Next-session confirmed fills affect the comparison only, never F holdings.\n   if(input.cashAccounting){\n"
       }
     ]
   }

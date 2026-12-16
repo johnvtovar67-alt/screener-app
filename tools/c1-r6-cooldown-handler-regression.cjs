@@ -162,6 +162,40 @@ async function main(){
   probe('conditional-buy',[{...order('buy'),condition:'limit'}],[]);
   assert.deepEqual(results.boundary.map(row=>row.accepted),[true,false,false,false,false,false,false]);
  }
+ // A real saved Monday activity counts. An analysis carry for Tuesday
+ // cannot authorize Wednesday, even with a genuine new cash observation.
+ f.opening=open;
+ complete('2026-12-15');
+ f.now=new Date('2026-12-16T14:40:00Z');
+ const prior=clone(f.account),before=prior.weeklyState;
+ const stale=await post();
+ assert.equal(stale.decision.brokerageCashCurrent,false);assert.equal(checks(stale).length,0);
+ assert.deepEqual(clone(f.account.weeklyState.FSeals),before.FSeals);
+ f.setCash(Math.round(sold.decision.actualCash*100)/100);
+ const pending=await post(),session=pending.pendingSession;
+ assert.equal(session.date,'2026-12-15');assert.equal(pending.decision.brokerageCashCurrent,true);
+ assert(l.load('lib/c1PriorActivity.js').c1PriorActivityRequired(pending,f.now));
+ assert.equal(checks(pending).length,0);
+ assert.deepEqual(clone(f.account.issuedC1Entries),prior.issuedC1Entries);
+ for(const field of ['FSeals','DSeals'])assert.deepEqual(clone(f.account.weeklyState[field]),before[field]);
+ assert.equal(f.account.revision,prior.revision+1); // only the explicit cash observation
+ const record={date:session.date,openingObservedAt:session.openingObservedAt,complete:true,
+  ...(session.plan.completionPolicy?{completionPolicy:session.plan.completionPolicy}:{}),fills:[]};
+ await post({operation:'record-session',record,expectedRevision:f.account.revision});
+ const checked=await post(),state=f.account.weeklyState;
+ assert(!l.load('lib/c1PriorActivity.js').c1PriorActivityRequired(checked,f.now));
+ assert.equal(checked.weeklyPolicy.sourceDate,'2026-12-15');assert.equal(checked.weeklyPolicy.status,'ACTIVE');
+ assert.equal(checked.weeklyPolicy.nextReviewSourceDate,'2026-12-18');
+ assert.equal(checked.weeklyPolicy.nextScheduledOpeningDate,'2026-12-21');
+ assert.deepEqual(clone(checks(checked).map(o=>o.symbol)),['ACN','ACN','ACN']);
+ assert.deepEqual(clone(f.account.records.find(row=>row.date==='2026-12-14').fills),prior.intradayActivity.fills);
+ assert.equal(state.FSeals.at(-1).sourceIndex,992);
+ assert.equal(state.DSeals.at(-1).openingDate,'2026-12-16');
+ for(const field of ['FSeals','DSeals']){
+  assert.equal(state[field].length,before[field].length+1);
+  assert.deepEqual(clone(state[field].slice(0,-1)),before[field]);
+ }
+ results.recovery={pending:checks(pending).length,confirmed:checks(checked).length,earlierEvidenceIntact:true};
  console.log('SYNTHETIC_RESULT '+JSON.stringify(results));
 }
 main().catch(e=>{console.error(e.stack);process.exitCode=1});
