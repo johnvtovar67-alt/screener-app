@@ -26,7 +26,11 @@ function weeklySelections({weekly,decision,watchSelection,ready,openingError,act
   function detail(){
    if(sale?.holding?.stopTriggered)return 'Stop triggered. See My Portfolio for the exit status.';
    if(sale||decision.activeExitSymbols?.includes(symbol)||excluded('active-account-exit'))return 'Exit takes priority. See My Portfolio.';
+   if(cooldown?.triggerDate&&cooldown.expiresAfterSession&&cooldown.resumesOn&&cooldown.durationSessions&&cooldown.loss===true)
+    return 'Loss cooldown until '+cooldown.resumesOn+'. Final sale '+cooldown.triggerDate+'. Blocked for '+cooldown.durationSessions+' trading sessions through '+cooldown.expiresAfterSession+'.';
    if(cooldown)return 'Loss cooldown'+(cooldown.resumesOn?' until '+cooldown.resumesOn:'')+'.';
+   const accounting=account?.accountingRestrictions?.find(item=>item.symbol===symbol&&item.active===true);
+   if(accounting)return 'Prior transaction history is incomplete. Accounting restriction through '+accounting.expiresAfterSession+'.';
    if(account?.blockedSymbols?.includes(symbol)||excluded('account-stock-cooldown'))return 'Account restriction blocks reentry.';
    // Only the two dated server vetoes apply before the opening checks run.
    const why=rating?.rating==='Watch'&&rating.screenReview?.why;
@@ -35,6 +39,7 @@ function weeklySelections({weekly,decision,watchSelection,ready,openingError,act
    if(why==='The two completed trend observations could not be verified. No purchase or increase at this review.')
     return 'Trend unverified. '+why;
    if(checked&&actionableBuys.some(order=>order.symbol===symbol))return 'See the checked quantity below.';
+   if(checked&&typeof why==='string'&&why.startsWith('Earnings dated '))return why;
    if(row?.currentChecks?.event==='VERIFIED_BLOCKED')return 'A verified company event blocks new purchases.';
    if(checked&&rating?.rating==='Watch'&&rating.screenReview?.why&&rating.screenReview.why!==weekly.reason)
     return accountPolicyCopy(rating.screenReview.why,'R6');

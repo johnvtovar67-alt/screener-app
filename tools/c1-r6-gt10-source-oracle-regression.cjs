@@ -21,7 +21,7 @@ const inherited = {
 const generated = ['lib/c1R6ActualFillReplay.js','lib/c1R6PaperEvents.js','lib/c1R6StockMomentumExit.js'];
 assert.deepEqual(files.slice().sort(), [...Object.keys(inherited), ...generated].sort());
 for (const file of files) {
-  const current = fs.readFileSync(file,'utf8');
+  const current = require('./c1-saved-weekly-sale-inverse.cjs').restoreEligibility(file,fs.readFileSync(file,'utf8'));
   const old = restore(file, current);
   assert.notEqual(old, current, 'Unrecognized GT10 source '+file);
   if (generated.includes(file)) assert.equal(hash(old), native[file].liveSHA256, file);
