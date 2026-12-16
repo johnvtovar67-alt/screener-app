@@ -1,0 +1,62 @@
+{
+  "lib/c1IntradayActivity.js": {
+    "beforeHash": "67b086b28e08b544e8ec2d8458c901a629d2ed94",
+    "afterHash": "4ba37341b16b6f812cb91fd5a1d043d3489ebf25",
+    "chunks": [
+      {
+        "before": " const tickets=activity.tickets.map(row=>row.id===ticketId?{...row,price,fee,executedAt:time.toISOString()}:clone(row));\n const fills=activity.fills.map(fill=>fill.id.startsWith(ticketId+':')?{...fill,price,fee:fee*fill.shares/ticket.shares,executedAt:time.toISOString()}:clone(fill)).sort((a,b)=>Date.parse(a.executedAt)-Date.parse(b.executedAt));\n assertC1FirstSourceFillTime({plan:activity.plan,ticket:tickets.find(row=>row.id===ticketId),orders:fills.filter(fill=>fill.id.startsWith(ticketId+':')).map(fill=>activity.plan.orders.find(order=>order.id===fill.orderId)).filter(Boolean)});\n accepted(activity.plan,fills,now);\n",
+        "after": " const tickets=activity.tickets.map(row=>row.id===ticketId?{...row,price,fee,executedAt:time.toISOString()}:clone(row));\n // Ticket references may contain colons. Only the final allocation suffix\n // belongs to the fill ID. A prefix can identify another ticket's fills.\n const fillIds=new Set(Object.keys(activity.plan.openingBooks).map(sleeve=>ticketId+':'+sleeve));\n const parts=activity.fills.filter(fill=>fillIds.has(fill.id));\n if(parts.reduce((sum,fill)=>sum+fill.shares,0)!==ticket.shares||\n    parts.some(fill=>fill.symbol!==ticket.symbol||fill.side!==ticket.side))\n  throw new Error('Saved trade allocations do not match this ticket');\n const fills=activity.fills.map(fill=>fillIds.has(fill.id)?{...fill,price,fee:fee*fill.shares/ticket.shares,executedAt:time.toISOString()}:clone(fill)).sort((a,b)=>Date.parse(a.executedAt)-Date.parse(b.executedAt));\n assertC1FirstSourceFillTime({plan:activity.plan,ticket:tickets.find(row=>row.id===ticketId),orders:parts.map(fill=>activity.plan.orders.find(order=>order.id===fill.orderId)).filter(Boolean)});\n accepted(activity.plan,fills,now);\n"
+      }
+    ]
+  },
+  "lib/c1IssuedTradeLog.js": {
+    "beforeHash": "b95c764842e02bd4be2d3ca8bbc668f00c8ab5cc",
+    "afterHash": "243a2dd12166ec65da96ff13214c35d9faf7a2fc",
+    "chunks": [
+      {
+        "before": " if(!['owner-confirmed-completed-add',C1_ISSUED_BUY_REASON].includes(ticket?.recordingReason))return;\n const parts=fills.filter(fill=>fill.id.startsWith(ticket.id+':'));\n for(const fill of parts){\n",
+        "after": " if(!['owner-confirmed-completed-add',C1_ISSUED_BUY_REASON].includes(ticket?.recordingReason))return;\n const fillIds=new Set(Object.keys(plan.openingBooks).map(sleeve=>ticket.id+':'+sleeve));\n const parts=fills.filter(fill=>fillIds.has(fill.id));\n for(const fill of parts){\n"
+      },
+      {
+        "before": "   if(owned<=0)throw new Error('Completed-add recovery requires an existing holding in the selected allocation at execution');\n   for(const earlier of fills.filter(row=>!row.id.startsWith(ticket.id+':')&&row.symbol===order.symbol&&Date.parse(row.executedAt)<=Date.parse(ticket.executedAt)&&plan.orders.find(candidate=>candidate.id===row.orderId)?.sleeve===order.sleeve)){\n    owned+=earlier.side==='buy'?earlier.shares:-earlier.shares;\n",
+        "after": "   if(owned<=0)throw new Error('Completed-add recovery requires an existing holding in the selected allocation at execution');\n   for(const earlier of fills.filter(row=>!fillIds.has(row.id)&&row.symbol===order.symbol&&Date.parse(row.executedAt)<=Date.parse(ticket.executedAt)&&plan.orders.find(candidate=>candidate.id===row.orderId)?.sleeve===order.sleeve)){\n    owned+=earlier.side==='buy'?earlier.shares:-earlier.shares;\n"
+      }
+    ]
+  },
+  "lib/c1WeeklyEngine.js": {
+    "beforeHash": "3ad8b025a53cb733f75de4decfff9d290096181d",
+    "afterHash": "4a4dc5e051d42339b96f85b6bebba10a2e0e7429",
+    "chunks": [
+      {
+        "before": "// Replay its original verified opening only; never revise an issued seal.\nexport function c1CanReplayBlockedTargetOpening({account,books,symbol,date,now,seal,prior,original,price}={}){\n if(!seal?.review?.targetSymbols?.includes(symbol)||prior?.openingDate!==date||\n    !IDS.every(id=>books?.[id]?.positions&&typeof books[id].positions==='object')||\n    IDS.some(id=>Object.hasOwn(books[id].positions,symbol))||\n",
+        "after": "// Replay its original verified opening only; never revise an issued seal.\nexport function c1CanReplayBlockedTargetOpening({account,books,reconciled,symbol,date,now,seal,prior,original,price}={}){\n if(!seal?.review?.targetSymbols?.includes(symbol)||prior?.openingDate!==date||\n    !IDS.every(id=>books?.[id]?.positions&&typeof books[id].positions==='object'&&!Array.isArray(books[id].positions))||\n    IDS.some(id=>Object.hasOwn(books[id].positions,symbol))||\n"
+      },
+      {
+        "before": "    !c1WeeklyNativeQuoteValid(original,date)||original.nativeUnitsQualified!==true)return false;\n const activity=account.intradayActivity;\n if(activity?.date===date){\n  if(!Array.isArray(activity.plan?.orders)||!Array.isArray(activity.fills))return false;\n  if(activity.plan.orders.some(order=>order.symbol===symbol&&!order.condition&&\n    order.shares>activity.fills.filter(f=>f.orderId===order.id).reduce((n,f)=>n+f.shares,0)))return false;\n }\n if((account.issuedC1Entries||[]).some(entry=>entry.date===date&&entry.capacities?.some(row=>row.order?.symbol===symbol&&row.order?.side==='buy')))return false;\n try{\n  const facts=reconcileC1AccountInvestmentPeriods(account,{date,now,cashAccounting:c1CashAccountingForAccount(account)});\n",
+        "after": "    !c1WeeklyNativeQuoteValid(original,date)||original.nativeUnitsQualified!==true)return false;\n try{\n  // Use the same ledger result as ownership. Only that ledger deduplicates\n  // fills and determines which conditional orders remain outstanding.\n  const activity=account.intradayActivity;\n  if(activity?.date===date){\n   if(reconciled?.date!==date||reconciled.books!==books||!Array.isArray(reconciled.outstanding)||\n      reconciled.outstanding.some(order=>order.symbol===symbol))return false;\n   for(const plan of [activity.entryPlanEvidence,activity.plan?.providerVerified===true?activity.plan:null]){\n    if(plan&&plan.orders.some(order=>order.symbol===symbol&&order.side==='buy'))return false;\n   }\n  }\n  for(const entry of account.issuedC1Entries||[]){\n   if(entry.date===date&&(!Array.isArray(entry.capacities)||!entry.capacities.length||\n      entry.capacities.some(row=>!row.order?.symbol||row.order.side!=='buy'||row.order.symbol===symbol)))return false;\n  }\n  const facts=reconcileC1AccountInvestmentPeriods(account,{date,now,cashAccounting:c1CashAccountingForAccount(account)});\n"
+      },
+      {
+        "before": "  const seal=researchFullWeeklyGetFSeal(previousMarketSessionDay(opening.date)),prior=context.openingBindings.find(row=>row.openingDate===opening.date),activity=context.account.intradayActivity;\n  const books=activity?.date===opening.date?r1_reconcileC1ActualAccountFills({plan:activity.plan,fills:activity.fills,observedAt:context.now.toISOString()}).books:context.completedBooks;\n  const heldNow=books?[...new Set(IDS.flatMap(id=>Object.keys(books[id].positions)))]:seal?.heldSymbols||[],required=[...new Set([...heldNow,...(seal?.review.targetSymbols||[])])];\n",
+        "after": "  const seal=researchFullWeeklyGetFSeal(previousMarketSessionDay(opening.date)),prior=context.openingBindings.find(row=>row.openingDate===opening.date),activity=context.account.intradayActivity;\n  const reconciled=activity?.date===opening.date?r1_reconcileC1ActualAccountFills({plan:activity.plan,fills:activity.fills,observedAt:context.now.toISOString()}):null;\n  const books=reconciled?reconciled.books:context.completedBooks;\n  const heldNow=books?[...new Set(IDS.flatMap(id=>Object.keys(books[id].positions)))]:seal?.heldSymbols||[],required=[...new Set([...heldNow,...(seal?.review.targetSymbols||[])])];\n"
+      },
+      {
+        "before": "  // exited non-target, replay the issued D observation just as when the feed\n  // omits it. All current holdings and targets still require exact live opens.\n  const archived=new Map((prior?.openingNativeQuotes||[]).map(row=>[row.symbol,row]));\n",
+        "after": "  // exited non-target, replay the issued D observation just as when the feed\n  // omits it. All held and potentially tradable names still require exact live opens.\n  const archived=new Map((prior?.openingNativeQuotes||[]).map(row=>[row.symbol,row]));\n"
+      },
+      {
+        "before": "   const sold=activity?.date===opening.date&&activity.fills.some(fill=>fill.symbol===symbol&&fill.side==='sell'&&fill.shares>0);\n   const blockedTarget=c1CanReplayBlockedTargetOpening({account:context.account,books,symbol,date:opening.date,now:context.now,seal,prior,original,price});\n   if(!blockedTarget&&(required.includes(symbol)||!sold||!c1WeeklyNativeQuoteValid(original,opening.date)||original.nativeUnitsQualified!==true||original.open!==price))\n",
+        "after": "   const sold=activity?.date===opening.date&&activity.fills.some(fill=>fill.symbol===symbol&&fill.side==='sell'&&fill.shares>0);\n   const blockedTarget=c1CanReplayBlockedTargetOpening({account:context.account,books,reconciled,symbol,date:opening.date,now:context.now,seal,prior,original,price});\n   if(!blockedTarget&&(required.includes(symbol)||!sold||!c1WeeklyNativeQuoteValid(original,opening.date)||original.nativeUnitsQualified!==true||original.open!==price))\n"
+      }
+    ]
+  },
+  "pages/api/c1-account.js": {
+    "beforeHash": "dbfbfab09f389bec78eb70e2d8a9a8249ec4af81",
+    "afterHash": "f0b3049eea776d896c6552ee3920ed264affaf26",
+    "chunks": [
+      {
+        "before": "    const savedPlan=receiptRequested&&activity?.date===activity?.plan?.date&&savedWeeklySalePlan(activity?.plan,body.ticket,now);\n    if(direct||savedPlan){\n     const ticket=body.ticket,tickets=account.intradayActivity?.tickets||[];\n",
+        "after": "    const savedPlan=receiptRequested&&activity?.date===activity?.plan?.date&&savedWeeklySalePlan(activity?.plan,body.ticket,now);\n    // A legacy client can omit receipt flags. Its duplicate check must be identical.\n    if(savedPlan||operation==='record-intraday'&&currentC1WeeklyContext()){\n     const ticket=body.ticket,tickets=account.intradayActivity?.tickets||[];\n"
+      }
+    ]
+  }
+}

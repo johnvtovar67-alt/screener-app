@@ -21,6 +21,7 @@ function restoreHistoryRetry(file,source){
  return undo(file,source,require('./fixtures/c1-r6-member-history-retry-inverse.json')[file]);
 }
 function restoreCooldownTargetOpening(file,source){
+ source=undo(file,source,require('./fixtures/c1-r6-reconciled-orders-inverse.json')[file]);
  return undo(file,source,require('./fixtures/c1-r6-cooldown-target-opening-inverse.json')[file]);
 }
 function restoreSelectionDisplay(file,source){
