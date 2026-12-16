@@ -8,7 +8,7 @@ const {restoreDailyRefresh}=require('./c1-saved-weekly-sale-inverse.cjs');
 const pins=require('./fixtures/c1-r6-source-work-inverse.json');
 const blob=text=>crypto.createHash('sha1').update('blob '+Buffer.byteLength(text)+'\0'+text).digest('hex');
 for(const [name,pin] of Object.entries(pins)){
- const source=fs.readFileSync(name,'utf8');
+ const source=require('./c1-r6-gt10-inverse.cjs').restore(name,fs.readFileSync(name,'utf8'));
  assert.equal(blob(source),pin.afterHash);
  let original=source;
  for(const {after,before} of [...pin.chunks].reverse()){
