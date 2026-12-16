@@ -340,7 +340,7 @@
     "lib/c1R6Trend.js": "3588b551fce1c0bd84818a5f35ce080920145859",
     "lib/c1R6TrendPolicy.js": "bde25674fdec23622293c321023783a41455b82c",
     "lib/c1R6TrendReview.js": "c2f357a72e2cbddc2219017f793dd1b16fa1dc90",
-    "lib/c1R6RecoveryExecution.js": "d72f0a63897190f6b7d90cbdd09c63f63e848be6"
+    "lib/c1R6RecoveryExecution.js": "27e5d9fe7d8b6fc186ef8addebe90d9c6bae4cf9"
   },
   "buyAuthorityAuthorization": "Owner identified a live-capital inconsistency on September 30: Portfolio Actions authorized a replacement buy that the verified Opportunities screen did not classify as Buy/Strong Buy. Fail closed by requiring the same current verified C1 opportunity classification before any Portfolio Actions replacement buy is displayed. No exit, ranking, sizing, cash, stop, fill, or execution rule is changed.",
   "entryRecheckAuthorization": "Owner reported the September 30 post-NTRA-sale opening review failing with 'Entry recheck does not establish a failed price gate'. Preserve the 3% gate and server-generated evidence; validate the recorded reference against the accepted source close with bounded numeric identity rather than brittle exact floating-point equality. No gap threshold, rank, sizing, cash, stop, fill, or execution rule changes.",
