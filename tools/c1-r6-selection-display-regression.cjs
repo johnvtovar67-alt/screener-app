@@ -2,11 +2,11 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),{createHash}=require('node:crypto');
 const {restoreSelectionDisplay,restorePlainOpeningCopy,restoreDec16}=require('./c1-saved-weekly-sale-inverse.cjs');
 const {currentEventEvidenceFor}=require('./fixtures/c1-trading-workflow.cjs');
-const {restoreEligibility}=require('./c1-saved-weekly-sale-inverse.cjs');
+const {restoreEligibility,restorePerformance}=require('./c1-saved-weekly-sale-inverse.cjs');
 const pins=require('./fixtures/c1-r6-selection-display-inverse.json');
 const blob=text=>createHash('sha1').update('blob '+Buffer.byteLength(text)+'\0'+text).digest('hex');
 for(const [file,pin] of Object.entries(require('./fixtures/c1-r6-eligibility-refresh-inverse.json'))){
- const raw=fs.readFileSync(file,'utf8'),before=restoreEligibility(file,raw);
+ const raw=restorePerformance(file,fs.readFileSync(file,'utf8')),before=restoreEligibility(file,raw);
  assert.equal(blob(raw),pin.afterHash);
  assert.equal(blob(before),pin.beforeHash);
  assert.equal(restoreEligibility(file,before),before);

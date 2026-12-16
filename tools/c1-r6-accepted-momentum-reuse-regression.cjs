@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict');
 const {createResearchModuleLoader} = require('./research-module-loader.cjs');
+const loader=createResearchModuleLoader(process.cwd());
 const {indexC1RecentMomentumHistory, readC1RecentMomentum, createC1AcceptedMomentumIndex} =
-  createResearchModuleLoader(process.cwd()).load('lib/c1RecentMomentumGate.js');
+  loader.load('lib/c1RecentMomentumGate.js');
 const dates = ['2026-12-02','2026-12-03','2026-12-04','2026-12-07','2026-12-08','2026-12-09','2026-12-10','2026-12-11'];
 const use = (sessions, sessionIndex, symbol = 'AAA') =>
   JSON.parse(JSON.stringify(readC1RecentMomentum({sessions, sessionIndex, symbol})));
@@ -67,4 +68,49 @@ const shifted = [...before,...source];
 assert.equal(typeof memo(shifted,9),'function','Reuse follows exact ordered windows rather than offsets');
 indexC1RecentMomentumHistory(shifted,memo);
 assert.deepEqual(use(shifted,9),use(reference,7));
+
+// Screens and position checks also use unindexed histories. Compare them
+// against the original literal path before installing any weekly context.
+const expected=dates.map((_,i)=>['AAA',' bbb ','MISSING'].map(ticker=>use(reference,i,ticker)));
+const dispatch=loader.load('lib/c1WeeklyDispatch.js');
+const {registerC1PublicHistory}=loader.load('lib/c1R6PublicHistory.js');
+let ctx=dispatch.registerC1WeeklyContext({});
+dispatch.installC1WeeklyContextReader(()=>ctx);
+function compareScreen(sessions){
+ for(let i=0;i<sessions.length;i++)assert.deepEqual(['AAA',' bbb ','MISSING'].map(ticker=>use(sessions,i,ticker)),expected[i]);
+}
+compareScreen(source);
+const published=source.slice();
+published.forEach(Object.freeze);
+registerC1PublicHistory(Object.freeze({universe:'sp500',model:{sessions:Object.freeze(published)}}));
+for(let i=0;i<2;i++){
+ ctx=dispatch.registerC1WeeklyContext({});
+ const replay=published.slice();
+ indexC1RecentMomentumHistory(replay,createC1AcceptedMomentumIndex(published));
+ compareScreen(replay);
+ compareScreen(published);
+}
+const supplement=published.slice();
+const prices=published[7].prices;
+supplement[7]={...published[7],prices:Object.freeze([Object.freeze({...prices[0],close:81}),prices[1]])};
+assert.equal(use(supplement,7).metrics.close,81);
+assert.equal(use(published,7).metrics.close,107);
+supplement[7].prices=Object.freeze([...prices,prices[0]]);
+assert.equal(use(supplement,7).available,false,'An added duplicate is still ambiguous');
+let currentSymbol='AAA';
+const mutable={...prices[0]},dynamic=Object.freeze({...prices[0],get symbol(){return currentSymbol;}});
+for(const row of [mutable,dynamic]){
+ currentSymbol='AAA';
+ supplement[7].prices=Object.freeze([row]);
+ assert.equal(use(supplement,7).available,true);
+ currentSymbol='BBB';mutable.symbol='BBB';
+ assert.equal(use(supplement,7).available,false,'Frozen arrays alone must never authorize reuse');
+}
+const nested={stale:false};
+supplement[7].prices=Object.freeze([Object.freeze({...prices[0],freshness:nested})]);
+assert.equal(use(supplement,7).available,true);
+nested.stale=true;
+assert.equal(use(supplement,7).available,false,'Symbol lookup must never cache freshness');
+ctx=null;
+compareScreen(published);
 console.log('PASS: accepted-window momentum parity, safe misses, request separation, unchanged evidence guards.');

@@ -620,10 +620,21 @@ export default function Home(){
   }
   function screenHealth(meta={},performance={available:false}){const quoteStatus=String(meta?.quoteFeedStatus||"live"),status=meta?.clientSnapshotFallback||quoteStatus==="stale-verified"?"stale":quoteStatus!=="live"?quoteStatus:meta?.fundamentalFeedStatus||"healthy";return{status,coverage:meta?.fundamentalCoveragePct??100,quoteCoverage:meta?.coveragePct??100,deferred:meta?.fundamentalsDeferred??0,persistenceAvailable:performance.available};}
   function pausePriorRows(rows=[]){return rows.map(s=>({...s,clientSnapshotFallback:true,dataFeedSnapshotStale:true}));}
-  function decorateSnapshot(rows,performance,meta={}){const clientSnapshotFallback=Boolean(meta?.clientSnapshotFallback),dataFeedSnapshotStale=Boolean(clientSnapshotFallback||meta?.quoteFeedStatus&&meta.quoteFeedStatus!=="live");return(rows||[]).map(s=>({...s,clientSnapshotFallback,dataFeedSnapshotStale:Boolean(s?.dataFeedSnapshotStale||dataFeedSnapshotStale),signalPersistence:{...signalPersistence(performance.records,sym(s)),historyAvailable:performance.available}}));}
-  async function fetchScreen(t,verificationPass=0,{full=false,includeSymbol="",screenSymbols=accountView?.decision?.stockScreen?.candidates?.map(c=>c.symbol)||[],isCurrent=()=>true}={}){
+  function decorateSnapshot(rows,performance,meta={}){
+    const clientSnapshotFallback=Boolean(meta?.clientSnapshotFallback),dataFeedSnapshotStale=Boolean(clientSnapshotFallback||meta?.quoteFeedStatus&&meta.quoteFeedStatus!=="live");
+    // Persistence uses only this symbol's observations, in source order.
+    // Avoid converting every historical timestamp for every screen member.
+    const history=new Map();
+    for(const record of performance.records||[]){
+      const symbol=String(record?.symbol||"").toUpperCase();
+      if(!history.has(symbol))history.set(symbol,[]);
+      history.get(symbol).push(record);
+    }
+    return(rows||[]).map(s=>({...s,clientSnapshotFallback,dataFeedSnapshotStale:Boolean(s?.dataFeedSnapshotStale||dataFeedSnapshotStale),signalPersistence:{...signalPersistence(history.get(sym(s))||[],sym(s)),historyAvailable:performance.available}}));
+  }
+  async function fetchScreen(t,verificationPass=0,{full=false,datedScreen=false,includeSymbol="",screenSymbols=accountView?.decision?.stockScreen?.candidates?.map(c=>c.symbol)||[],isCurrent=()=>true}={}){
     const read=async(pass,continuation=false)=>{const symbols=typeof screenSymbols==='function'?screenSymbols():screenSymbols,
-      requested=(includeSymbol?`&symbol=${encodeURIComponent(includeSymbol)}`:"")+(symbols.length?`&screenSymbols=${encodeURIComponent(symbols.join(","))}`:"");
+      requested=(includeSymbol?`&symbol=${encodeURIComponent(includeSymbol)}`:"")+(symbols.length?`&screenSymbols=${encodeURIComponent(symbols.join(","))}`:datedScreen?"&datedScreen=1":"");
       const response=await fetch(`/api/top5?theme=${encodeURIComponent(t)}&verificationPass=${pass}${full?"":"&compact=1"}${requested}`,{cache:"no-store",...(continuation?{headers:{"X-C1-Scan-Continue":"1"}}:{})});return readTop5Response(response);};
     const initial=await read(verificationPass);
     const d=await continueC1ReadOnlyScan({initial,next:({pass})=>read(verificationPass+pass,true),scanOf:value=>value?.meta?.c1UniverseScan,isCurrent});
@@ -662,7 +673,7 @@ export default function Home(){
     }
     const previewKey=savedSyncKey();
     let currentMarketPreview=false;
-    const monitoring=t==="opportunities"?fetchScreen(t,verificationPass,{screenSymbols:()=>monitoringSymbols,isCurrent:()=>requestId===screenRequestId.current})
+    const monitoring=t==="opportunities"?fetchScreen(t,verificationPass,{datedScreen:Boolean(previewKey),screenSymbols:()=>monitoringSymbols,isCurrent:()=>requestId===screenRequestId.current})
       .then(value=>{
         const meta=value.meta,review=meta?.marketReview;
         if(previewKey&&requestId===screenRequestId.current&&savedSyncKey()===previewKey&&
@@ -708,7 +719,14 @@ export default function Home(){
       const screenSymbols=(account?.decision?.stockScreen?.candidates||[]).map(c=>c.symbol);
       const observed=monitoring?await monitoring:null;if(observed?.error)throw observed.error;
       let d=observed?observed.value:await fetchScreen(t,verificationPass,{screenSymbols,isCurrent:()=>requestId===screenRequestId.current&&(accountOwner===null||accountOwner===accountRequestId.current)});
-      if(account&&screenSymbols.some(symbol=>!(d.stocks||[]).some(row=>sym(row)===symbol)))
+      const covered=new Set((d.stocks||[]).map(sym)),automatic=d.meta?.datedScreenSymbols;
+      const datedMismatch=automatic&&screenSymbols.length&&(
+        d.meta.clientSnapshotFallback===true||
+        d.meta.productionPolicy?.sourceSessionDate!==account?.decision?.sourceSessionDate||
+        account?.decision?.stockScreen?.sourceSessionDate!==account?.decision?.sourceSessionDate||
+        account?.decision?.stockScreen?.scan?.complete!==true||
+        automatic.length!==screenSymbols.length||automatic.some(symbol=>!screenSymbols.includes(symbol)));
+      if(account&&(datedMismatch||screenSymbols.some(symbol=>!covered.has(symbol))))
         d=await fetchScreen(t,verificationPass+1,{screenSymbols,isCurrent:()=>requestId===screenRequestId.current&&(accountOwner===null||accountOwner===accountRequestId.current)});
       if(requestId!==screenRequestId.current)return;
       await preparePortfolio(account,d);

@@ -285,7 +285,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
    if(operation!=='adopt'&&!saved)return res.status(404).json({error:'No C1 account has been initialized.'});
    // The stored daily dataset is authoritative; this cannot initialize it.
    phase('accepted-input-read');
-   const {record:book,firstSelectionSource}=await c1AccountDependency(()=>readBook('sp500',{now}),'input');
+   const {record:book,firstSelectionSource}=await c1AccountDependency(()=>readBook('sp500',{now,frozenIndex:true}),'input');
    sourceSessionDate=book?.model?.sessions?.at(-1)?.date||null;
    if(req.method==='GET'&&saved&&req.headers['x-c1-account-tabs']==='1'){
     partialAccount={account:saved.record,book,firstSelectionSource};
@@ -303,9 +303,10 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
      if(review)return partialResponse(review);
     }
    }
-   phase('account-analysis');
+   phase('weekly-source');
    return await withC1WeeklyAccountResponse({account:saved?.record,book,firstSelectionSource,now,clock,res,store:checkedStore,path,saved,operation,
     reloadWinner:(account,at=now)=>completedAnalysisView({account,book,now:at})},async(weeklyAccount,res)=>{
+   phase('account-analysis');
    let account=weeklyAccount,holdingReviewError=null,inputReview;
    // A repeat of an already sealed review can use the same single response
    // as an off-cycle refresh. First admission and first opening remain split.
@@ -331,6 +332,10 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
      }
      if(!scheduled||repeatReview)operation='prepare-execution';
     }
+   }
+   if(account?.weeklyPolicy&&req.method==='GET'&&['refresh-analysis','prepare-execution'].includes(operation)){
+    const request=currentC1WeeklyContext();
+    if(request)request.openingParityProofs=new WeakMap();
    }
    if(account?.adoption?.nonCashHoldings?.length)verifyC1NonCashReceipts(account);
    if(operation==='read-trade-session'){
@@ -392,7 +397,9 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
    }
    if(operation==='prepare-execution'||operation==='record-intraday'){
     if(operation==='record-intraday')assertC1SaleAttributionHold({account:saved.record,ticket:body.ticket,now});
+    phase('current-portfolio');
     account=await withCoreCashFreshness({account,key,readPortfolio});
+    phase('holding-coverage');
     const receiptRequested=operation==='record-intraday'&&body.preferSaleReceipt===true&&body.ticket?.side==='sell'&&body.ticket.saleSelection?.kind==='planned';
     const direct=operation==='record-intraday'&&body.preferTradeReceipt===true&&Boolean(currentC1WeeklyContext());
     const activity=account.intradayActivity;
@@ -431,9 +438,22 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
      account=await saveC1AccountUpdate({store:checkedStore,path,saved,account:withoutCoreCashFreshness(next,saved.record),operation,book,now});
      return res.status(200).json({...view,savedTradeTicket:account.intradayActivity?.tickets.find(row=>row.id===body.ticket.id)});
     }
-    phase('opening-analysis');
+    // Resolution runs inside the provider call, but it is CPU work. Report
+    // it separately without logging any symbols, private data or timestamps.
+    phase('opening-history');
     let opening;
-    const args={account,book,now,deferTradeHistory:deferHistory||direct,collectOpening:input=>(opening??=(async()=>{const at=Date.now();try{return await collectOpening(input);}finally{openingProviderMs+=Date.now()-at;}})()),...(operation==='record-intraday'?{recordTicket:body.ticket,expectedRevision:body.expectedRevision}:{includePurchaseDiagnostics:true,diagnosticCommit:commit})};
+    const collectOnce=input=>(opening??=(async()=>{
+     const at=Date.now();
+     phase('current-market');
+     try{
+      if(typeof input.resolveSymbols!=='function')return await collectOpening(input);
+      return await collectOpening({...input,resolveSymbols:market=>{
+       phase('opening-symbols');
+       try{return input.resolveSymbols(market);}finally{phase('current-market');}
+      }});
+     }finally{openingProviderMs+=Date.now()-at;phase('opening-analysis');}
+    })());
+    const args={account,book,now,deferTradeHistory:deferHistory||direct,collectOpening:collectOnce,...(operation==='record-intraday'?{recordTicket:body.ticket,expectedRevision:body.expectedRevision}:{includePurchaseDiagnostics:true,diagnosticCommit:commit})};
     let prepared=await prepareC1AccountExecution(args);
     if(operation==='prepare-execution'&&(account.cashAccountingCorrections?.length||account.weeklyPolicy)&&prepared.manualRecommendations.orders.some(order=>order.side==='buy'&&!order.condition)){
      // Provider work can outlast a Core save on another device. Recheck the

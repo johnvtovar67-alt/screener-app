@@ -56,6 +56,117 @@ const {connectStoredC1DatedInput:connect,c1DatedBookPath:path,prepareStoredC1Dat
 assert.throws(()=>path('nasdaq','production'),/S&P 500/);
 assert.equal(path('sp500','production','a'.repeat(40)),path('sp500','production','b'.repeat(40)),'Production history must survive deployment commits');
 assert.notEqual(path('nasdaq','preview','a'.repeat(40)),path('sp500','preview','a'.repeat(40)));
+async function checkFrozenPageRead(index) {
+ const {gzipSync,gunzipSync}=require('node:zlib'),{createC1IndexJSONReader}=loader.load('lib/c1DatedBook.js');
+ const history=loader.load('lib/c1R6PublicHistory.js'),firstAPI=loader.load('lib/c1R6FirstSource.js');
+ const env={VERCEL_ENV:'production',VERCEL_GIT_COMMIT_SHA:'a'.repeat(40)},calls=[];
+ const latest=accept(index,{...next,universe:'sp500'},nextNow);
+ let origin,sidecar,proofs=0;
+ const ok=(record,etag='"v1"')=>({statusCode:200,blob:{etag},stream:gzipSync(JSON.stringify(record))});
+ const match=(etag='"v1"')=>({statusCode:304,blob:{etag},stream:null});
+ const ctx={...box.api,...history,...firstAPI,Date,process:{env},Response,Buffer,gunzipSync,createHash,
+  createC1IndexJSONReader(text){proofs++;return createC1IndexJSONReader(text);},
+  async get(pathname,options){
+   calls.push({pathname,...options});
+   const request=pathname.endsWith('/first-r6-selection-source-v2.json.gz')?sidecar:origin;
+   const res=typeof request==='function'?await request(options):request;
+   return res&&{...res,blob:{pathname,...res.blob}};
+  }};
+ vm.createContext(ctx);
+ vm.runInContext(fs.readFileSync('lib/c1DatedBookStore.js','utf8').replace(/^import .*;\n/gm,'').replace(/export /g,'')+'\nglobalThis.read=readStoredC1DatedBook;',ctx);
+ const read=(now=firstNow,options={})=>ctx.read('sp500',{now,frozenIndex:true,...options});
+ const rehash=record=>{
+  const {recordHash,...body}=record;
+  return {...body,recordHash:vm.runInContext('digest',box)(body)};
+ };
+ // The original canonical writer and the one-pass reader must agree on
+ // nested numeric keys, Unicode and names inherited by ordinary objects.
+ const shapes=JSON.parse('{"10":1,"2":2,"__proto__":{"x":3},"toJSON":"x","θ":["😀",null,false,{}]}');
+ const proof=rehash({...index,shapes});
+ const frozen=createC1IndexJSONReader(JSON.stringify(proof));
+ const checkFrozen=value=>{
+  if(value&&typeof value==='object'){assert(Object.isFrozen(value));Object.values(value).forEach(checkFrozen);}
+ };
+ checkFrozen(frozen.record);
+ assert.equal(JSON.stringify(frozen.record),JSON.stringify(proof));
+ assert.throws(()=>createC1IndexJSONReader(JSON.stringify({...proof,shapes:{...shapes,foo:'changed'}})),/integrity/);
+ origin=ok(index);
+ const [a,parallel]=await Promise.all([read(),read()]);
+ assert.equal(a.record,parallel.record);assert.notEqual(a.view,parallel.view);
+ assert(history.isC1PublicHistoryBook(a.record));
+ assert(history.isC1PublicHistorySession(a.record.model.sessions[0]));
+ assert(Object.isFrozen(a.record.model.sessions[0].prices[0]));
+ assert.equal(Reflect.set(a.record.model.sessions[0].prices[0],'close',1),false);
+ assert.equal(Reflect.set(a.record.captures[0],'hash','overwritten'),false);
+ a.view.model.status='poisoned';
+ origin=match();
+ const b=await read(),stale=await read(nextNow);
+ assert.equal(calls.length,4,'Each requested observation must check storage');
+ assert.equal(calls[0].ifNoneMatch,undefined);assert.equal(calls[2].ifNoneMatch,'"v1"');
+ assert.equal(calls[2].headers['accept-encoding'],'identity');
+ assert.equal(proofs,1);assert.equal(a.record,b.record);assert.notEqual(a.view,b.view);
+ assert.equal(b.view.model.status,'paper-only');assert.equal(stale.view.model.status,'stale');
+ assert.equal(stale.view.decisionSnapshot.status,'unavailable');
+ assert.equal(JSON.stringify(b.view),JSON.stringify(view(index,[],firstNow)));
+ origin=ok(index);
+ assert.equal((await read()).record,a.record,'A full response with identical bytes preserves identity');
+ const ordinary=await read(firstNow,{frozenIndex:false});
+ assert.equal(calls.at(-1).ifNoneMatch,undefined);assert.notEqual(ordinary.record,a.record);
+ assert(!Object.isFrozen(ordinary.record));assert(!history.isC1PublicHistoryBook(ordinary.record));
+ const custom=await read(firstNow,{store:{read:async()=>({record:index})}});
+ assert.equal(custom.record,index);assert(!history.isC1PublicHistoryBook(index));
+ origin=ok({...index,weeklySourceAttempts:[{reason:'changed'}]});
+ await assert.rejects(()=>read(),/integrity/,'Same capture and ETag never hide a changed body');
+ origin=ok(latest,'"v2"');
+ const c=await read(nextNow);
+ assert.equal(calls.at(-1).ifNoneMatch,undefined);assert.notEqual(a.record,c.record);
+ assert.equal(c.view.sourceSessionDate,next.sourceSessionDate);
+ assert.equal(c.view.recordHash,latest.recordHash);
+ origin=options=>options.ifNoneMatch?match('"unexpected"'):ok(index,'"v3"');
+ const d=await read();assert.equal(d.view.recordHash,index.recordHash);
+ assert.equal(calls.at(-2).ifNoneMatch,'"v2"');assert.equal(calls.at(-1).ifNoneMatch,undefined);
+ origin=match('"v3"');
+ const afterFirst=new Date('2026-12-16T15:00:00Z');
+ sidecar=null;
+ assert.equal((await read(afterFirst)).firstSelectionSource,undefined);
+ sidecar=ok({recordHash:'altered'});
+ await assert.rejects(()=>read(afterFirst),/First selection-source identity/);
+ assert.equal(calls.filter(row=>row.pathname.includes('first-r6-selection-source')).length,2);
+ origin=null;
+ await assert.rejects(()=>read(),/not been prepared/);
+ origin=ok(index);await read();assert.equal(calls.at(-1).ifNoneMatch,undefined);
+ origin=()=>{throw new Error('Storage unavailable');};
+ await assert.rejects(()=>read(),/Storage unavailable/);
+ for(const validator of ['W/"weak"','*','"a", "b"']){
+  origin=ok(index,validator);await read();await read();assert.equal(calls.at(-1).ifNoneMatch,undefined);
+ }
+ origin=ok(index);await read();
+ env.VERCEL_ENV='preview';await read();
+ assert.equal(calls.at(-1).ifNoneMatch,undefined,'No cross-deployment identity');
+ origin=ok(first);await assert.rejects(()=>read(),/universe mismatch/);
+ const enriched=JSON.parse(JSON.stringify(index));
+ enriched.model.sessions[0].accountHoldingSignals=[{symbol:'PRIVATE'}];
+ origin=ok(rehash(enriched));const privateRead=await read();
+ assert(!history.isC1PublicHistoryBook(privateRead.record));
+ assert.notEqual((await read()).record,privateRead.record,'No retention of holding overlays');
+ assert.equal(calls.at(-1).ifNoneMatch,undefined);
+ const screenInput={...make('2026-11-27','2026-11-25'),universe:'sp500'},now=new Date(screenInput.observedAt);
+ origin=ok(accept(null,screenInput,now));
+ const bridge={...imports,...loader.load('lib/v11ProductionPolicy.js'),...loader.load('lib/c1QualifiedSelection.js'),
+  ...loader.load('lib/c1StockClassification.js'),...loader.load('lib/c1PartialMarketReview.js'),Date,process:{env},
+  readStoredC1DatedBook:(universe,options)=>ctx.read(universe,{...options,frozenIndex:false})};
+ vm.createContext(bridge);
+ vm.runInContext(fs.readFileSync('lib/v11ProductionSnapshot.js','utf8').replace(/import\s+[\s\S]*?\s+from\s+["'][^"']+["'];/g,'').replace(/export /g,'')+'\nglobalThis.getPage=getV11ProductionSnapshot;',bridge);
+ const oldPage=await bridge.getPage({now});
+ assert(oldPage.accountScreen&&oldPage.marketReview,oldPage.error);
+ bridge.readStoredC1DatedBook=ctx.read;
+ assert.equal(JSON.stringify(await bridge.getPage({now})),JSON.stringify(oldPage));
+ origin=match();
+ assert.equal(JSON.stringify(await bridge.getPage({now})),JSON.stringify(oldPage));
+ assert.equal(calls.at(-1).ifNoneMatch,'"v1"');
+ assert(calls.every(row=>row.access==='private'&&row.useCache===false));
+ console.log('PASS: origin-verified public-only historical reads, frozen identity, fresh decision, correction, vintage, deletion, outage and path isolation');
+}
 (async()=>{
  let saved=null,writes=0;
  const store={read:async()=>saved,write:async(p,record)=>{saved={etag:'test',record:JSON.parse(JSON.stringify(record))};writes++;}};
@@ -71,6 +182,7 @@ assert.notEqual(path('nasdaq','preview','a'.repeat(40)),path('sp500','preview','
  // Exercise the existing shared snapshot boundary used by both page APIs.
  const indexInput={...firstInput,universe:'sp500'},indexRecord=accept(null,indexInput,firstNow);
  const indexView=view(indexRecord,[],firstNow);
+ await checkFrozenPageRead(indexRecord);
  // A restart must preserve a present book and refuse any unaccepted baseline.
  let seedWrites=0;
  const preserved=await prepare({now:firstNow,path:'production',store:{read:async()=>({record:indexRecord}),write:async()=>{seedWrites++;}}});
