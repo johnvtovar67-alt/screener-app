@@ -189,7 +189,7 @@
   },
   "pages/api/c1-account.js": {
     "beforeHash": "02a92570fedb7bb01c1035fb466ece6804ca63e1",
-    "afterHash": "52f5574cc7242771afd22bb5feb2f7c1e4fc3fde",
+    "afterHash": "e5455992981f0489a9b69e8126aa1ab194f255d2",
     "chunks": [
       {
         "before": "   // The stored daily dataset is authoritative; this cannot initialize it.\n   phase('accepted-input-read');\n   const {record:book,firstSelectionSource}=await c1AccountDependency(()=>readBook('sp500',{now}),'input');\n   sourceSessionDate=book?.model?.sessions?.at(-1)?.date||null;\n   if(req.method==='GET'&&saved&&req.headers['x-c1-account-tabs']==='1'){\n",
@@ -201,7 +201,7 @@
       },
       {
         "before": "     if(!scheduled||repeatReview)operation='prepare-execution';\n    }\n   }\n   if(account?.adoption?.nonCashHoldings?.length)verifyC1NonCashReceipts(account);\n",
-        "after": "     if(!scheduled||repeatReview)operation='prepare-execution';\n    }\n   }\n   if(req.method==='GET'&&['refresh-analysis','prepare-execution'].includes(operation)){\n    const request=currentC1WeeklyContext();\n    if(request)request.openingParityProofs=new WeakMap();\n   }\n   if(account?.adoption?.nonCashHoldings?.length)verifyC1NonCashReceipts(account);\n"
+        "after": "     if(!scheduled||repeatReview)operation='prepare-execution';\n    }\n   }\n   if(account?.weeklyPolicy&&req.method==='GET'&&['refresh-analysis','prepare-execution'].includes(operation)){\n    const request=currentC1WeeklyContext();\n    if(request)request.openingParityProofs=new WeakMap();\n   }\n   if(account?.adoption?.nonCashHoldings?.length)verifyC1NonCashReceipts(account);\n"
       },
       {
         "before": "   if(operation==='prepare-execution'||operation==='record-intraday'){\n    if(operation==='record-intraday')assertC1SaleAttributionHold({account:saved.record,ticket:body.ticket,now});\n    account=await withCoreCashFreshness({account,key,readPortfolio});\n    const receiptRequested=operation==='record-intraday'&&body.preferSaleReceipt===true&&body.ticket?.side==='sell'&&body.ticket.saleSelection?.kind==='planned';\n    const direct=operation==='record-intraday'&&body.preferTradeReceipt===true&&Boolean(currentC1WeeklyContext());\n",

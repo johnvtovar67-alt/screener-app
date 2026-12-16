@@ -333,7 +333,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
      if(!scheduled||repeatReview)operation='prepare-execution';
     }
    }
-   if(req.method==='GET'&&['refresh-analysis','prepare-execution'].includes(operation)){
+   if(account?.weeklyPolicy&&req.method==='GET'&&['refresh-analysis','prepare-execution'].includes(operation)){
     const request=currentC1WeeklyContext();
     if(request)request.openingParityProofs=new WeakMap();
    }

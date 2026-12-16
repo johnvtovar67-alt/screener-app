@@ -129,7 +129,7 @@
     "lib/walkForwardBacktest.js": "9e294411566722e93632d88c9b5a127d29df1535",
     "lib/winnerLifecycle.js": "b588870fec4cd4ef60f4fbab626db3ccace96df2",
     "pages/_app.js": "d273fb362e7864ae76f242f51e5200ad49946fa1",
-    "pages/api/c1-account.js": "52f5574cc7242771afd22bb5feb2f7c1e4fc3fde",
+    "pages/api/c1-account.js": "e5455992981f0489a9b69e8126aa1ab194f255d2",
     "lib/c1AccountOperationalStatus.js": "ed6020c8ebda0c272ed56e10dc4a15721d9040d8",
     "lib/c1ApiErrors.js": "d7a1ffa6ea356e8c10692757e0073b25e47a2e17",
     "pages/api/catalysts.js": "cd43dbf13e263e39c511b438413f7c6d55d6c768",
