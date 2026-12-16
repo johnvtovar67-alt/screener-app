@@ -7,8 +7,34 @@ const {C1_FROZEN_OPTIONS}=loader.load('lib/c1FrozenOptions.js');
 const {restoreDailyRefresh}=require('./c1-saved-weekly-sale-inverse.cjs');
 const pins=require('./fixtures/c1-r6-source-work-inverse.json');
 const blob=text=>crypto.createHash('sha1').update('blob '+Buffer.byteLength(text)+'\0'+text).digest('hex');
+// The reload release may only undo the declared edits. Pin the preceding
+// deployed blobs separately from the inverse. Unknown bytes stay unknown.
+const priorRelease={
+ "lib/c1DatedBook.js": "6afb82da46a63dcc9ac699c46e00af8223301a89",
+ "lib/c1DatedBookStore.js": "804fa3b0be6e27445ac41d335ec6e8f9ab6b6367",
+ "lib/c1EntryQualificationMemo.js": "3c4c7de88cef5baf534e4d0097eda7dae52bd02c",
+ "lib/c1RecentMomentumGate.js": "fd36b33967f80e6c8beaf52739dd801ad4cd0a20",
+ "lib/c1RecordedOpeningAccount.js": "75bf65a4abb0e607a5df65ee7d46fd9bece03e7c",
+ "lib/c1WeeklyEngine.js": "1ef9df29b96651ad70b5de3b2ea4c75c5c76f159",
+ "lib/performanceLedger.js": "3933262f19831de94fa647d2e026ae2bc9ca0d5f",
+ "lib/v11ProductionSnapshot.js": "5a4554df1d3586fc9d6ead854ca6130a2d034240",
+ "pages/api/c1-account.js": "02a92570fedb7bb01c1035fb466ece6804ca63e1",
+ "pages/api/top5.js": "2d75e478a955d9cf452dd82791cadb6eb7fb51cc",
+ "pages/index.js": "5bd40c15467185a33a91b31c68ea476c14c28f93"
+};
+const inverse=require('./fixtures/c1-r6-reload-performance-inverse.json');
+const {restorePerformance}=require('./c1-saved-weekly-sale-inverse.cjs');
+assert.deepEqual(Object.keys(inverse).sort(),Object.keys(priorRelease).sort());
+for(const [name,prior] of Object.entries(priorRelease)){
+ const current=fs.readFileSync(name,'utf8'),previous=restorePerformance(name,current);
+ assert.equal(blob(current),inverse[name].afterHash,name);
+ assert.equal(blob(previous),prior,name);
+ assert.equal(restorePerformance(name,previous),previous);
+ assert.equal(restorePerformance(name,current+' '),current+' ');
+ assert.equal(restorePerformance('other/'+name,current),current);
+}
 for(const [name,pin] of Object.entries(pins)){
- const source=require('./c1-r6-gt10-inverse.cjs').restore(name,fs.readFileSync(name,'utf8'));
+ const source=require('./c1-r6-gt10-inverse.cjs').restore(name,restorePerformance(name,fs.readFileSync(name,'utf8')));
  assert.equal(blob(source),pin.afterHash);
  let original=source;
  for(const {after,before} of [...pin.chunks].reverse()){

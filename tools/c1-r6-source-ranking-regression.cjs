@@ -67,6 +67,49 @@ for(const kind of['factor-accessor','factor-object','symbol-accessor','custom-ro
 {
  const dispatch=loader.load('lib/c1WeeklyDispatch.js');let current=null;dispatch.installC1WeeklyContextReader(()=>current);const a=dispatch.registerC1WeeklyContext({entryQualificationMemo:M.createC1EntryQualificationMemo()}),b=dispatch.registerC1WeeklyContext({entryQualificationMemo:M.createC1EntryQualificationMemo()}),s=frame([row('AAA',20),row('BBB',80)]),c=cfg();for(const ctx of[a,b])ctx.entryQualificationMemo.register(c,[s]);let builds=0;const build=()=>{builds++;return literalContext(s,c);};current=a;native.__c1R6RankContext(s,c,build);current=b;native.__c1R6RankContext(s,c,build);current=a;native.__c1R6RankContext(s,c,build);assert.equal(builds,2);assert.equal(a.entryQualificationMemo.sourceRankCounts.contextHits,1);assert.equal(b.entryQualificationMemo.sourceRankCounts.contextHits,0);current=null;native.__c1R6RankContext(s,c,build);assert.equal(builds,3);checks++;evidence.push({case:'actual-generated-private-context-caller-two-request-isolation-and-no-context-fallback',passed:true});
 }
+{
+ const {registerC1PublicHistory}=loader.load('lib/c1R6PublicHistory.js');
+ const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;};
+ const enroll=s=>{registerC1PublicHistory(freeze({universe:'sp500',model:{sessions:[s]}}));return s;};
+ const published=enroll(frame(Array.from({length:32},(_,i)=>row(i===0?'MSTR':'T'+i,100-i))));
+ function request(session,c=cfg(),b=block(c),hits=0){
+  const memo=M.createC1EntryQualificationMemo();
+  memo.register(c,[session]);
+  const result=use(memo,session,c,b);
+  assert.equal(memo.sourceRankCounts.poolHits,hits);
+  return {memo,...result};
+ }
+ const first=request(published);
+ const reader=M.createC1EntryQualificationMemo({readOnlyContext:true}),config=cfg();
+ reader.register(config,[published]);
+ const result=use(reader,published,config);
+ assert(Object.isFrozen(result.x)&&Object.isFrozen(result.x.sectorMomentumPercentileBySymbol)&&Object.isFrozen(result.x.sectorLeadershipBySymbol));
+ assert.equal(use(reader,published,config).x,result.x);
+ first.x.sectorLeadershipBySymbol.T2=-999;first.p.pop();
+ const second=request(published, cfg(),block(cfg()),1);
+ assert.equal(second.memo.sourceRankCounts.contextHits,1);
+ assert.equal(second.p.length,31);
+ assert.equal(second.x.sectorLeadershipBySymbol.T2,4);
+ assert.equal(request(published,cfg({minimumPrice:101})).p.length,0);
+ assert(request(published,cfg({blockedSymbols:['T1']})).p.some(a=>a.symbol==='MSTR'));
+ assert(!request(published,cfg(),new Set(['MSTR','T1'])).p.some(a=>a.symbol==='T1'));
+ request(published,cfg({minAlpha20VsSpy:undefined}));
+ request(published,cfg({minimumQualifiedSessions:2}));
+ request(published,cfg({rankedTargetWeights:[.5]}));
+ request({...published});
+ request(enroll({...published,accountHoldingSignals:[row('HELD')]}));
+ const revised=structuredClone(published);revised.signals[1].entryTiming.liquidityPass=false;
+ assert.equal(request(enroll(revised)).p[0].symbol,'T2');
+ assert.equal(request(published,cfg(),block(cfg()),1).p[0].symbol,'T1');
+ // A callback returning any foreign row or extra account fields must not
+ // publish them into the pure public cache.
+ const untouched=enroll(frame([row('AAA')])),m=M.createC1EntryQualificationMemo(),c=cfg();
+ m.register(c,[untouched]);
+ m.sourceRankContext(untouched,c,()=>({...literalContext(untouched,c),privateData:{}}));
+ m.sourceRankedPool(untouched,c,block(c),()=>[row('UNRELATED')]);
+ assert.equal(request(untouched).memo.sourceRankCounts.contextHits,0);
+ checks+=14;evidence.push({case:'frozen-public-session-only-across-requests-config-block-revision-overlay-and-output-isolation',passed:true});
+}
 for(const p of sourcePins)assert.equal(pin(p.file).sha256,p.sha256,'Source changed during probe');
 const result={contract:'independent-source-ranking-preparation-reuse-v1',repositoryRegression:true,passed:true,createdAt:new Date().toISOString(),sourcePins,probe:pin(__filename),scope:'Original c13 rank/context/pool bodies checked byte-identical and exposed read-only; new helper plus actual generated private context caller exercised with pure invented frames only. No simulation, account replay, financial arithmetic, provider, market load or performance model.',checks,parities,evidence,limits:['Not actual production account latency evidence.','Missing production F certificate/source state remains unverified.','Pure result reuse only; all actual ownership/cash/stop/cooldown/epoch/forecast/planner state remains uncached.'],peakRSSBytes:process.resourceUsage().maxRSS*1024};
 const out=path.join(fs.mkdtempSync(path.join(require('node:os').tmpdir(),'c1-source-ranking-')),'result.json');fs.writeFileSync(out,JSON.stringify(result,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify(pin(out)));

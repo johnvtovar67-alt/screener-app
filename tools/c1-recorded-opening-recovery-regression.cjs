@@ -134,6 +134,52 @@ async function main() {
   assert.throws(() => previousRelease(recovered, account, current.date),
     /requires reviewed account reconciliation/, 'Old deployments fail closed against the new audit');
 
+  // A GET may compare the identical old opening twice while validating
+  // prices. Reuse expires with this request, its account and its book.
+  {
+    const market = clone(recovered), owner = clone(account);
+    const freeze = value => {
+      if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+        Object.values(value).forEach(freeze);
+        Object.freeze(value);
+      }
+    };
+    freeze(market);
+    owner.records.push({date:current.date,complete:true,fills:[]});
+    const request = {account:owner,book:market,activation:{sourceDate:next.date},openingParityProofs:new WeakMap()};
+    const ledger = base.load('lib/c1AccountLedger.js');
+    let calls = 0, mismatch = false;
+    const variant = loader(review, {
+      'lib/c1WeeklyDispatch.js': {...base.load('lib/c1WeeklyDispatch.js'),currentC1WeeklyContext:()=>request},
+      'lib/c1AccountLedger.js': {...ledger,continueC1ActualAccount(input){
+        calls++;
+        const output=ledger.continueC1ActualAccount(input);
+        request.completedBooks=output.books;
+        if(mismatch&&input.historySessions.find(s=>s.date===previous.date).prices.find(p=>p.symbol===review.symbol).open===review.revisedOpen)
+          output.actualCash++;
+        return output;
+      }},
+      'lib/c1AccountProjection.js': base.load('lib/c1AccountProjection.js')
+    });
+    variant.load('lib/c1R6PublicHistory.js').registerC1PublicHistory(market);
+    const compare=variant.load('lib/c1RecordedOpeningAccount.js').assertC1RecordedOpeningAccount;
+    const check=(book=market)=>compare(book.reconciliations.at(-1),book,owner,current.date);
+    check();assert.equal(calls,4);
+    const books=request.completedBooks;
+    request.completedBooks=null;
+    check();assert.equal(calls,4);assert.equal(request.completedBooks,books);
+    check(clone(market));assert.equal(calls,8);
+    request.openingParityProofs=new WeakMap();
+    check();assert.equal(calls,12);
+    owner.revision++;
+    mismatch=true;
+    assert.throws(()=>check(),/requires reviewed account reconciliation/);
+    assert.throws(()=>check(),/requires reviewed account reconciliation/);
+    mismatch=false;check();assert.equal(calls,24);
+    delete request.openingParityProofs;
+    check();check();assert.equal(calls,32);
+  }
+
   for (const field of ['cash', 'orders', 'risk']) {
     const ledger = base.load('lib/c1AccountLedger.js'), projection = base.load('lib/c1AccountProjection.js');
     const affected = args => args.historySessions.find(row => row.date === previous.date)
