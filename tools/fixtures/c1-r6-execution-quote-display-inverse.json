@@ -1,0 +1,20 @@
+{
+  "components/C1AccountOpportunitiesView.js": {
+    "beforeHash": "564997c88b92fe7ef85b9a74b35b98e3e96c793d",
+    "afterHash": "553e6e45662e70d8019ff045d639a8856b11198c",
+    "chunks": [
+      {
+        "before": " // Preserve the accepted close's timing warning, independent of trade authority.",
+        "after": " // The checked group carries one server quote per symbol across all allocations.\n // Display that dated observation separately from the original opening reference.\n function executionQuote(order){\n  if(!ready||openingError||weekly?.status!=='ACTIVE'||!decision.current||decision.accountMismatch||\n     decision.sourceSessionDate!=='2026-12-15'||manualRecommendations?.date!=='2026-12-16'||\n     order.side!=='buy'||order.condition||order.recordingOnly||!Number.isFinite(order.executionQuote)||order.executionQuote<=0)return '';\n  const stamp=Date.parse(order.executionQuoteAt),checked=Date.parse(manualRecommendations.observedAt);\n  if(!Number.isFinite(stamp)||!Number.isFinite(checked)||stamp>checked||checked-stamp>120000)return '';\n  const price=order.executionQuote.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:20});\n  const time=new Date(stamp).toLocaleTimeString('en-US',{timeZone:'America/Chicago',hour:'numeric',minute:'2-digit',second:'2-digit'});\n  return `Verified quote $${price} at ${time} CT. `;\n }\n // Preserve the accepted close's timing warning, independent of trade authority."
+      },
+      {
+        "before": "{order.estimatedPrice.toFixed(2)}. Confirm current broker",
+        "after": "{order.estimatedPrice.toFixed(2)}. {executionQuote(order)}Confirm current broker"
+      },
+      {
+        "before": "{held?'Add':'Buy'} {order.shares} {order.shares===1?'share':'shares'}; opening reference ${order.estimatedPrice.toFixed(2)}. </span>",
+        "after": "{held?'Add':'Buy'} {order.shares} {order.shares===1?'share':'shares'}; opening reference ${order.estimatedPrice.toFixed(2)}. {executionQuote(order)}</span>"
+      }
+    ]
+  }
+}

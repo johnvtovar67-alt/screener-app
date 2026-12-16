@@ -212,7 +212,7 @@
     "lib/c1SessionRevisionReview.js": "e6ea25904c00af373c0d42d6242b7da0f78c208b",
     "lib/c1AccountLedger.js": "f4ddb724d1f9e069cb1e46e681c83776f9aadaeb",
     "lib/c1AccountProjection.js": "98eed11cc55ea7bc6b57dbbc1c7598cfea2eef4f",
-    "lib/c1AccountExecutionView.js": "74275eb52ebe7fdf1d05b1602c2b42ef9070d9da",
+    "lib/c1AccountExecutionView.js": "de22208bfbb89d9c1849bf8f1fba9715afa6ad51",
     "components/C1BrokerageCash.js": "fa61d7d047a4d64741e661e72c1af5dc6bf4b403",
     "lib/c1BrokerageCash.js": "0373ea9f176e61b412e5573b5e9a7ef646ae74cd",
     "lib/c1ExecutionCashAuthority.js": "df8e65a9514899bae42fc7bc45287f78294e76fd",
@@ -242,7 +242,7 @@
     "pages/api/ops/c1-acceptance.js": "f65137d297a6d2dd0a4940ce35daec4f4bf9d1c1",
     "lib/c1PurchaseDiagnostics.js": "5bfb089b71ae673a93c28eb0c1219fb6f0b13423",
     "lib/c1CurrentEventEvidence.js": "6e237dca006813ce4d5068046d88b71503f25a86",
-    "components/C1AccountOpportunitiesView.js": "564997c88b92fe7ef85b9a74b35b98e3e96c793d",
+    "components/C1AccountOpportunitiesView.js": "553e6e45662e70d8019ff045d639a8856b11198c",
     "lib/blobErrors.js": "7fdd02966515b29acf8a1b36fd2150d2ad5252a9",
     "lib/c1SimulatorAccounting.js": "dacc9188b7e387fa6bd781396b1063f98983c002",
     "lib/c1OpportunitiesProjection.js": "665f21a1a257423d2ff632e3967f60ec089a7825",
@@ -339,7 +339,8 @@
     "lib/c1PriorActivity.js": "aad3d5e2e68a0cf1194527a39545ff2672fae469",
     "lib/c1R6Trend.js": "3588b551fce1c0bd84818a5f35ce080920145859",
     "lib/c1R6TrendPolicy.js": "bde25674fdec23622293c321023783a41455b82c",
-    "lib/c1R6TrendReview.js": "c2f357a72e2cbddc2219017f793dd1b16fa1dc90"
+    "lib/c1R6TrendReview.js": "c2f357a72e2cbddc2219017f793dd1b16fa1dc90",
+    "lib/c1R6RecoveryExecution.js": "27e5d9fe7d8b6fc186ef8addebe90d9c6bae4cf9"
   },
   "buyAuthorityAuthorization": "Owner identified a live-capital inconsistency on September 30: Portfolio Actions authorized a replacement buy that the verified Opportunities screen did not classify as Buy/Strong Buy. Fail closed by requiring the same current verified C1 opportunity classification before any Portfolio Actions replacement buy is displayed. No exit, ranking, sizing, cash, stop, fill, or execution rule is changed.",
   "entryRecheckAuthorization": "Owner reported the September 30 post-NTRA-sale opening review failing with 'Entry recheck does not establish a failed price gate'. Preserve the 3% gate and server-generated evidence; validate the recorded reference against the accepted source close with bounded numeric identity rather than brittle exact floating-point equality. No gap threshold, rank, sizing, cash, stop, fill, or execution rule changes.",
@@ -510,5 +511,6 @@
   "r6OpeningRevisionAuthorization": "December1 owner normal opening fails on protected entry-review reason; reproduce actual held target, finalize original projection once under its completed immutable all-sleeve D before strict price comparison. Only generated projection wrapper hash changes; original/native/financial/source/risk/cash/targets/timing/comparison/recording unchanged. Preserve138 prior fixtures via exact dd014765 inverse and all original head/main/preview/production gates.",
   "isolatedR6TrendReview20261216": "Owner requested isolated GT10 implementation and independent QA. Default off. Preserve earlier R6 decisions and source oracles. Only the listed R6 trend, signal capture, permission, replay and explanatory paths change for this candidate. No approval for production, account changes or activation. See docs/operations/r6-isolated-20261216.md.",
   "r6ProductionAuthorization20261216": "Owner explicitly approved the R6 two-close methodology conditional on successful hosted CI, independent operational validation and preservation of all safeguards. Supersedes isolatedR6TrendReview20261216. Start fresh observations at December 16 close, preserve incumbent recovery review and ordinary cadence. Include public first-close metadata and clearer opportunity labels. No account migration, trade or historical edit. See docs/operations/r6-isolated-20261216.md.",
-  "r6ExceptionalEntry20261216": "Owner authorized applying R6 two-close eligibility to the exceptional December 16 purchase review using the original December 14 and 15 adjusted observations. Supersedes only the prior incumbent purchase rule. Do not change the held clock, recording authority, weekly schedule, account safeguards, immutable captures or prospective experiments. See docs/operations/r6-isolated-20261216.md."
+  "r6ExceptionalEntry20261216": "Owner authorized applying R6 two-close eligibility to the exceptional December 16 purchase review using the original December 14 and 15 adjusted observations. Supersedes only the prior incumbent purchase rule. Do not change the held clock, recording authority, weekly schedule, account safeguards, immutable captures or prospective experiments. See docs/operations/r6-isolated-20261216.md.",
+  "r6CurrentExecution20261216": "Owner required the exceptional review to remain available during the December 16 regular session with December 15 signals and verified current execution prices. Retain every existing restriction, cap original quantities again at current quotes and show the quote and time separately. Preserve actual records, issued evidence, opening references, schedule and all prior oracles. See docs/operations/r6-isolated-20261216.md."
 }
