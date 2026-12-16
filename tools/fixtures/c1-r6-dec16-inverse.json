@@ -1,0 +1,34 @@
+{
+  "lib/c1WeeklyPolicy.js": {
+    "beforeHash": "d1a80e5b713d8d5442333d8074fc1a06063caaee",
+    "afterHash": "b936b095e429700debd7b3d7e65682e6cd98e53b",
+    "chunks": [
+      {
+        "before": "}\n// One owner-approved extra review. The regular phase and index are unchanged.\n// The existing next-session rule binds this close to December 15 only.\nexport const C1_R6_EXTRA_CLOSE='2026-12-14';\nexport function c1R6ScheduledF(date){\n return isUsMarketSessionDay(date)&&date>=C1_R6_PHASE_ANCHOR&&(date===C1_R6_EXTRA_CLOSE||c1R6SourceIndex(date)%5===0);\n}\n",
+        "after": "}\n// Separately approved closes. The next-session rule binds each to its own\n// opening. Neither exception shifts the five-session anchor or carries forward.\nexport function c1R6ExtraClose(date){\n return date==='2026-12-14'||date==='2026-12-15';\n}\nexport function c1R6ScheduledF(date){\n return isUsMarketSessionDay(date)&&date>=C1_R6_PHASE_ANCHOR&&(c1R6ExtraClose(date)||c1R6SourceIndex(date)%5===0);\n}\n"
+      }
+    ]
+  },
+  "lib/c1WeeklyEngine.js": {
+    "beforeHash": "4a4dc5e051d42339b96f85b6bebba10a2e0e7429",
+    "afterHash": "209391027ec1a767f8019f7f48c8b0e11da63a50",
+    "chunks": [
+      {
+        "before": "import {installC1WeeklyContextReader,registerC1WeeklyContext} from './c1WeeklyDispatch';\nimport {C1_R6_ENGINE,C1_R6_EXTRA_CLOSE,c1R6Activation,c1R6ScheduledF,c1R6SourceIndex,C1_R6_REFERENCE_COST} from './c1WeeklyPolicy';\nimport {c1AccountCashAvailability} from './c1BrokerageCash';\n",
+        "after": "import {installC1WeeklyContextReader,registerC1WeeklyContext} from './c1WeeklyDispatch';\nimport {C1_R6_ENGINE,c1R6ExtraClose,c1R6Activation,c1R6ScheduledF,c1R6SourceIndex,C1_R6_REFERENCE_COST} from './c1WeeklyPolicy';\nimport {c1AccountCashAvailability} from './c1BrokerageCash';\n"
+      },
+      {
+        "before": " };\n context.captureCompleted=(continued,input)=>{\n",
+        "after": " };\n // Match the original account's completedTradeDates, even when the\n // prior activity form is deferred. Do not consult a transient carry row.\n function priorActivityPending(date){\n  const durable=context.lastSavedAccount||account;\n  const through=durable.records.at(-1)?.date||durable.adoption.sourceSessionDate;\n  return book.model.sessions.some(s=>s.date>through&&s.date<=date&&s.date!==durable.intradayActivity?.date);\n }\n context.captureCompleted=(continued,input)=>{\n"
+      },
+      {
+        "before": "  // is immutable and remains available to the ordinary historical replay.\n  if(date===C1_R6_EXTRA_CLOSE){\n   if(context.completedSourceDate!==date||latestCompletedMarketSessionDay(now)!==date||latestCompletedMarketSessionDay(clock())!==date)return continued;\n   // A new statement correction changes the dated ledger identity. Do not\n   // freeze it while this account still fails the existing cash comparison.\n   // Tuesday's confirmed fills affect the comparison only, never F holdings.\n   if(input.cashAccounting){\n",
+        "after": "  // is immutable and remains available to the ordinary historical replay.\n  if(c1R6ExtraClose(date)){\n   if(context.completedSourceDate!==date||latestCompletedMarketSessionDay(now)!==date||latestCompletedMarketSessionDay(clock())!==date)return continued;\n   // The prior-session form can remain outstanding even with a current\n   // analysis and fresh cash. Match completedTradeDates on the stored\n   // account before admitting a recovery close. Analysis-only carry\n   // must never supply a missing session. Existing intraday saves count.\n   if(priorActivityPending(date))return continued;\n   // A new statement correction changes the dated ledger identity. Do not\n   // freeze it while this account still fails the existing cash comparison.\n   // Next-session confirmed fills affect the comparison only, never F holdings.\n   if(input.cashAccounting){\n"
+      },
+      {
+        "before": "  const waitsForR1=input._weeklyPermission?.phase==='R1'&&plan.orders.some(row=>row.side==='sell'&&!row.condition);\n  if(waitsForR1)plan={...plan,orders:plan.orders.filter(row=>row.side!=='buy'),projectedBooks:null};\n  return {...plan,weeklyPolicy:{engine:C1_R6_ENGINE,activation:copy(activation),referenceCost:C1_R6_REFERENCE_COST},researchFullWeeklyConstruction:construction,\n",
+        "after": "  const waitsForR1=input._weeklyPermission?.phase==='R1'&&plan.orders.some(row=>row.side==='sell'&&!row.condition);\n  // Align current weekly Buy/Add publication with the prior-activity\n  // check. Retain verified sale orders, frozen references and old offers.\n  const waitsForActivity=context.currentOpening?.date===plan.date&&plan.sourceSessionDate===context.completedSourceDate&&\n   context.isScheduled(plan.sourceSessionDate)&&priorActivityPending(plan.sourceSessionDate);\n  if(waitsForR1||waitsForActivity)plan={...plan,orders:plan.orders.filter(row=>row.side!=='buy'),projectedBooks:null};\n  return {...plan,weeklyPolicy:{engine:C1_R6_ENGINE,activation:copy(activation),referenceCost:C1_R6_REFERENCE_COST},researchFullWeeklyConstruction:construction,\n"
+      }
+    ]
+  }
+}

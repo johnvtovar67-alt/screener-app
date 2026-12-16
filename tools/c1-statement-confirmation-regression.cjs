@@ -1,11 +1,11 @@
 // Fictional account, no provider calls, passwords, writes or performance history.
 const assert=require('node:assert/strict'),fs=require('node:fs'),{createHash}=require('node:crypto');
 const {createWorkflowFixture}=require('./fixtures/c1-trading-workflow.cjs');
-const {restoreDailyRefresh}=require('./c1-saved-weekly-sale-inverse.cjs');
+const {restoreDailyRefresh,restoreReconciledOrders}=require('./c1-saved-weekly-sale-inverse.cjs');
 const pins=require('./fixtures/c1-statement-confirmation-inverse.json');
 const blob=text=>createHash('sha1').update('blob '+Buffer.byteLength(text)+'\0'+text).digest('hex');
 for(const [file,pin] of Object.entries(pins)){
- const source=fs.readFileSync(file,'utf8');
+ const source=restoreReconciledOrders(file,fs.readFileSync(file,'utf8'));
  assert.equal(blob(source),pin.afterHash);
  let original=source;
  for(const {before,after} of [...pin.chunks].reverse()){

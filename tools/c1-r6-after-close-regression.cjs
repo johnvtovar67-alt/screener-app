@@ -54,7 +54,7 @@ async function show({now=night,date=F,signal=date,current=true,invalid=[earlier]
  const pending=await show();
  assert.equal(pending.sourceDate,F);assert.equal(pending.FSealSHA256,'review-'+F);assert.equal(pending.DSealSHA256,null);
  assert.equal(pending.status,'PENDING_OPENING');assert(pending.reason.includes(F)&&pending.reason.includes(D));
- assert.equal(pending.nextReviewSourceDate,'2026-12-18');
+ assert.equal(pending.nextReviewSourceDate,D);assert.equal(pending.nextScheduledOpeningDate,'2026-12-16');
  for(const options of [{today:null},{today:{...seal(F),openingDate:F}},{signal:earlier},{current:false},{ready:true},{now:F+'T20:59:59Z'}]){
   const prior=await show(options);assert.equal(prior.sourceDate,earlier);assert.equal(prior.status,'SOURCE_OR_LEDGER_CHANGED');
  }
@@ -64,7 +64,11 @@ async function show({now=night,date=F,signal=date,current=true,invalid=[earlier]
  assert.equal((await show({now:D+'T12:00:00Z'})).status,'PENDING_OPENING');
  const checked=await show({now:D+'T15:00:00Z',opening:true});
  assert.equal(checked.status,'ACTIVE');assert.equal(checked.DSealSHA256,'new');assert.equal(checked.sourceDate,F);
- assert.equal((await show({date:D,now:D+'T22:00:00Z'})).sourceDate,F);
+ const second=await show({date:D,now:D+'T22:00:00Z'});
+ assert.equal(second.sourceDate,D);assert.equal(second.DSealSHA256,null);
+ assert.equal(second.status,'PENDING_OPENING');assert(second.reason.includes('2026-12-16'));
+ assert.equal(second.nextReviewSourceDate,'2026-12-18');assert.equal(second.nextScheduledOpeningDate,'2026-12-21');
+ assert.equal((await show({date:'2026-12-16',now:'2026-12-16T22:00:00Z'})).sourceDate,D);
  const short='2027-11-26';
  assert.notEqual((await show({date:short,now:short+'T17:59:59Z'})).sourceDate,short);
  const holiday=await show({date:short,now:short+'T18:00:00Z'});

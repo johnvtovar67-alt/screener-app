@@ -98,7 +98,7 @@ export default function C1BrokerCashReview({decision,onReview,onConfirm,busy=fal
  if(applied&&!cashNotice)return null;
  return <section className="card c1TradeRecorder" aria-label="Review brokerage cash and statement" id="c1-statement-review" tabIndex={-1}>
   <h3>Optional Schwab statement review</h3>
-  <p>Current Schwab cash available to trade: <strong>{money(decision?.brokerageCash)}</strong>.</p>
+  <p>{Number.isFinite(decision?.brokerageCash)&&decision.brokerageCashCurrent!==true?'Recorded Schwab cash (update required):':'Current Schwab cash available to trade:'} <strong>{money(decision?.brokerageCash)}</strong>.</p>
   {decision?.brokerageCashObservedAt&&<p className="sub">Broker balance observed {new Date(decision.brokerageCashObservedAt).toLocaleString()} · {decision.brokerageCashCurrent?'Current':'Update required'}</p>}
   {cashNotice?<><p role="status">{cashNotice.message}</p>
    <p>Use the complete Schwab transaction history for this account from its first screener session through today. Include Core activity, transfers, fees, dividends and already recorded trades. Review the comparison before confirming any change.</p>

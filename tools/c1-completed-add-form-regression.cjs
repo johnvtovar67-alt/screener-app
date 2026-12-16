@@ -80,6 +80,13 @@ async function run(){
  issued.render();assert.equal(issued.calls.length,1,'Rendering a receipt cannot replay the write');
  await issued.submit();assert.equal(issued.calls.length,1,'A cleared form cannot submit the same trade again');
 
+ assert.equal(issued.input('Fee').props.value,'0','A completed trade does not set a fee on the next draft');
+ for(const current of [true,false,undefined]){
+  const test=harness(copy(base),ticket=>({ticket,view:{decision:{brokerageCash:1234.56,brokerageCashCurrent:current}}}));
+  test.choose(retained.value);details(test);test.approve();await test.submit();
+  assert(test.visible.includes('Schwab cash available to trade: '+(current?'$1234.56':'Update required')));
+  if(!current)assert(!test.visible.includes('$1234.56'));
+ }
  const single=harness({...copy(base),issuedChoices:[]});single.choose('completed-add:ZZQD');details(single);single.approve();await single.submit();
  assert.deepEqual(single.calls[0].ticket.allocations,[{sleeve:'base',shares:2}]);
  assert.equal(single.calls[0].ticket.recordingReason,'owner-confirmed-completed-add');
@@ -103,6 +110,7 @@ async function run(){
  const retry=harness(copy(base),(ticket,_revision,attempt)=>{if(attempt===1)throw Error('Synthetic uncertain response');return {ticket,view:{decision:{brokerageCash:1000}}};});
  retry.choose('issued:buy:ZZQB');details(retry);retry.approve();await retry.submit();
  assert.equal(retry.calls.length,1);assert.equal(retry.input('Shares filled').props.value,'2','An uncertain response retains the entered fill');
+ assert.equal(retry.input('Fee').props.value,'0.08','Preserve the fee while the write is uncertain');
  await retry.submit();assert.equal(retry.calls.length,2);assert.equal(retry.calls[0].ticket.id,retry.calls[1].ticket.id,'An explicit retry keeps its original identity');
  assert.match(retry.visible,/Saved in C1:/);assert.equal(retry.select().props.value,'');
  assert.equal(JSON.stringify(base),baseline,'Real form events cannot mutate source plans, holdings, issued evidence or financial records');
