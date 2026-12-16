@@ -21,6 +21,21 @@ const pinFiles=['pages/api/c1-account.js','lib/c1WeeklyEngine.js','lib/c1WeeklyA
  const {createR6WorkflowApi}=testModule.exports,api=createR6WorkflowApi();api.fixture.setSourcePending(false);
  checks.push({case:'fixture-only-earlier-adoption-through-original-compiler-and-dated-connector',passed:true,priorSourceDate:preDate,FSourceDate:source.date,FCaptureUnchanged:true,FSourceSupplementUnchanged:true,helperOnlyThreeExactReversibleInputTransports:true});
  const stage=(name,r)=>{stages.push({name,status:r.status,error:r.body?.error||null,detail:r.body?.detail||null,openingError:r.body?.openingError||null,weeklyStatus:r.body?.weeklyPolicy?.status||null,checkedBuys:(r.body?.manualRecommendations?.orders||[]).filter(o=>o.side==='buy').length,FCount:api.fixture.account.weeklyState?.FSeals?.length,DCount:api.fixture.account.weeklyState?.DSeals?.length});return r;};
+ // The fixture adopts before F and has no F trades. Exercise the actual
+ // prior-session form before assuming a checked Add or an issued entry.
+ const first=stage('known-F-unconfirmed',await api.request('POST',{operation:'prepare-execution'}));
+ assert.equal(first.status,200);assert.equal(first.body.openingError,null);
+ const pending=first.body.pendingSession;
+ assert.equal(pending.date,source.date);assert.equal(stages.at(-1).checkedBuys,0);
+ assert(!api.fixture.account.issuedC1Entries?.length);
+ const savedSeals=clone(api.fixture.account.weeklyState);
+ const record={date:pending.date,openingObservedAt:pending.openingObservedAt,complete:true,
+  ...(pending.plan.completionPolicy?{completionPolicy:pending.plan.completionPolicy}:{}),fills:[]};
+ const saved=stage('known-F-confirm-activity',await api.request('POST',{operation:'record-session',record,expectedRevision:api.fixture.account.revision}));
+ assert.equal(saved.status,200,JSON.stringify({stages,errors}));
+ assert.equal(api.fixture.account.records.at(-1).date,source.date);
+ for(const key of ['FSeals','DSeals'])assert.deepEqual(clone(api.fixture.account.weeklyState[key]),savedSeals[key]);
+ checks.push({case:'unconfirmed-F-withholds-Add-until-activity-recorded-without-changing-seals',passed:true});
  let r=stage('known-F-initial-checked-Add',await api.request('POST',{operation:'prepare-execution'}));assert.equal(r.status,200,JSON.stringify(stages));assert.equal(r.body.openingError,null);assert.equal(api.fixture.account.weeklyState.FSeals.length,1);assert.equal(api.fixture.account.weeklyState.DSeals.length,1);
  const old=clone(api.fixture.account),issued=old.issuedC1Entries.at(-1),order=r.body.manualRecommendations.orders.find(o=>o.symbol==='T496'&&o.side==='buy');assert(order);const beforeCash=r.body.decision.actualCash;
  checks.push({case:'fully-known-F-D-actual-checked-held-Add-and-retained-issuance',passed:true,FSealSHA256:old.weeklyState.FSeals[0].fingerprint,DSealSHA256:old.weeklyState.DSeals[0].fingerprint,oldIssuedAt:issued.issuedAt});
