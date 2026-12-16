@@ -1,10 +1,18 @@
-// One additional completed close. All accounts, native quotes and fills are synthetic.
+// Two separately authorized closes. All accounts, native quotes and fills are synthetic.
 // No provider, storage, research replay or live execution.
 const assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node:crypto');
 const pins=require('./fixtures/c1-r6-dec15-inverse.json');
-const {restoreDailyRefresh,restoreCooldownTargetOpening}=require('./c1-saved-weekly-sale-inverse.cjs');
+const {restoreDailyRefresh,restoreCooldownTargetOpening,restoreDec16}=require('./c1-saved-weekly-sale-inverse.cjs');
 const clone=x=>JSON.parse(JSON.stringify(x)),hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const blob=s=>crypto.createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0'+s).digest('hex');
+const extra=require('./fixtures/c1-r6-dec16-inverse.json');
+assert.deepEqual(Object.keys(extra).sort(),['lib/c1WeeklyEngine.js','lib/c1WeeklyPolicy.js']);
+for(const [file,pin] of Object.entries(extra)){
+ const raw=fs.readFileSync(file,'utf8');
+ assert.equal(blob(raw),pin.afterHash);
+ assert.equal(blob(restoreDec16(file,raw)),pin.beforeHash);
+ assert.equal(restoreDec16(file,raw+' '),raw+' ');
+}
 for(const [file,pin] of Object.entries(pins)){
  const source=restoreCooldownTargetOpening(file,fs.readFileSync(file,'utf8'));
  assert.equal(blob(source),pin.afterHash);
@@ -22,15 +30,17 @@ const {currentEventEvidenceFor}=require('./fixtures/c1-trading-workflow.cjs');
 const {c1R6ScheduledF,c1R6SourceIndex,c1R6Activation}=l.load('lib/c1WeeklyPolicy.js');
 const {nextC1PolicySession}=l.load('lib/c1AccountStockCooldown.js');
 const service=l.load('lib/c1AccountService.js'),engine=l.load('lib/c1WeeklyEngine.js'),execution=l.load('lib/c1AccountExecutionView.js');
-const F='2026-12-14',D='2026-12-15',observedAt=F+'T21:35:00.000Z';
-assert.equal(nextC1PolicySession(F),D);assert.equal(c1R6SourceIndex(F),991);
+const first=['2026-12-14','2026-12-15'],second=['2026-12-15','2026-12-16'];
+async function check(F,D,index){
+const observedAt=F+'T21:35:00.000Z';
+assert.equal(nextC1PolicySession(F),D);assert.equal(c1R6SourceIndex(F),index);
 assert.equal(c1R6Activation(D).policyParameters.reviewIntervalSessions,5);
 const pairs=[];
 for(let d='2026-12-01';d<='2026-12-22';d=nextC1PolicySession(d)){
- assert.equal(c1R6ScheduledF(d),d===F||c1R6SourceIndex(d)%5===0);
+ assert.equal(c1R6ScheduledF(d),d===first[0]||d===second[0]||c1R6SourceIndex(d)%5===0);
  if(c1R6ScheduledF(d))pairs.push([d,nextC1PolicySession(d)]);
 }
-assert.deepEqual(pairs,[['2026-12-04','2026-12-07'],['2026-12-11','2026-12-14'],[F,D],['2026-12-18','2026-12-21']]);
+assert.deepEqual(pairs,[['2026-12-04','2026-12-07'],['2026-12-11','2026-12-14'],first,second,['2026-12-18','2026-12-21']]);
 assert.equal(c1R6ScheduledF('2026-12-13'),false);
 const histories=clone(fixture.histories);
 for(const bars of Object.values(histories)){
@@ -73,7 +83,6 @@ async function project(account,when=now,source=book){
   return {view,state:result.weeklyState,result,buys:view.manualRecommendations.orders.filter(o=>o.side==='buy'&&!o.condition)};
  });
 }
-(async()=>{
  const unresolved=clone(selected);unresolved.brokerageCash.balance-=51;
  const pending=await project(unresolved);
  assert.equal(pending.buys.length,0);assert.equal(pending.state.FSeals.length,0);assert.equal(pending.state.DSeals.length,0);
@@ -83,10 +92,10 @@ async function project(account,when=now,source=book){
  assert.equal(late.buys.length,0);assert.equal(late.state.FSeals.length,0);
  const checked=await project(selected);
  assert.equal(checked.view.openingError,null);
- assert(checked.buys.length>0,'Genuine Tuesday opening expected on complete matching synthetic evidence');
+ assert(checked.buys.length>0,'Genuine next-session opening expected on complete matching synthetic evidence');
  assert.equal(checked.state.FSeals.length,1);assert.equal(checked.state.DSeals.length,1);
  const seal=checked.state.FSeals[0],day=checked.state.DSeals[0];
- assert.equal(seal.sourceDate,F);assert.equal(seal.openingDate,D);assert.equal(seal.sourceIndex,991);
+ assert.equal(seal.sourceDate,F);assert.equal(seal.openingDate,D);assert.equal(seal.sourceIndex,index);
  assert.equal(day.openingDate,D);assert.equal(day.FSealSHA256,seal.fingerprint);
  assert(checked.buys.every(order=>order.fullWeeklyPurchase?.FIntent?.sourceDate===F&&order.fullWeeklyPurchase.FIntent.openingDate===D));
  const repeat=await project(checked.result);
@@ -94,5 +103,9 @@ async function project(account,when=now,source=book){
  assert.equal(repeat.state.FSeals[0].fingerprint,seal.fingerprint);
  assert.equal(repeat.state.DSeals[0].fingerprint,day.fingerprint);
  assert.equal(JSON.stringify(selected),original);
- console.log('PASS: December 14 close to December 15 only. Pending cash, missing evidence, expiry, native opening, repeat and ordinary calendar.');
+ console.log('PASS:',F,'to',D,'only. Pending cash, missing evidence, expiry, native opening, repeat and ordinary calendar.');
+}
+(async()=>{
+ await check(...first,991);
+ await check(...second,992);
 })().catch(error=>{console.error(error.stack);process.exitCode=1;});

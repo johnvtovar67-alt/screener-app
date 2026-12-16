@@ -12,6 +12,12 @@ Two additional in-memory handler reproductions exposed financial errors. A clien
 
 The browser also displayed stale cash as available on a saved receipt, even with zero executable cash, and could carry the last fee to the next trade. Show a dollar amount on the receipt only with an explicitly current brokerage cash flag. Label stale figures elsewhere as recorded amounts requiring an update. Restore the original fee default only on a matching receipt. Keep an uncertain submission intact.
 
+## Separately approved December 16 recovery
+
+The owner explicitly approved one additional review using the December 15, 2026 close and the December 16 regular session. Both the producer and account engine use the same schedule. The extra-close guard requires the original dated book, the latest completed session on both clocks and the original cash comparison. The December 14 close remains tied to December 15. No earlier missed review can be created later. The new source is index 992. The next ordinary source stays at index 995 on December 18, for December 21. No other date or recurring schedule changes.
+
+The producer must complete and verify the December 15 native supplement on the existing observation. A live account still requires reconciliation, matching membership and current opening checks. Absence of any required evidence keeps instructions paused. Neither this release nor a completed synthetic review implies a live Buy or authorizes a trade.
+
 ## Verification and scope
 
 Run the following from the repository root after installing locked dependencies.
@@ -22,7 +28,9 @@ node tools/c1-r6-cooldown-handler-regression.cjs
 node tools/c1-r6-ticket-identity-regression.cjs
 node tools/c1-completed-add-form-regression.cjs
 node tools/c1-r6-exited-opening-regression.cjs
+node tools/c1-r6-dec15-regression.cjs
+node tools/c1-r6-after-close-regression.cjs
 npm run build
 ```
 
-The release manifest changes only for c1WeeklyEngine, c1IntradayActivity, c1IssuedTradeLog the account handler and four display components (recorder, cash editor, statement review and Opportunities). The test-only inverse checks the full current and previous Git blob IDs and unique text spans. It restores the draft for historical comparisons before applying the draft's inverse. Earlier fixtures, source and financial oracles, CI, build checks and schedules remain in force. No replacement names, manual brokerage actions, new review dates, rule changes or research outputs are introduced. A real account still requires its own fresh verified review.
+The release manifest changes only for c1WeeklyPolicy, c1WeeklyEngine, c1IntradayActivity, c1IssuedTradeLog, the account handler and four display components (recorder, cash editor, statement review and Opportunities). The test-only inverse checks the full current and previous Git blob IDs and unique text spans. It restores the pre-December 16 sources and then the draft for historical comparisons before applying the draft's inverse. Earlier fixtures, source and financial oracles, CI, build checks and normal schedules remain in force. No replacement names, manual brokerage actions, investment rule changes or research outputs are introduced. A real account still requires its own fresh verified review.

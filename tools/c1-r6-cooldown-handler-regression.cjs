@@ -88,8 +88,8 @@ async function main(){
  const control=await post();
  const {weeklyState}=f.account,seal=weeklyState.FSeals.at(-1);
  assert.equal(control.openingError,null);assert.equal(control.weeklyPolicy.status,'ACTIVE');
- assert.equal(control.weeklyPolicy.nextReviewSourceDate,'2026-12-18');
- assert.equal(control.weeklyPolicy.nextScheduledOpeningDate,'2026-12-21');
+ assert.equal(control.weeklyPolicy.nextReviewSourceDate,'2026-12-15');
+ assert.equal(control.weeklyPolicy.nextScheduledOpeningDate,'2026-12-16');
  assert.equal(seal.sourceDate,'2026-12-14');
  results.targets=clone(seal.review.targetSymbols);assert.deepEqual(results.targets,['SN','MRNA','ACN']);
  results.held=clone(control.decision.positions);assert.deepEqual(results.held,[]);
