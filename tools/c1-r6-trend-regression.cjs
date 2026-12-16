@@ -25,7 +25,8 @@ for(const invalid of [null,'2026-12-15','2026-12-19','2026-12-25','2026-13-01','
 }
 const second='2026-12-17',priorClose='2026-12-15';
 const active=deployed([history(start),history(second)]);
-assert.equal(active.block('ABC',priorClose),null);
+assert.equal(active.block('ABC',priorClose),'r6-trend-unverified');
+assert.equal(active.block('ABC','2026-12-14'),null);
 assert.equal(active.version(start),null);
 assert.equal(active.version(second).firstClose,start);
 const held=(reader,day)=>reader.held({ABC:{openedAt:start,episodeId:'x'}},{},day).ABC;
@@ -69,3 +70,46 @@ assert.equal(incomplete.block('ABC',second),'r6-trend-unverified');
  assert.equal(JSON.stringify(sources),before);
 }
 console.log('PASS: R6 two-close authorization, episode continuity, precedence, sale cost, evidence limits and unchanged sources.');
+
+// Test the exact archived entry signs separately from the position clock.
+{
+ const dayA='2026-12-14',dayB='2026-12-15',dayC='2026-12-16';
+ const historical=day=>{
+  const frame=history(day);
+  frame.signals[0].entryTiming={asOf:day,available:true,relativeStrengthVerified:true,alpha20VsSpy:-1,
+   chase:false,fallingKnife:true,lateBounce:false,momentumConflict:false,pass:false,strongPass:false,
+   macdImproving:false,rsi14:35,shortTermTechnicalScore:17};
+  return frame;
+ };
+ const pair=[historical(dayA),historical(dayB)];
+ const before=JSON.stringify(pair),review=deployed(pair);
+ assert.equal(review.block('ABC',dayA),null);
+ assert.equal(review.block('ABC',dayB),'r6-trend-invalidation');
+ const p=review.permit({blocks:{ABC:'account-active-exit'},receipt:{sourceDate:dayB,FSeal:{review:{reviewComplete:true,targetSymbols:['ABC']}}}});
+ assert.equal(p.blocks.ABC,'account-active-exit');
+ assert(p.receipt.trendChecks.ABC.invalid);
+ assert.throws(()=>review.verify([{symbol:'ABC',side:'buy'}],dayB),/trend clearance/);
+ review.verify([{symbol:'ABC',side:'buy',recordingOnly:true},{symbol:'ABC',side:'sell'}],dayB);
+ const position={ABC:{openedAt:'2026-12-10',episodeId:'old'}};
+ assert.equal(review.held(position,{},dayB),position);
+ assert.equal(review.version(dayC),null);
+ assert.equal(deployed([...pair,history(dayC)]).held(position,{},dayC).ABC.confirmed,false);
+ assert.equal(JSON.stringify(pair),before);
+ for(const i of [0,1]){
+  const mutate=updates=>{
+   const next=JSON.parse(before);
+   Object.assign(next[i].signals[0].entryTiming,updates);
+   return deployed(next).block('ABC',dayB);
+  };
+  for(const fields of [{shortTermTechnicalScore:27},{alpha20VsSpy:0},{alpha20VsSpy:1},
+   {shortTermTechnicalScore:100,pass:true,strongPass:true,fallingKnife:false,rsi14:60,macdImproving:true}])
+   assert.equal(mutate(fields),null,'one clear day suffices only when both are known');
+  for(const fields of [{shortTermTechnicalScore:18},{rsi14:null},{alpha20VsSpy:NaN},
+   {macdImproving:1},{strongPass:true},{pass:true},{sma20:100},{available:false},{stale:true},
+   {asOf:dayC},{relativeStrengthVerified:false}])
+   assert.equal(mutate(fields),'r6-trend-unverified');
+  assert.equal(deployed([pair[i]]).block('ABC',dayB),'r6-trend-unverified');
+ }
+ assert.equal(deployed([pair[1],history(dayC)]).block('ABC',dayC),'r6-trend-unverified');
+ console.log('PASS: compact evidence, missing/inconsistent observations, prior restrictions, recording and ownership clocks.');
+}

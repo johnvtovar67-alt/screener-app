@@ -31,7 +31,7 @@ const {c1R6ScheduledF,c1R6SourceIndex,c1R6Activation}=l.load('lib/c1WeeklyPolicy
 const {nextC1PolicySession}=l.load('lib/c1AccountStockCooldown.js');
 const service=l.load('lib/c1AccountService.js'),engine=l.load('lib/c1WeeklyEngine.js'),execution=l.load('lib/c1AccountExecutionView.js');
 const first=['2026-12-14','2026-12-15'],second=['2026-12-15','2026-12-16'];
-async function check(F,D,index){
+async function check(F,D,index,prior){
 const observedAt=F+'T21:35:00.000Z';
 assert.equal(nextC1PolicySession(F),D);assert.equal(c1R6SourceIndex(F),index);
 assert.equal(c1R6Activation(D).policyParameters.reviewIntervalSessions,5);
@@ -57,7 +57,8 @@ const nativeEvidence=Object.fromEntries(members.map(({symbol})=>{
  return [symbol,{...fixture.nativeEvidence[symbol],sourceDate:F,requestedFrom:F,requestedThrough:F,acquiredAt:observedAt,rows,rowsSHA256:hash(rows),responseSHA256:hash(rows)}];
 }));
 const weeklySupplement=fixture.source.buildC1WeeklySourceSupplement({input,members,histories,dates:histories.SPY.map(row=>row.date),sourceReceipt:input.sourceReceipt,nativeEvidence});
-const book=l.load('lib/c1DatedBook.js').acceptC1DatedInput(null,{...input,weeklySupplement},new Date(F+'T21:40:00Z'));
+if(prior)input.priorSessionPrices={date:prior.date,closes:Object.fromEntries(prior.input.session.prices.map(r=>[r.symbol,r.close]))};
+const book=l.load('lib/c1DatedBook.js').acceptC1DatedInput(prior?.book||null,{...input,weeklySupplement},new Date(F+'T21:40:00Z'));
 const now=new Date(D+'T15:05:00.000Z'),balance=35000,portfolio=[{symbol:'CASH',role:'Swing',shares:balance,avgCost:1}];
 const portfolioSignature=l.load('lib/portfolioGovernor.js').portfolioCompositionSignature(portfolio);
 const adopted=service.adoptC1Account({portfolio,capitalRecord:{version:2,highWater:balance,portfolioSignature,reconciliationRequired:false},book,now:new Date(observedAt)});
@@ -98,14 +99,20 @@ async function project(account,when=now,source=book){
  assert.equal(seal.sourceDate,F);assert.equal(seal.openingDate,D);assert.equal(seal.sourceIndex,index);
  assert.equal(day.openingDate,D);assert.equal(day.FSealSHA256,seal.fingerprint);
  assert(checked.buys.every(order=>order.fullWeeklyPurchase?.FIntent?.sourceDate===F&&order.fullWeeklyPurchase.FIntent.openingDate===D));
+ if(prior){
+  const checks=checked.view.openingPlan.researchFullWeeklyPermission.trendChecks;
+  assert(checked.buys.every(o=>checks[o.symbol].known&&!checks[o.symbol].invalid));
+  assert(checked.buys.every(o=>checks[o.symbol].prior.date===first[0]&&checks[o.symbol].current.date===F));
+ }
  const repeat=await project(checked.result);
  assert.equal(repeat.state.FSeals.length,1);assert.equal(repeat.state.DSeals.length,1);
  assert.equal(repeat.state.FSeals[0].fingerprint,seal.fingerprint);
  assert.equal(repeat.state.DSeals[0].fingerprint,day.fingerprint);
  assert.equal(JSON.stringify(selected),original);
  console.log('PASS:',F,'to',D,'only. Pending cash, missing evidence, expiry, native opening, repeat and ordinary calendar.');
+ return {date:F,input,book};
 }
 (async()=>{
- await check(...first,991);
- await check(...second,992);
+ const prior=await check(...first,991);
+ await check(...second,992,prior);
 })().catch(error=>{console.error(error.stack);process.exitCode=1;});
