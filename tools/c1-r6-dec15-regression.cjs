@@ -70,16 +70,16 @@ const review={contract:'c1-broker-statement-review-v1',reviewId,revision:adopted
  remainingRoundedBalanceAdjustment:{allowed:true,limit:5,amount:0}};
 const account=l.load('lib/c1BrokerCashJournal.js').appendC1BrokerCashJournal({account:adopted,review,reviewId,confirmed:true,expectedRevision:adopted.revision,now});
 const selected=engine.selectC1WeeklyAccountPolicy({account,book,now}),original=JSON.stringify(selected);
-function opening(){
- const nativeQuotes=weeklySupplement.nativeQuotes.map(row=>({...row,date:D,asOf:D,sourceEndpoint:'batch-quote',sourceObservedAt:now.toISOString()}));
- const prices=input.session.prices.map(p=>{const q=nativeQuotes.find(row=>row.symbol===p.symbol);return {...p,date:D,open:q?.open??p.close,observedPrice:q?.open??p.close,observedAt:now.toISOString()};});
+function opening(at=now){
+ const nativeQuotes=weeklySupplement.nativeQuotes.map(row=>({...row,date:D,asOf:D,sourceEndpoint:'batch-quote',sourceObservedAt:at.toISOString()}));
+ const prices=input.session.prices.map(p=>{const q=nativeQuotes.find(row=>row.symbol===p.symbol);return {...p,date:D,open:q?.open??p.close,observedPrice:q?.open??p.close,observedAt:at.toISOString()};});
  return {date:D,universeSymbols:clone(input.session.universeSymbols),corporateActions:[],nativeQuotes,prices,
-  receipt:{observedAt:now.toISOString(),membershipCheckedTwice:true,previousAdjustedClosesUnchanged:true},currentEventEvidence:currentEventEvidenceFor(members.map(m=>m.symbol),now)};
+  receipt:{provider:'FMP',observedAt:at.toISOString(),membershipCheckedTwice:true,previousAdjustedClosesUnchanged:true},currentEventEvidence:currentEventEvidenceFor(members.map(m=>m.symbol),at)};
 }
-async function project(account,when=now,source=book){
+async function project(account,when=now,source=book,quote=q=>q){
  const context=engine.createC1WeeklyContext({account,book:source,now:when,clock:()=>when});
  return engine.runC1WeeklyContext(context,async()=>{
-  const view=await execution.prepareC1AccountExecution({account,book:source,now:when,collectOpening:async()=>opening()});
+  const view=await execution.prepareC1AccountExecution({account,book:source,now:when,collectOpening:async()=>quote(opening(when))});
   const result=context.finish(view.account);
   return {view,state:result.weeklyState,result,buys:view.manualRecommendations.orders.filter(o=>o.side==='buy'&&!o.condition)};
  });
@@ -104,6 +104,38 @@ async function project(account,when=now,source=book){
   assert(checked.buys.every(o=>checks[o.symbol].known&&!checks[o.symbol].invalid));
   assert(checked.buys.every(o=>checks[o.symbol].prior.date===first[0]&&checks[o.symbol].current.date===F));
  }
+ if(prior){
+  const ticker=checked.buys[0].symbol;
+  const price=input.session.prices.find(q=>q.symbol===ticker).close;
+  const change=(factor,age=0)=>opening=>{
+   const q=opening.prices.find(q=>q.symbol===ticker);
+   q.observedPrice=price*factor;
+   q.observedAt=new Date(Date.parse(q.observedAt)-age).toISOString();
+   return opening;
+  };
+  const close=new Date(D+'T21:00:00.000Z'),when=new Date(close.getTime()-1000);
+  const refreshed=await project(checked.result,when,book,change(1.029));
+  const live=refreshed.buys.filter(order=>order.symbol===ticker);
+  assert(live.length>0);
+  for(const o of live){
+   const priorOrder=checked.buys.find(r=>r.id===o.id);
+   assert(priorOrder&&o.shares<=priorOrder.shares);
+   assert.equal(o.estimatedPrice,priorOrder.estimatedPrice);
+   assert.equal(o.executionQuote,price*1.029);
+   assert.equal(o.executionQuoteAt,when.toISOString());
+   assert.equal(o.executionEstimatedPrice,o.executionQuote*(1+2.25/10000));
+   assert(o.shares*o.executionEstimatedPrice<=refreshed.view.openingPlan.openingBooks[o.sleeve].cash/3+1e-7);
+  }
+  assert.equal(refreshed.state.FSeals[0].fingerprint,seal.fingerprint);
+  assert.equal(refreshed.state.DSeals[0].fingerprint,day.fingerprint);
+  assert.equal(refreshed.view.manualRecommendations.validUntil,close.toISOString());
+  assert(Date.parse(checked.view.manualRecommendations.validUntil)<=now.getTime()+120000);
+  for(const mutate of [change(1.05),change(1,121000),o=>{delete o.receipt.provider;return o;}]){
+   const denied=await project(selected,when,book,mutate);
+   assert(!denied.buys.some(o=>o.symbol===ticker));
+  }
+  assert.equal((await project(selected,close)).buys.length,0);
+ }else assert(checked.buys.every(o=>!Object.hasOwn(o,'executionQuote')));
  const repeat=await project(checked.result);
  assert.equal(repeat.state.FSeals.length,1);assert.equal(repeat.state.DSeals.length,1);
  assert.equal(repeat.state.FSeals[0].fingerprint,seal.fingerprint);

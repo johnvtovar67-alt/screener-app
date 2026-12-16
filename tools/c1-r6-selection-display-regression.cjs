@@ -120,6 +120,32 @@ const clone=x=>JSON.parse(JSON.stringify(x));
  assert.match(html,/idea green.*Timing advisory.*Wait for Reset.*Buy 4 shares/);
  assert.equal(html.match(/Wait for Reset/g).length,1);
  assert.equal(JSON.stringify({advised,purchase}),prior);
+ // Grouping multiple allocations must preserve the verified current quote,
+ // independent of the opening estimate, on both purchase surfaces.
+ const {c1OrderDisplayGroups}=loader.load('lib/c1OrderDisplay.js');
+ const current=JSON.parse(JSON.stringify(advised).replaceAll(D,'2026-12-16').replaceAll(F,D));
+ const dated={...checked,estimatedPrice:52,executionQuote:52.135,executionQuoteAt:'2026-12-16T19:41:05.000Z',
+  accountPolicyVersion:'c1-account-policy-v2',accountActionVersion:'v1'};
+ const originalOrders=[dated,{...dated,id:'checked-2',shares:3}],savedOrders=JSON.stringify(originalOrders);
+ const combined=c1OrderDisplayGroups(originalOrders);
+ assert.equal(combined.length,1);
+ const quoteReview={date:'2026-12-16',sourceSessionDate:D,status:'ready',observedAt:'2026-12-16T19:42:00.000Z',orders:originalOrders};
+ const quoted={...purchase,manualRecommendations:quoteReview,actionableBuys:combined};
+ for(const portfolioOnly of [false,true]){
+  const result=render(current,portfolioOnly,quoted);
+  assert.match(result,/Buy 7 shares; opening reference \$52\.00\. Verified quote \$52\.135 at 1:41:05 PM CT/);
+  assert.equal(result.match(/Verified quote/g).length,1);
+  assert.match(result,/Confirm current broker price and cash/);
+  assert.doesNotMatch(render(advised,portfolioOnly,quoted),/Verified quote/);
+  assert.doesNotMatch(render(current,portfolioOnly,purchase),/Verified quote/);
+  for(const edit of [{executionQuote:0},{executionQuote:NaN},{executionQuoteAt:null},{executionQuoteAt:'stale'},
+   {executionQuoteAt:'2026-12-16T19:39:59.000Z'},{executionQuoteAt:'2026-12-16T19:42:01.000Z'}]){
+   assert.doesNotMatch(render(current,portfolioOnly,{...quoted,actionableBuys:[{...combined[0],...edit}]}),/Verified quote/);
+  }
+ }
+ assert.equal(JSON.stringify(originalOrders),savedOrders);
+ for(const failed of [{ready:false},{openingError:'unverified'},{decision:{...current.decision,accountMismatch:true}}])
+  assert.doesNotMatch(render(current,false,{...quoted,...failed}),/idea green|Buy 7 shares|Verified quote/);
  for(const change of [{pass:true},{available:false},{asOf:D},{staleFallback:true},{current:false},{strongPass:true}]){
   const copy=clone(advised);
   Object.assign(copy.decision.stockScreen.candidates[2].sourceTiming,change);
