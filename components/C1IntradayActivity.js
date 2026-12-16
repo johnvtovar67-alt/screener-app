@@ -117,8 +117,8 @@ export default function C1IntradayActivity({session,policy='C1',onSave,onCorrect
   try{
    const result=await onSave({id,symbol:choice.symbol,side:choice.side,shares:+shares,price:+price,fee:+fee,executedAt:at.toISOString(),...(choice.recordingReason?{recordingReason:choice.recordingReason}:{}),...(allocations?{allocations}:{}),...(choice.side==='sell'&&['planned','stop','retained-sale'].includes(choice.kind)?{saleSelection:{kind:choice.kind==='retained-sale'?'planned':choice.kind,orderIds:choice.orderIds}}:{})},session.revision);
    if(result?.ticket?.id!==id)throw new Error('The recorder did not return a saved-trade receipt. Nothing was cleared; reload the saved account before retrying.');
-   setReceipt({side:choice.side,symbol:choice.symbol,shares:+shares,price:+price,cash:result.view.decision.brokerageCash,warning:result.warning||''});
-   setSelection('');setShares('');setPrice('');setTime('');setConfirmed(false);setTicketId(null);setAllocationShares({});
+   setReceipt({side:choice.side,symbol:choice.symbol,shares:+shares,price:+price,cash:result.view.decision.brokerageCashCurrent===true?result.view.decision.brokerageCash:null,warning:result.warning||''});
+   setSelection('');setShares('');setPrice('');setFee('0');setTime('');setConfirmed(false);setTicketId(null);setAllocationShares({});
   }
   catch(e){setError(e.message);}
  }

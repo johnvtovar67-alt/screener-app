@@ -102,6 +102,8 @@ async function exerciseCashEditor(decision){
  const stale=cashHarness({decision:{...decision,brokerageCashCurrent:false,brokerageCashReason:'Brokerage cash is from an earlier Eastern date.'},onSave:()=>{}});
  status(stale,'Brokerage cash is from an earlier Eastern date.');
  one(stale,node=>node.type==='p'&&content(node).startsWith('Broker balance observed ')&&content(node).endsWith(' · Update required'));
+ assert.match(content(stale.tree),/Recorded Schwab cash \(update required\)/);
+ assert.doesNotMatch(content(stale.tree),/Schwab cash available to trade/);
  assert.equal(editor(stale).props.hidden,true,'Freshness messages remain visible with the editor collapsed');
 }
 const RealDate=Date;
@@ -133,6 +135,9 @@ async function main(){
   const opportunities=renderToStaticMarkup(React.createElement(Opportunities,props));
   assert.doesNotMatch(opportunities,/C1 strategy cash|Available to deploy/);
   assert.match(opportunities,new RegExp('Schwab cash available to trade: \\$'+balance.toFixed(2).replace('.','\\.')));
+  const staleHtml=renderToStaticMarkup(React.createElement(Opportunities,{...props,decision:{...current,brokerageCashCurrent:false,executableCash:0}}));
+  assert.match(staleHtml,/Recorded Schwab cash \(update required\)/);
+  assert.doesNotMatch(staleHtml,/Schwab cash available to trade:/);
   const blockedCard=opportunities.match(/<article[^>]*>[\s\S]*?<\/article>/g).find(card=>card.includes('BBB'));
   assert.match(blockedCard,/Buy rating as of/,'A verified C1 rating remains visible even when cash blocks purchase');
   assert.doesNotMatch(blockedCard,/idea green|idea exit/,'Cash-blocked purchase has neutral card styling');

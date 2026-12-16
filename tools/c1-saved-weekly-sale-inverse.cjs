@@ -15,6 +15,7 @@ function undo(file,source,pin){
  return source;
 }
 function restorePlainOpeningCopy(file,source){
+ source=undo(file,source,require('./fixtures/c1-r6-reconciled-orders-inverse.json')[file]);
  return undo(file,source,require('./fixtures/c1-r6-plain-opening-copy-inverse.json')[file]);
 }
 function restoreHistoryRetry(file,source){

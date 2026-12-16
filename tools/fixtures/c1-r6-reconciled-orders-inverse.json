@@ -58,5 +58,45 @@
         "after": "    const savedPlan=receiptRequested&&activity?.date===activity?.plan?.date&&savedWeeklySalePlan(activity?.plan,body.ticket,now);\n    // A legacy client can omit receipt flags. Its duplicate check must be identical.\n    if(savedPlan||operation==='record-intraday'&&currentC1WeeklyContext()){\n     const ticket=body.ticket,tickets=account.intradayActivity?.tickets||[];\n"
       }
     ]
+  },
+  "components/C1IntradayActivity.js": {
+    "beforeHash": "1313c4f6d8e9dd95be70e019a01c2d18c0f7e956",
+    "afterHash": "6356498269d9a5849aa98d09befcbe4b44c25864",
+    "chunks": [
+      {
+        "before": "   if(result?.ticket?.id!==id)throw new Error('The recorder did not return a saved-trade receipt. Nothing was cleared; reload the saved account before retrying.');\n   setReceipt({side:choice.side,symbol:choice.symbol,shares:+shares,price:+price,cash:result.view.decision.brokerageCash,warning:result.warning||''});\n   setSelection('');setShares('');setPrice('');setTime('');setConfirmed(false);setTicketId(null);setAllocationShares({});\n  }\n",
+        "after": "   if(result?.ticket?.id!==id)throw new Error('The recorder did not return a saved-trade receipt. Nothing was cleared; reload the saved account before retrying.');\n   setReceipt({side:choice.side,symbol:choice.symbol,shares:+shares,price:+price,cash:result.view.decision.brokerageCashCurrent===true?result.view.decision.brokerageCash:null,warning:result.warning||''});\n   setSelection('');setShares('');setPrice('');setFee('0');setTime('');setConfirmed(false);setTicketId(null);setAllocationShares({});\n  }\n"
+      }
+    ]
+  },
+  "components/C1AccountOpportunitiesView.js": {
+    "beforeHash": "6a442022eca17366a26b1cc89b0e84a197d8c836",
+    "afterHash": "d1d055986fcdb1c2c862e797d02ebe6804fad5ea",
+    "chunks": [
+      {
+        "before": "  {!portfolioOnly&&evidence.pending&&<div role=\"status\" aria-label=\"Entry verification details\"><p>{c1PlainDecisionReason({action:'NO PURCHASE',reason:evidence.reason})}</p><ul>{evidence.issues.map(issue=><li key={issue}>{issue}</li>)}</ul>{!ready&&<p>Account/opening review: {openingError||manualRecommendations?.reason||'No checked opening review has returned. Tap Reload to request it.'}</p>}</div>}\n  {!portfolioOnly&&<><p className=\"sub\">Signals based on {decision.sourceSessionDate} close \u00b7 Schwab cash available to trade: {Number.isFinite(decision.brokerageCash)?decision.brokerageCash.toLocaleString('en-US',{style:'currency',currency:'USD'}):'Not entered'}</p>\n  {displayCashReason&&<p role=\"status\">{displayCashReason}</p>}</>}\n",
+        "after": "  {!portfolioOnly&&evidence.pending&&<div role=\"status\" aria-label=\"Entry verification details\"><p>{c1PlainDecisionReason({action:'NO PURCHASE',reason:evidence.reason})}</p><ul>{evidence.issues.map(issue=><li key={issue}>{issue}</li>)}</ul>{!ready&&<p>Account/opening review: {openingError||manualRecommendations?.reason||'No checked opening review has returned. Tap Reload to request it.'}</p>}</div>}\n  {!portfolioOnly&&<><p className=\"sub\">Signals based on {decision.sourceSessionDate} close \u00b7 {Number.isFinite(decision?.brokerageCash)&&decision.brokerageCashCurrent!==true?'Recorded Schwab cash (update required):':'Schwab cash available to trade:'} {Number.isFinite(decision.brokerageCash)?decision.brokerageCash.toLocaleString('en-US',{style:'currency',currency:'USD'}):'Not entered'}</p>\n  {displayCashReason&&<p role=\"status\">{displayCashReason}</p>}</>}\n"
+      }
+    ]
+  },
+  "components/C1BrokerageCash.js": {
+    "beforeHash": "4cb6865137d0f4e0348c1be6b4f302b6586249c1",
+    "afterHash": "fa61d7d047a4d64741e661e72c1af5dc6bf4b403",
+    "chunks": [
+      {
+        "before": "  <div className=\"brokerageCashSummary\">\n   <p><span>Schwab cash available to trade <b>{money(decision?.brokerageCash)}</b></span></p>\n   <button ref={updateButton} type=\"button\" aria-expanded={expanded} aria-controls={editorId} disabled={busy||!decision} onClick={()=>setExpanded(!expanded)}>Update</button>\n",
+        "after": "  <div className=\"brokerageCashSummary\">\n   <p><span>{Number.isFinite(decision?.brokerageCash)&&decision.brokerageCashCurrent!==true?'Recorded Schwab cash (update required)':'Schwab cash available to trade'} <b>{money(decision?.brokerageCash)}</b></span></p>\n   <button ref={updateButton} type=\"button\" aria-expanded={expanded} aria-controls={editorId} disabled={busy||!decision} onClick={()=>setExpanded(!expanded)}>Update</button>\n"
+      }
+    ]
+  },
+  "components/C1BrokerCashReview.js": {
+    "beforeHash": "36972734d6bae1517e7ea25151d079ebd2a09eef",
+    "afterHash": "d5a1f010b972405b6757c3cd05432665b64795d4",
+    "chunks": [
+      {
+        "before": "  <h3>Optional Schwab statement review</h3>\n  <p>Current Schwab cash available to trade: <strong>{money(decision?.brokerageCash)}</strong>.</p>\n  {decision?.brokerageCashObservedAt&&<p className=\"sub\">Broker balance observed {new Date(decision.brokerageCashObservedAt).toLocaleString()} \u00b7 {decision.brokerageCashCurrent?'Current':'Update required'}</p>}\n",
+        "after": "  <h3>Optional Schwab statement review</h3>\n  <p>{Number.isFinite(decision?.brokerageCash)&&decision.brokerageCashCurrent!==true?'Recorded Schwab cash (update required):':'Current Schwab cash available to trade:'} <strong>{money(decision?.brokerageCash)}</strong>.</p>\n  {decision?.brokerageCashObservedAt&&<p className=\"sub\">Broker balance observed {new Date(decision.brokerageCashObservedAt).toLocaleString()} \u00b7 {decision.brokerageCashCurrent?'Current':'Update required'}</p>}\n"
+      }
+    ]
   }
 }

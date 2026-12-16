@@ -22,7 +22,7 @@ export default function C1BrokerageCash({decision,onSave,busy=false,savedAccount
  </section>;
  return <section className="card brokerageCash" aria-label="Brokerage cash">
   <div className="brokerageCashSummary">
-   <p><span>Schwab cash available to trade <b>{money(decision?.brokerageCash)}</b></span></p>
+   <p><span>{Number.isFinite(decision?.brokerageCash)&&decision.brokerageCashCurrent!==true?'Recorded Schwab cash (update required)':'Schwab cash available to trade'} <b>{money(decision?.brokerageCash)}</b></span></p>
    <button ref={updateButton} type="button" aria-expanded={expanded} aria-controls={editorId} disabled={busy||!decision} onClick={()=>setExpanded(!expanded)}>Update</button>
   </div>
   {decision?.brokerageCashObservedAt&&<p className="sub">Broker balance observed {new Date(decision.brokerageCashObservedAt).toLocaleString()} · {decision.brokerageCashCurrent?'Current':'Update required'}</p>}
