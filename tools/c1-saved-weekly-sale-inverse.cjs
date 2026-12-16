@@ -14,15 +14,18 @@ function undo(file,source,pin){
  assert.equal(blob(source),pin.beforeHash,file);
  return source;
 }
+function restoreReconciledOrders(file,source){
+ return undo(file,source,require('./fixtures/c1-r6-reconciled-orders-inverse.json')[file]);
+}
 function restorePlainOpeningCopy(file,source){
- source=undo(file,source,require('./fixtures/c1-r6-reconciled-orders-inverse.json')[file]);
+ source=restoreReconciledOrders(file,source);
  return undo(file,source,require('./fixtures/c1-r6-plain-opening-copy-inverse.json')[file]);
 }
 function restoreHistoryRetry(file,source){
  return undo(file,source,require('./fixtures/c1-r6-member-history-retry-inverse.json')[file]);
 }
 function restoreCooldownTargetOpening(file,source){
- source=undo(file,source,require('./fixtures/c1-r6-reconciled-orders-inverse.json')[file]);
+ source=restoreReconciledOrders(file,source);
  return undo(file,source,require('./fixtures/c1-r6-cooldown-target-opening-inverse.json')[file]);
 }
 function restoreSelectionDisplay(file,source){
@@ -56,4 +59,4 @@ function restore(file,source){
  source=undo(file,source,require('./fixtures/c1-r6-preopen-hardening-inverse.json')[file]);
  return undo(file,source,files[file]||require('./fixtures/c1-r6-exited-opening-inverse.json')[file]);
 }
-module.exports={restore,restoreOpeningTransport,restoreMemberHistory,restoreDailyRefresh,restoreSelectionDisplay,restorePlainOpeningCopy,restoreHistoryRetry,restoreCooldownTargetOpening};
+module.exports={restore,restoreReconciledOrders,restoreOpeningTransport,restoreMemberHistory,restoreDailyRefresh,restoreSelectionDisplay,restorePlainOpeningCopy,restoreHistoryRetry,restoreCooldownTargetOpening};

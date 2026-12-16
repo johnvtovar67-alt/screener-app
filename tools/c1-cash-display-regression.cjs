@@ -1,10 +1,10 @@
 // No live data, requests, funding permissions or writes.
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto');
 const read=p=>fs.readFileSync(p,'utf8'),pins=require('./fixtures/c1-cash-display-inverse.json');
-const {restoreDailyRefresh}=require('./c1-saved-weekly-sale-inverse.cjs');
+const {restoreDailyRefresh,restoreReconciledOrders}=require('./c1-saved-weekly-sale-inverse.cjs');
 const blob=s=>crypto.createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0'+s).digest('hex');
 for(const [p,pin] of Object.entries(pins)){
- const source=read(p);
+ const source=restoreReconciledOrders(p,read(p));
  assert.equal(blob(source),pin.afterHash);
  let original=source;
  for(const {before,after} of [...pin.chunks].reverse()){
