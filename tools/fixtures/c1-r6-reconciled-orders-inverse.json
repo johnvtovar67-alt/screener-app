@@ -51,11 +51,11 @@
   },
   "pages/api/c1-account.js": {
     "beforeHash": "dbfbfab09f389bec78eb70e2d8a9a8249ec4af81",
-    "afterHash": "f0b3049eea776d896c6552ee3920ed264affaf26",
+    "afterHash": "5de3834579b05bd813b947541e607b4b9c0abac6",
     "chunks": [
       {
         "before": "    const savedPlan=receiptRequested&&activity?.date===activity?.plan?.date&&savedWeeklySalePlan(activity?.plan,body.ticket,now);\n    if(direct||savedPlan){\n     const ticket=body.ticket,tickets=account.intradayActivity?.tickets||[];\n",
-        "after": "    const savedPlan=receiptRequested&&activity?.date===activity?.plan?.date&&savedWeeklySalePlan(activity?.plan,body.ticket,now);\n    // A legacy client can omit receipt flags. Its duplicate check must be identical.\n    if(savedPlan||operation==='record-intraday'&&currentC1WeeklyContext()){\n     const ticket=body.ticket,tickets=account.intradayActivity?.tickets||[];\n"
+        "after": "    const savedPlan=receiptRequested&&activity?.date===activity?.plan?.date&&savedWeeklySalePlan(activity?.plan,body.ticket,now);\n    // A legacy client can omit receipt flags. Its duplicate check must be identical.\n    if(direct||savedPlan||(operation==='record-intraday'&&account.weeklyPolicy)){\n     const ticket=body.ticket,tickets=account.intradayActivity?.tickets||[];\n"
       }
     ]
   },

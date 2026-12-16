@@ -383,7 +383,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     const activity=account.intradayActivity;
     const savedPlan=receiptRequested&&activity?.date===activity?.plan?.date&&savedWeeklySalePlan(activity?.plan,body.ticket,now);
     // A legacy client can omit receipt flags. Its duplicate check must be identical.
-    if(savedPlan||operation==='record-intraday'&&currentC1WeeklyContext()){
+    if(direct||savedPlan||(operation==='record-intraday'&&account.weeklyPolicy)){
      const ticket=body.ticket,tickets=account.intradayActivity?.tickets||[];
      if(ticket&&!tickets.some(row=>row.id===ticket.id)&&tickets.some(row=>row.side===ticket.side&&row.symbol===ticket.symbol&&
        row.shares===ticket.shares&&row.price===ticket.price&&row.fee===ticket.fee&&Date.parse(row.executedAt)===Date.parse(ticket.executedAt)))
