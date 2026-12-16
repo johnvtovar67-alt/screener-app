@@ -307,17 +307,29 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
    return await withC1WeeklyAccountResponse({account:saved?.record,book,firstSelectionSource,now,clock,res,store:checkedStore,path,saved,operation,
     reloadWinner:(account,at=now)=>completedAnalysisView({account,book,now:at})},async(weeklyAccount,res)=>{
    let account=weeklyAccount,holdingReviewError=null,inputReview;
-   // A normal joined tab read may return the existing full opening response in
-   // one trip. First admission, weekly review days and legacy clients retain
-   // their original read sequence. The server selects the path from saved state.
+   // A repeat of an already sealed review can use the same single response
+   // as an off-cycle refresh. First admission and first opening remain split.
+   // The seals select the request path only. No prior quote or order is reused.
    const deferHistory=req.headers['x-c1-defer-trade-history']==='1';
    const joined=req.method==='GET'&&operation==='refresh-analysis'&&req.headers['x-c1-account-tabs']==='1';
+   let repeatReview=false;
    if(joined&&account?.weeklyState?.FSeals?.length){
     const context=currentC1WeeklyContext(),market=easternMarketClock(now);
-    if(context&&context.completedSourceDate===sourceSessionDate&&!context.isScheduled(sourceSessionDate)&&
+    if(context&&context.completedSourceDate===sourceSessionDate&&
        market?.isSessionDay&&market.minutes>=570&&market.minutes<marketSessionCloseMinutes(market.key)&&
        market.key>context.initialOpeningDate){
-     operation='prepare-execution';
+     const scheduled=context.isScheduled(sourceSessionDate);
+     if(scheduled&&market.key>='2026-12-16'&&deferHistory&&req.headers['x-c1-opening-copies']==='1'&&
+        saved?.record===account&&saved.etag&&!saved.etag.startsWith('W/')&&
+        latestCompletedMarketSessionDay(now)===sourceSessionDate&&context.admittedOpenings.has(market.key)&&
+        !context.invalidatedFSources.size&&!context.unavailableFSources.size){
+      const f=account.weeklyState.FSeals.at(-1),d=account.weeklyState.DSeals?.at(-1);
+      const through=account.records.at(-1)?.date||account.adoption.sourceSessionDate;
+      repeatReview=f.sourceDate===sourceSessionDate&&f.openingDate===market.key&&f.review?.reviewComplete===true&&
+       d?.sourceDate===sourceSessionDate&&d.openingDate===market.key&&d.FSealSHA256===f.fingerprint&&
+       !book.model.sessions.some(s=>s.date>through&&s.date<=sourceSessionDate&&s.date!==account.intradayActivity?.date);
+     }
+     if(!scheduled||repeatReview)operation='prepare-execution';
     }
    }
    if(account?.adoption?.nonCashHoldings?.length)verifyC1NonCashReceipts(account);
@@ -335,7 +347,10 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     phase('approved-account-repair');
     const repaired=await applyC1ApprovedAccountRepair({environment,key,saved,path,book,store:checkedStore,now,configuration:approvedRepairConfiguration,
      readPortfolio:()=>c1AccountDependency(()=>readPortfolio(key),'portfolio'),validateView:next=>completedAnalysisView({account:next,book,now})});
-    if(repaired.saved!==saved)account=repaired.saved.record;
+    if(repaired.saved!==saved){
+     account=repaired.saved.record;
+     if(repeatReview){operation='refresh-analysis';repeatReview=false;}
+    }
     saved=repaired.saved;approvedAccountRepairReceipt=repaired.receipt;approvedRepairView=repaired.view||null;
     if(approvedAccountRepairReceipt)console.info('C1_APPROVED_ACCOUNT_REPAIR',JSON.stringify({code:repaired.appliedNow?'APPLIED_AND_READ_VERIFIED':'ALREADY_APPLIED_READ_VERIFIED',
      authorizationId:approvedAccountRepairReceipt.authorizationId,requestId,commit:/^[a-f0-9]{7,40}$/.test(commit)?commit:'local',revision:account.revision,
@@ -429,6 +444,10 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
       prepared=await prepareC1AccountExecution({...args,account:{...latest,coreCashObservationRequired:true}});
      }
     }
+    // Keep the second account-version check even when the review produces
+    // no new offer to save. An edit during collection requires a fresh read.
+    if(repeatReview&&(await checkedStore.read(path))?.etag!==saved.etag)
+     return res.status(409).json({error:'The saved account changed during opening verification. Reload the current account.'});
     prepared.decision=withCoreCashDecision(prepared.decision,prepared.account,now);
     if(operation==='prepare-execution'){
      const retained=prepared.manualRecommendations?.date>='2026-11-16'&&prepared.manualRecommendations.status==='ready'&&prepared.manualRecommendations.orders.some(order=>order.side==='buy'&&!order.condition)?retainC1IssuedEntries({account:prepared.account,view:prepared}):prepared.account;
@@ -450,7 +469,10 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     if(attributionReview)view.intradaySession.saleAttributionReview=attributionReview;
     if(preparedAccount.issuedC1Entries?.length)view.retainedTradeSessions=c1RetainedTradeSessions({account:preparedAccount,now});
     view=applyC1SaleAttributionHold({view,account:saved.record,now});
-    if(joined&&operation==='prepare-execution')view={...view,sharedTabOpening:true};
+    // On a partial anchor scan, leave the client on its original bounded
+    // continuation path. An incomplete scan can never supply an order.
+    if(joined&&operation==='prepare-execution'&&!(repeatReview&&view.decision?.openingScanStatus==='incomplete'))
+     view={...view,sharedTabOpening:true};
     observeResponse=operation==='prepare-execution';
     return res.status(200).json({...view,holdingReviewError,...(approvedAccountRepairReceipt?{approvedAccountRepairReceipt:{...approvedAccountRepairReceipt,revision:view.decision.revision}}:{})});
    }

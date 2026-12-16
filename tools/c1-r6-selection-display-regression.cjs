@@ -1,8 +1,18 @@
 // Fictional symbols only. Use the current boundary and the raw component.
 const assert=require('node:assert/strict'),fs=require('node:fs'),{createHash}=require('node:crypto');
 const {restoreSelectionDisplay,restorePlainOpeningCopy,restoreDec16}=require('./c1-saved-weekly-sale-inverse.cjs');
+const {currentEventEvidenceFor}=require('./fixtures/c1-trading-workflow.cjs');
+const {restoreEligibility}=require('./c1-saved-weekly-sale-inverse.cjs');
 const pins=require('./fixtures/c1-r6-selection-display-inverse.json');
 const blob=text=>createHash('sha1').update('blob '+Buffer.byteLength(text)+'\0'+text).digest('hex');
+for(const [file,pin] of Object.entries(require('./fixtures/c1-r6-eligibility-refresh-inverse.json'))){
+ const raw=fs.readFileSync(file,'utf8'),before=restoreEligibility(file,raw);
+ assert.equal(blob(raw),pin.afterHash);
+ assert.equal(blob(before),pin.beforeHash);
+ assert.equal(restoreEligibility(file,before),before);
+ assert.equal(restoreEligibility(file,raw+' '),raw+' ');
+ assert.equal(restoreEligibility('other/'+file,raw),raw);
+}
 for(const [file,pin] of Object.entries(pins)){
  const source=restorePlainOpeningCopy(file,fs.readFileSync(file,'utf8'));
  assert.equal(blob(source),pin.afterHash);
@@ -19,7 +29,7 @@ const boundary=createResearchModuleLoader(process.cwd(),{
  'lib/c1R6NativeSimulator.js':{...loader.load('lib/c1R6NativeSimulator.js'),researchFullWeeklyEvidence:()=>evidence}
 }).load('lib/c1WeeklyAccountBoundary.js');
 const F='2026-12-14',D='2026-12-15',targets=['AAA','BBB','CCC'];
-async function inspect({active=true,key='eventClear',fingerprint='F',duplicate=false,openingF='F',trend=null}={}){
+async function inspect({active=true,key='eventClear',fingerprint='F',duplicate=false,openingF='F',trend=null,setup}={}){
  const account={weeklyPolicy:{}},now=new Date(active?D+'T15:00:00Z':D+'T03:30:00Z');
  evidence={FSeals:[{sourceDate:F,openingDate:D,fingerprint:'F',review:{targetSymbols:targets,reviewComplete:true}}],
   DSeals:active?[{openingDate:D,FSealSHA256:openingF,fingerprint:'D'}]:[]};
@@ -32,6 +42,7 @@ async function inspect({active=true,key='eventClear',fingerprint='F',duplicate=f
   stockScreen:{candidates:targets.map(symbol=>({symbol}))}},manualRecommendations:{status:active?'ready':'waiting',orders:[]},
   openingPlan:active?{date:D,sourceSessionDate:F,entryReviews:[{symbol:'CCC',reason:'position-limit'}],
    additionalSwingCapacity:{sourceSessionDate:F,scan:{fullWeeklySignalSHA256:fingerprint},reviews:duplicate?[event,event]:[event]}}:null};
+ if(setup)setup(view,context,now);
  const before=JSON.stringify({evidence,view,account}),res={status(s){assert.equal(s,200);return this;},json:x=>x};
  const result=await boundary.withC1WeeklyAccountResponse({account,book:{},now,res,operation:'refresh-analysis'},(_,r)=>r.json(view));
  assert.equal(JSON.stringify({evidence,view,account}),before);
@@ -156,6 +167,47 @@ const clone=x=>JSON.parse(JSON.stringify(x));
  for(const shares of [0,1.5,-1])assert.doesNotMatch(render(advised,false,{...purchase,actionableBuys:[{...checked,shares}]}),/idea green/);
  assert.match(render(pending),/Weekly selections.*3 of 3.*AAA.*Exit takes priority.*BBB.*cooldown.*CCC.*checks pending/s);
  assert.match(render(live),/company event check did not clear/);
+ // Legacy opening replays can attach the same skip code to any purchase
+ // restriction. Only a reconciled active loss period can establish cooldown.
+ const testReason=async ({block,cash,earnings,account,receipt,skipOnly=false})=>{
+  const model=inputs(await inspect({setup:(view,ctx,now)=>{
+   const plan=view.openingPlan;
+   const review=plan.additionalSwingCapacity.reviews[0];
+   if(skipOnly)review.reason='Unverified';
+   if(block)review.reason='Original account permission blocks target.';
+   plan.entryReviews=[{symbol:'CCC',reason:'account-stock-cooldown'}];
+   plan.accountPolicy={purchaseBlocks:{CCC:block}};
+   if(cash)Object.assign(plan,cash);
+   if(account)Object.assign(view.decision.accountPolicy,account);
+   if(earnings){
+    plan.observedAt=now.toISOString();
+    const risks=currentEventEvidenceFor(['CCC'],now,{CCC:{state:'VERIFIED_BLOCKED',earningsDate:'2026-12-16',daysToEarnings:1}});
+    ctx.currentOpening={date:D,receipt:{observedAt:plan.observedAt},currentEventEvidence:risks};
+    if(receipt)receipt(ctx.currentOpening);
+   }
+  }}));
+  const text=list(model)[2].detail;
+  assert.doesNotMatch(render(model),/idea green|completed investment triggered/i);
+  assert.doesNotMatch(text,/cooldown/i);
+  return text;
+ };
+ const expired={brokerageCashCurrent:false,brokerageCashStatus:'stale'};
+ assert.match(await testReason({block:'account-exposure-unverified',cash:expired}),/previous day/);
+ assert.match(await testReason({block:'account-exposure-unverified',cash:{brokerageCashCurrent:true,executableCash:0}}),/No verified brokerage cash/);
+ assert.match(await testReason({block:'account-concentration-limit'}),/sector exposure/);
+ assert.match(await testReason({block:'entry-gap-limit'}),/gap exceeded/);
+ assert.match(await testReason({skipOnly:true}),/verify the purchase restriction/);
+ assert.match(await testReason({account:{accountingRestrictions:[{symbol:'CCC',active:true,expiresAfterSession:'2026-12-30'}]}}),/Accounting restriction through 2026-12-30/);
+ assert.match(await testReason({earnings:true}),/Earnings dated 2026-12-16.*through 2026-12-17/);
+ assert.match(await testReason({earnings:true,block:'account-exposure-unverified',cash:expired}),/Earnings dated.*previous day/);
+ for(const receipt of [o=>o.date=F,o=>o.receipt.observedAt=null,o=>o.currentEventEvidence.length=0,
+  o=>o.currentEventEvidence.push(o.currentEventEvidence[0]),o=>o.currentEventEvidence[0].daysToEarnings=0,
+  o=>o.currentEventEvidence[0].eventVerification.expiresAt=o.receipt.observedAt])
+  assert.doesNotMatch(await testReason({earnings:true,receipt}),/Earnings dated/);
+ const loss=clone(live);
+ Object.assign(loss.decision.accountPolicy.stockCooldowns[0],{loss:true,triggerDate:'2026-12-14',durationSessions:10,expiresAfterSession:'2026-12-29'});
+ assert.match(list(loss)[1].detail,/Loss cooldown until 2026-12-30.*Final sale 2026-12-14.*10 trading sessions through 2026-12-29/);
+
  const staleCash='Brokerage cash is from an earlier Eastern date. Update Brokerage Cash before a new R6 purchase.';
  const pendingMessage=render({...pending,weeklyPolicy:{...pending.weeklyPolicy,reason:'Verified regular-session native opening evidence is pending. Daily protection remains active.'},decision:{...pending.decision,weeklyPolicy:{...pending.decision.weeklyPolicy,reason:'Verified regular-session native opening evidence is pending. Daily protection remains active.'},stockScreen:{...pending.decision.stockScreen,scan:{isolatedHistorySymbols:['ZZZ']}}},waitingReason:'Manual quantities become available during the regular session after opening checks pass.'});
  assert.match(render({...pending,presentation:{cashReason:staleCash}}),/Your saved Schwab cash balance is from a previous day/);

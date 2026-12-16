@@ -1,0 +1,64 @@
+{
+  "lib/c1WeeklyAccountBoundary.js": {
+    "beforeHash": "52406691627e5c4455429cc0ae202a7fc0eecde6",
+    "afterHash": "56d639426921edb8ee882f142ba8bc3228e45e09",
+    "chunks": [
+      {
+        "before": "import {c1EntryReviewText} from './c1EntryReview';",
+        "after": "import {c1EntryReviewText} from './c1EntryReview';\nimport {r6BlockedPurchaseReason,r6OpeningEventReason,R6_UNRESOLVED_PURCHASE} from './c1R6PurchaseReason';"
+      },
+      {
+        "before": "  if(closed)return 'The recorded stock-loss cooldown remains active'+(closed.resumesOn?' until '+closed.resumesOn:'')+'.';",
+        "after": "  if(closed)return 'The recorded stock-loss cooldown remains active'+(closed.resumesOn?' until '+closed.resumesOn:'')+'.';\n  const incomplete=policy?.accountingRestrictions?.find(row=>row.symbol===symbol&&row.active);\n  if(incomplete)return 'The prior holding period could not be verified. The accounting restriction applies through '+incomplete.expiresAfterSession+'.';"
+      },
+      {
+        "before": "     if(why==='Original hard purchase check blocks target: eventClear')return 'The opening company event check did not clear. No new purchase.';",
+        "after": "     const failedEvent=why==='Original hard purchase check blocks target: eventClear';\n     const failedAccount=why==='Original account permission blocks target.';\n     if(failedEvent||failedAccount){\n      const event=r6OpeningEventReason(view.openingPlan,context.currentOpening,symbol,failedEvent);\n      const account=failedAccount?r6BlockedPurchaseReason(view.openingPlan,symbol):null;\n      return [event,account].filter(Boolean).join(' ');\n     }"
+      },
+      {
+        "before": "  if(blocked)return c1EntryReviewText([{reason:blocked.blockReason||'account-exposure-unverified'}]).why;",
+        "after": "  if(blocked?.blockReason==='account-stock-cooldown')return R6_UNRESOLVED_PURCHASE;\n  if(blocked)return c1EntryReviewText([{reason:blocked.blockReason||'account-exposure-unverified'}]).why;"
+      },
+      {
+        "before": "  if(selected&&entries.length)return c1EntryReviewText(entries).why;",
+        "after": "  if(selected&&entries.length){\n   const specific=entries.filter(row=>row.reason!=='account-stock-cooldown');\n   return specific.length?c1EntryReviewText(specific).why:R6_UNRESOLVED_PURCHASE;\n  }"
+      }
+    ]
+  },
+  "components/C1AccountOpportunitiesView.js": {
+    "beforeHash": "553e6e45662e70d8019ff045d639a8856b11198c",
+    "afterHash": "38274ca5688b6d9452989f136382d4277213c879",
+    "chunks": [
+      {
+        "before": "   if(cooldown)return 'Loss cooldown'+(cooldown.resumesOn?' until '+cooldown.resumesOn:'')+'.';",
+        "after": "   if(cooldown?.triggerDate&&cooldown.expiresAfterSession&&cooldown.resumesOn&&cooldown.durationSessions&&cooldown.loss===true)\n    return 'Loss cooldown until '+cooldown.resumesOn+'. Final sale '+cooldown.triggerDate+'. Blocked for '+cooldown.durationSessions+' trading sessions through '+cooldown.expiresAfterSession+'.';\n   if(cooldown)return 'Loss cooldown'+(cooldown.resumesOn?' until '+cooldown.resumesOn:'')+'.';\n   const accounting=account?.accountingRestrictions?.find(item=>item.symbol===symbol&&item.active===true);\n   if(accounting)return 'Prior transaction history is incomplete. Accounting restriction through '+accounting.expiresAfterSession+'.';"
+      },
+      {
+        "before": "   if(row?.currentChecks?.event==='VERIFIED_BLOCKED')return 'A verified company event blocks new purchases.';",
+        "after": "   if(checked&&typeof why==='string'&&why.startsWith('Earnings dated '))return why;\n   if(row?.currentChecks?.event==='VERIFIED_BLOCKED')return 'A verified company event blocks new purchases.';"
+      }
+    ]
+  },
+  "pages/api/c1-account.js": {
+    "beforeHash": "5de3834579b05bd813b947541e607b4b9c0abac6",
+    "afterHash": "02a92570fedb7bb01c1035fb466ece6804ca63e1",
+    "chunks": [
+      {
+        "before": "    reloadWinner:(account,at=now)=>completedAnalysisView({account,book,now:at})},async(weeklyAccount,res)=>{\n   let account=weeklyAccount,holdingReviewError=null,inputReview;\n   // A normal joined tab read may return the existing full opening response in\n   // one trip. First admission, weekly review days and legacy clients retain\n   // their original read sequence. The server selects the path from saved state.\n   const deferHistory=req.headers['x-c1-defer-trade-history']==='1';\n   const joined=req.method==='GET'&&operation==='refresh-analysis'&&req.headers['x-c1-account-tabs']==='1';\n   if(joined&&account?.weeklyState?.FSeals?.length){\n    const context=currentC1WeeklyContext(),market=easternMarketClock(now);\n    if(context&&context.completedSourceDate===sourceSessionDate&&!context.isScheduled(sourceSessionDate)&&\n       market?.isSessionDay&&market.minutes>=570&&market.minutes<marketSessionCloseMinutes(market.key)&&\n       market.key>context.initialOpeningDate){\n     operation='prepare-execution';\n    }\n   }\n",
+        "after": "    reloadWinner:(account,at=now)=>completedAnalysisView({account,book,now:at})},async(weeklyAccount,res)=>{\n   let account=weeklyAccount,holdingReviewError=null,inputReview;\n   // A repeat of an already sealed review can use the same single response\n   // as an off-cycle refresh. First admission and first opening remain split.\n   // The seals select the request path only. No prior quote or order is reused.\n   const deferHistory=req.headers['x-c1-defer-trade-history']==='1';\n   const joined=req.method==='GET'&&operation==='refresh-analysis'&&req.headers['x-c1-account-tabs']==='1';\n   let repeatReview=false;\n   if(joined&&account?.weeklyState?.FSeals?.length){\n    const context=currentC1WeeklyContext(),market=easternMarketClock(now);\n    if(context&&context.completedSourceDate===sourceSessionDate&&\n       market?.isSessionDay&&market.minutes>=570&&market.minutes<marketSessionCloseMinutes(market.key)&&\n       market.key>context.initialOpeningDate){\n     const scheduled=context.isScheduled(sourceSessionDate);\n     if(scheduled&&market.key>='2026-12-16'&&deferHistory&&req.headers['x-c1-opening-copies']==='1'&&\n        saved?.record===account&&saved.etag&&!saved.etag.startsWith('W/')&&\n        latestCompletedMarketSessionDay(now)===sourceSessionDate&&context.admittedOpenings.has(market.key)&&\n        !context.invalidatedFSources.size&&!context.unavailableFSources.size){\n      const f=account.weeklyState.FSeals.at(-1),d=account.weeklyState.DSeals?.at(-1);\n      const through=account.records.at(-1)?.date||account.adoption.sourceSessionDate;\n      repeatReview=f.sourceDate===sourceSessionDate&&f.openingDate===market.key&&f.review?.reviewComplete===true&&\n       d?.sourceDate===sourceSessionDate&&d.openingDate===market.key&&d.FSealSHA256===f.fingerprint&&\n       !book.model.sessions.some(s=>s.date>through&&s.date<=sourceSessionDate&&s.date!==account.intradayActivity?.date);\n     }\n     if(!scheduled||repeatReview)operation='prepare-execution';\n    }\n   }\n"
+      },
+      {
+        "before": "    const repaired=await applyC1ApprovedAccountRepair({environment,key,saved,path,book,store:checkedStore,now,configuration:approvedRepairConfiguration,\n     readPortfolio:()=>c1AccountDependency(()=>readPortfolio(key),'portfolio'),validateView:next=>completedAnalysisView({account:next,book,now})});\n    if(repaired.saved!==saved)account=repaired.saved.record;\n    saved=repaired.saved;approvedAccountRepairReceipt=repaired.receipt;approvedRepairView=repaired.view||null;\n    if(approvedAccountRepairReceipt)console.info('C1_APPROVED_ACCOUNT_REPAIR',JSON.stringify({code:repaired.appliedNow?'APPLIED_AND_READ_VERIFIED':'ALREADY_APPLIED_READ_VERIFIED',\n",
+        "after": "    const repaired=await applyC1ApprovedAccountRepair({environment,key,saved,path,book,store:checkedStore,now,configuration:approvedRepairConfiguration,\n     readPortfolio:()=>c1AccountDependency(()=>readPortfolio(key),'portfolio'),validateView:next=>completedAnalysisView({account:next,book,now})});\n    if(repaired.saved!==saved){\n     account=repaired.saved.record;\n     if(repeatReview){operation='refresh-analysis';repeatReview=false;}\n    }\n    saved=repaired.saved;approvedAccountRepairReceipt=repaired.receipt;approvedRepairView=repaired.view||null;\n    if(approvedAccountRepairReceipt)console.info('C1_APPROVED_ACCOUNT_REPAIR',JSON.stringify({code:repaired.appliedNow?'APPLIED_AND_READ_VERIFIED':'ALREADY_APPLIED_READ_VERIFIED',\n"
+      },
+      {
+        "before": "     }\n    }\n    prepared.decision=withCoreCashDecision(prepared.decision,prepared.account,now);\n    if(operation==='prepare-execution'){\n",
+        "after": "     }\n    }\n    // Keep the second account-version check even when the review produces\n    // no new offer to save. An edit during collection requires a fresh read.\n    if(repeatReview&&(await checkedStore.read(path))?.etag!==saved.etag)\n     return res.status(409).json({error:'The saved account changed during opening verification. Reload the current account.'});\n    prepared.decision=withCoreCashDecision(prepared.decision,prepared.account,now);\n    if(operation==='prepare-execution'){\n"
+      },
+      {
+        "before": "    if(preparedAccount.issuedC1Entries?.length)view.retainedTradeSessions=c1RetainedTradeSessions({account:preparedAccount,now});\n    view=applyC1SaleAttributionHold({view,account:saved.record,now});\n    if(joined&&operation==='prepare-execution')view={...view,sharedTabOpening:true};\n    observeResponse=operation==='prepare-execution';\n    return res.status(200).json({...view,holdingReviewError,...(approvedAccountRepairReceipt?{approvedAccountRepairReceipt:{...approvedAccountRepairReceipt,revision:view.decision.revision}}:{})});\n",
+        "after": "    if(preparedAccount.issuedC1Entries?.length)view.retainedTradeSessions=c1RetainedTradeSessions({account:preparedAccount,now});\n    view=applyC1SaleAttributionHold({view,account:saved.record,now});\n    // On a partial anchor scan, leave the client on its original bounded\n    // continuation path. An incomplete scan can never supply an order.\n    if(joined&&operation==='prepare-execution'&&!(repeatReview&&view.decision?.openingScanStatus==='incomplete'))\n     view={...view,sharedTabOpening:true};\n    observeResponse=operation==='prepare-execution';\n    return res.status(200).json({...view,holdingReviewError,...(approvedAccountRepairReceipt?{approvedAccountRepairReceipt:{...approvedAccountRepairReceipt,revision:view.decision.revision}}:{})});\n"
+      }
+    ]
+  }
+}

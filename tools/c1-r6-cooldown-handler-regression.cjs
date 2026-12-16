@@ -40,12 +40,42 @@ function create(){
  .replace('2026-11-30T15:00','2026-12-14T15:00').replace('2026-11-30T14:30','2026-12-14T14:30')
  .replaceAll("'2026-11-30'","now.toISOString().slice(0,10)")
  .replaceAll('weeklySourceCertificates[0]','weeklySourceCertificates.at(-1)')
- .replace("get account(){","get raw(){return clone(stored);},get account(){")
+ .replace("get account(){","get raw(){return clone(stored);},restore(raw){stored=clone(raw);},changeVersion(){etag='changed';},get account(){")
+ .replace("authorization:'Bearer '+key","authorization:'Bearer '+key,...fixture.tabHeaders")
  .replace('pending=true','pending=false')
  .replace(/const swing=\[.*?\],signature=/,"const swing=[{symbol:'CASH',role:'Swing',shares:35000,avgCost:1}],signature=")
  .replace('35000-10*mark','35000');
  const mod=new Module(file,module);mod.filename=file;mod.paths=Module._nodeModulePaths(path.dirname(file));mod.source=source;mod._compile(raw,file);
  return mod.exports.createR6WorkflowApi();
+}
+const tabHeaders={'x-c1-account-tabs':'1','x-c1-opening-copies':'1','x-c1-defer-trade-history':'1'};
+async function tabs(api,headers=tabHeaders){
+ api.fixture.tabHeaders=headers;
+ try{return await api.request('GET');}finally{delete api.fixture.tabHeaders;}
+}
+async function splitReview(api,headers=tabHeaders){
+ const r=await tabs(api,headers);
+ assert.equal(r.status,200,r.body.error);
+ assert(!r.body.sharedTabOpening&&!r.body.openingPlan);
+}
+async function repeatReview(api){
+ // Compare the full expanded response and the entire saved account against
+ // the independent opening request, holding clock and market fixed.
+ const f=api.fixture,time=f.now,raw=f.raw;
+ const decode=body=>l.load('lib/c1RefreshResponse.js').readC1AccountResponse(Response.json(body),{stage:'opening-review'});
+ f.tabHeaders={'x-c1-opening-copies':'1','x-c1-defer-trade-history':'1'};
+ const post=await api.request('POST',{operation:'prepare-execution'});
+ delete f.tabHeaders;
+ assert.equal(post.status,200,post.body.error);
+ const expected=f.raw;
+ f.now=time;f.restore(raw);
+ const response=await tabs(api);
+ assert.equal(response.status,200,response.body.error);
+ assert(response.body.openingWireCopies);
+ const view=await decode(response.body);
+ assert.equal(view.sharedTabOpening,true);delete view.sharedTabOpening;
+ assert.equal(hash(view),hash(await decode(post.body)));
+ assert.equal(hash(f.raw),hash(expected));
 }
 async function main(){
  complete('2026-12-11');
@@ -182,6 +212,7 @@ async function main(){
  const record={date:session.date,openingObservedAt:session.openingObservedAt,complete:true,
   ...(session.plan.completionPolicy?{completionPolicy:session.plan.completionPolicy}:{}),fills:[]};
  await post({operation:'record-session',record,expectedRevision:f.account.revision});
+ await splitReview(api); // First opening must not be combined with admission.
  const checked=await post(),state=f.account.weeklyState;
  assert(!l.load('lib/c1PriorActivity.js').c1PriorActivityRequired(checked,f.now));
  assert.equal(checked.weeklyPolicy.sourceDate,'2026-12-15');assert.equal(checked.weeklyPolicy.status,'ACTIVE');
@@ -196,6 +227,32 @@ async function main(){
   assert.deepEqual(clone(state[field].slice(0,-1)),before[field]);
  }
  results.recovery={pending:checks(pending).length,confirmed:checks(checked).length,earlierEvidenceIntact:true};
+ await splitReview(api,{'x-c1-account-tabs':'1','x-c1-opening-copies':'1'});
+ await repeatReview(api);
+ const price=source.input.session.prices.find(row=>row.symbol==='ACN').close;
+ f.setQuote('ACN',price*1.05);
+ const blocked=await tabs(api);
+ assert.equal(blocked.body.sharedTabOpening,true);
+ assert.equal(checks(blocked.body).length,0,'A joined refresh cannot reuse prior permitted shares');
+ f.setQuote('ACN',price);
+ const original=f.raw,provider=f.opening.bind(f);
+ f.opening=()=>{throw Object.assign(new Error('Incomplete scan'),{code:'C1_SCAN_INCOMPLETE',
+  scan:{complete:false,sourceIdentity:'current',total:3,completed:1}});};
+ const partial=await tabs(api);
+ assert.equal(partial.status,200);
+ assert.equal(partial.body.decision.openingScanStatus,'incomplete');
+ assert(!partial.body.sharedTabOpening&&!partial.body.openingPlan);
+ assert.equal(checks(partial.body).length,0);
+ assert.equal(hash(f.raw),hash(original));
+ f.opening=()=>{f.changeVersion();return provider();};
+ const conflict=await tabs(api);
+ assert.equal(conflict.status,409);
+ assert(!conflict.body.manualRecommendations&&!conflict.body.decision);
+ assert.equal(hash(f.raw),hash(original));
+ f.opening=provider;
+ f.now=new Date('2026-12-16T21:00:00Z');
+ await splitReview(api);
+ console.log('PASS: sealed repeat uses one review, current quote, identical expanded payload and ledger. First opening, older client, conflicting edit and close guarded.');
  console.log('SYNTHETIC_RESULT '+JSON.stringify(results));
 }
 async function ordinaryReview(){
@@ -216,6 +273,7 @@ async function ordinaryReview(){
  assert.equal(count(before),0);assert(!before.openingPlan.orders.some(o=>o.side==='buy'));
  assert(!f.account.issuedC1Entries?.length);
  const previous=clone(f.account.weeklyState);
+ await splitReview(api); // Existing seals cannot hide missing Friday activity.
  const record={date:p.date,openingObservedAt:p.openingObservedAt,complete:true,
   ...(p.plan.completionPolicy?{completionPolicy:p.plan.completionPolicy}:{}),fills:[]};
  await post({operation:'record-session',record,expectedRevision:f.account.revision});
@@ -223,6 +281,7 @@ async function ordinaryReview(){
  assert.equal(after.weeklyPolicy.sourceDate,'2026-12-18');
  assert.equal(after.openingError,null);assert.equal(count(after),9);
  assert.equal(f.account.issuedC1Entries.length,1);
+ await repeatReview(api);
  for(const k of ['FSeals','DSeals'])assert.deepEqual(clone(f.account.weeklyState[k]),previous[k]);
  console.log('PASS: Friday review keeps seals, withholds Buy/Add until activity confirmed, then issues only once.');
 }
