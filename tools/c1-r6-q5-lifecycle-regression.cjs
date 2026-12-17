@@ -46,7 +46,7 @@ function account(losses=['AAA','BBB'],{sale='2026-12-17',sleeve='cooldown15'}={}
 }
 function adapter(a,f=F,cfg={}){
  const now=new Date(cfg.at||f+'T21:30:00Z');
- const c={account:a,now,completedSourceDate:f,trend:{block:s=>cfg.trend?.[s]??null},isScheduled:scheduled,invalidatedFSources:new Set(cfg.invalidated||[]),unavailableFSources:new Set(cfg.unavailable||[])};
+ const c={account:a,now,completedSourceDate:f,discretionAllowed:()=>!cfg.invalidated?.includes(f),trend:{block:s=>cfg.trend?.[s]??null},isScheduled:scheduled,invalidatedFSources:new Set(cfg.invalidated||[]),unavailableFSources:new Set(cfg.unavailable||[])};
  return createR6Q5Review(c,c1StockIssuer);
 }
 function capture(a,f=F,cfg={}){
@@ -230,4 +230,20 @@ for(const flag of ['invalidated','unavailable','intact']){
   same(x.select(input,review,ranked),latest.review);
  });
 }
+test('Stale reserve ledger before any opening seal preserves independent liquidation only',()=>{
+ const a=funded(),FSeal=seal(capture(a,H,{held:['DDD']}));a.weeklyState.FSeals.push(FSeal);
+ const receipt={FSeal,DSeal:null},x=adapter(a,H,{invalidated:[H]});
+ const stop={symbol:'DDD',side:'sell',shares:2,reason:'initial-stop'};
+ const plan={sourceSessionDate:H,date:J,orders:[stop]};
+ const before=dig(a),result=x.protectionOnly(plan,receipt);
+ assert.equal(result.DSeal,null);assert.equal(result.readiness,'SOURCE_OR_LEDGER_CHANGED');
+ assert.equal(result.FSeal,FSeal);assert.equal(dig(a),before);
+ assert.equal(adapter(a,H).protectionOnly(plan,receipt),null);
+ assert.equal(x.protectionOnly(plan,{FSeal,DSeal:{original:true}}),null);
+ assert.equal(x.protectionOnly(plan,{FSeal:{...FSeal,review:{}}}),null);
+ for(const order of [{side:'buy'},{side:'sell',fullWeeklySale:{}},{side:'sell',reason:'r6-reserve-requalification'}]){
+  assert.throws(()=>x.protectionOnly({...plan,orders:[stop,order]},receipt),/independent protection only/);
+ }
+ assert.throws(()=>x.protectionOnly({...plan,date:after},receipt),/independent protection only/);
+});
 console.log(count+' R6 reserve lifecycle checks passed.');

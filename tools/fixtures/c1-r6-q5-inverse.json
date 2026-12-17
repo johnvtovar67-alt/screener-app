@@ -119,7 +119,7 @@
     },
     "lib/c1WeeklyEngine.js": {
       "beforeHash": "e31de87bda23db2b2ec4aef022a614fb94890131",
-      "afterHash": "c29ecf9e2802117f2a606fe4ccb7c226bb460285",
+      "afterHash": "055adcf3d74a43a90a541da53160a94f00daaefa",
       "chunks": [
         {
           "before": "import {createOpeningReplacementReview} from './c1OpeningReplacement';\nimport {createR6TrendReview} from './c1R6TrendReview';\n",
@@ -152,6 +152,10 @@
         {
           "before": "  const permission=researchFullWeeklyReviewPermission(input);\n  return trend?trend.permit(permission):permission;\n };\n",
           "after": "  const permission=researchFullWeeklyReviewPermission(input);\n  return context.reserves.permit(trend?trend.permit(permission):permission);\n };\n"
+        },
+        {
+          "before": "  trend?.verify(plan.orders,input.baseline.date);\n  const construction=researchFullWeeklySealProjection({plan,sourceDate:input.baseline.date,openingDate:input.opening.date});\n  if(construction.DSeal&&!context.openingBindings.some(row=>row.openingDate===plan.date)&&!context.pendingOpeningBindings.some(row=>row.openingDate===plan.date)){const opening=context.currentOpening;if(!opening||opening.date!==plan.date)throw new Error('Weekly D reference requires actual verified regular-session source');\n",
+          "after": "  trend?.verify(plan.orders,input.baseline.date);\n  const construction=context.reserves.protectionOnly(plan,input._weeklyPermission)||\n   researchFullWeeklySealProjection({plan,sourceDate:input.baseline.date,openingDate:input.opening.date});\n  if(construction.DSeal&&!context.openingBindings.some(row=>row.openingDate===plan.date)&&!context.pendingOpeningBindings.some(row=>row.openingDate===plan.date)){const opening=context.currentOpening;if(!opening||opening.date!==plan.date)throw new Error('Weekly D reference requires actual verified regular-session source');\n"
         }
       ]
     },
