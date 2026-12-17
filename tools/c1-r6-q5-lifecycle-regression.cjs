@@ -207,4 +207,27 @@ test('Reacquisition after complete sale retains ordinary priority under either s
   }
  }finally{if(old===undefined)delete process.env[key];else process.env[key]=old;}
 });
+for(const flag of ['invalidated','unavailable','intact']){
+ test('Only the current, still-funded failed episode survives a later review, '+flag,()=>{
+  const a=funded(),failure=seal(capture(a,H,{held:['DDD']}));a.weeklyState.FSeals.push(failure);
+  const cfg={held:['DDD'],[flag]:[H]};
+  const earlier=adapter(a,H,cfg),risk=()=>({DDD:{openedAt:D,confirmed:false}});
+  assert.equal(earlier.held(risk(),H).DDD.confirmed,flag==='intact');
+  const latest=seal(capture(a,after,cfg));
+  same(latest.review.q5.liquidations,[{symbol:'DDD',entry:D,failedAt:H}]);
+  assert(!latest.review.rankRetentionConstruction.retainedSymbols.includes('DDD'));
+  if(flag!=='intact')assert.equal(nomination(latest.review),null);
+  a.weeklyState.FSeals.push(latest);
+  const x=adapter(a,after,cfg),fresh=x.held(risk(),after);
+  assert.equal(fresh.DDD.confirmed,true);assert.equal(fresh.DDD.trigger.sourceSessionDate,H);
+  assert.equal(x.permit({receipt:{FSeal:latest},blocks:{}}).blocks.DDD,'r6-reserve-requalification');
+  assert.equal(x.describe(latest,position()).positions[0].status,'failed');
+  const nextEpisode={DDD:{openedAt:J,confirmed:false}};
+  assert.equal(x.held(nextEpisode,after).DDD.confirmed,false);
+  const stale=adapter(a,after,{invalidated:[H,after]});
+  assert.equal(stale.held(risk(),after).DDD.confirmed,false);
+  const {input,review,ranked}=inputs(after,cfg);
+  same(x.select(input,review,ranked),latest.review);
+ });
+}
 console.log(count+' R6 reserve lifecycle checks passed.');

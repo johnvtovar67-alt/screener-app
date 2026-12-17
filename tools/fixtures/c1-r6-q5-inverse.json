@@ -119,7 +119,7 @@
     },
     "lib/c1WeeklyEngine.js": {
       "beforeHash": "e31de87bda23db2b2ec4aef022a614fb94890131",
-      "afterHash": "436b4b68fda4b008645a9a10f8271cd8626d65ce",
+      "afterHash": "c29ecf9e2802117f2a606fe4ccb7c226bb460285",
       "chunks": [
         {
           "before": "import {createOpeningReplacementReview} from './c1OpeningReplacement';\nimport {createR6TrendReview} from './c1R6TrendReview';\n",
@@ -148,6 +148,10 @@
         {
           "before": "  researchFullWeeklyEndCompletedClose(date);\n  const sourceAccount={...context.account,records:input.records};\n  context.capturedLedgerBindings.push({sourceDate:date,ledgerSHA256:c1WeeklyLedgerIdentity(sourceAccount,date,book),cashJournalProofDigests:(sourceAccount.cashAccountingCorrections||[]).map(row=>row.payloadDigest),heldSymbols:[...new Set(IDS.flatMap(id=>Object.keys(continued.books[id].positions)))].sort()});\n",
           "after": "  researchFullWeeklyEndCompletedClose(date);\n  context.reserves.end(researchFullWeeklyGetFSeal(date));\n  context.capturedLedgerBindings.push({sourceDate:date,ledgerSHA256:c1WeeklyLedgerIdentity(sourceAccount,date,book),cashJournalProofDigests:(sourceAccount.cashAccountingCorrections||[]).map(row=>row.payloadDigest),heldSymbols:[...new Set(IDS.flatMap(id=>Object.keys(continued.books[id].positions)))].sort()});\n"
+        },
+        {
+          "before": "  const permission=researchFullWeeklyReviewPermission(input);\n  return trend?trend.permit(permission):permission;\n };\n",
+          "after": "  const permission=researchFullWeeklyReviewPermission(input);\n  return context.reserves.permit(trend?trend.permit(permission):permission);\n };\n"
         }
       ]
     },
