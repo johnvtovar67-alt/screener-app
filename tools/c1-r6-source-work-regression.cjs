@@ -23,10 +23,10 @@ const priorRelease={
  "pages/index.js": "5bd40c15467185a33a91b31c68ea476c14c28f93"
 };
 const inverse=require('./fixtures/c1-r6-reload-performance-inverse.json');
-const {restorePerformance}=require('./c1-saved-weekly-sale-inverse.cjs');
+const {restoreQ5,restorePerformance}=require('./c1-saved-weekly-sale-inverse.cjs');
 assert.deepEqual(Object.keys(inverse).sort(),Object.keys(priorRelease).sort());
 for(const [name,prior] of Object.entries(priorRelease)){
- const current=fs.readFileSync(name,'utf8'),previous=restorePerformance(name,current);
+ const current=restoreQ5(name,fs.readFileSync(name,'utf8')),previous=restorePerformance(name,current);
  assert.equal(blob(current),inverse[name].afterHash,name);
  assert.equal(blob(previous),prior,name);
  assert.equal(restorePerformance(name,previous),previous);

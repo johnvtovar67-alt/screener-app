@@ -19,6 +19,10 @@ let rank=read('rank-six.cjs');
 rank=rank.replace("const {reviewF:originalAReview}=require('../c1-full-weekly-native-candidate-20261130/full_weekly_signal_v3.cjs');","import {reviewF as originalAReview} from './c1WeeklyOriginalA';")
   .replace("const crypto=require('node:crypto'),hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');","import {createHash} from 'node:crypto';\nconst crypto={createHash},hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');")
   .replace('module.exports={reviewRankSixF,nativeFact,hardFact};','export {reviewRankSixF,nativeFact,hardFact};');
+// Expose already-qualified rows within the same synchronous review only.
+// Never compute an independent momentum list or alter the original traversal.
+rank=rank.replace('reviewRankSixF({frame,feature,','reviewRankSixF({frame,feature,observeRanks,')
+  .replace(' return {...base,contract:', ' if(observeRanks)observeRanks(ranked);\n return {...base,contract:');
 outputs['lib/c1WeeklyRankSix.js']=rank;
 let math=read('weekly-math.cjs').replace(/module\.exports=\{([^}]+)\};/,'export {$1};');
 outputs['lib/c1WeeklyReferenceMath.js']=math;

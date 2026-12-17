@@ -2,6 +2,7 @@
 // projection/renderer source pins and all their behavioral assertions survive.
 const assert=require('node:assert/strict');
 function restoreOpportunitiesContract(source){
+ source=require('./c1-saved-weekly-sale-inverse.cjs').restoreQ5('components/C1AccountOpportunities.js',source);
  if(!source.includes("import {joinC1Opportunities} from '../lib/c1OpportunitiesContract';"))return source;
  const joined=" const {evidence,projection}=joinC1Opportunities({decision,executionDecision,openingPlan,openingError,manualRecommendations,purchaseDiagnostics,screenRows,positionRows,portfolio,view,screenCurrent:screenCurrent&&cacheReady,previousEvidence:lastVerified.current?.key===sourceKey?lastVerified.current:restored.value});";
  assert(source.includes(joined),'Only the declared complete evidence/join extraction is reversible');

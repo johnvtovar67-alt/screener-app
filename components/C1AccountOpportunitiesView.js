@@ -61,7 +61,18 @@ export function renderC1AccountOpportunitiesView({portfolioOnly,evidence,opening
  const displayCashReason=policy==='R6'&&cashReason==='Brokerage cash is from an earlier Eastern date. Update Brokerage Cash before a new R6 purchase.'?'Your saved Schwab cash balance is from a previous day. Update Brokerage Cash with today’s available-to-trade balance before buying.':cashReason;
  const displayWeeklyReason=weekly?.reason==='Verified regular-session native opening evidence is pending. Daily protection remains active.'?'R6 still needs to verify regular-session opening prices and purchase checks. Daily stop and profit protection remain active.':weekly?.reason;
  const displayWaitingReason=policy==='R6'&&waitingReason==='Manual quantities become available during the regular session after opening checks pass.'?'During regular market hours, reload Opportunities to check eligible purchases and share quantities.':copy(waitingReason);
- const selections=weekly&&!portfolioOnly?weeklySelections({weekly,decision,watchSelection,ready,openingError,actionableBuys,sellActions}):null;
+ const q5=weekly?.q5,nomination=q5?.reserve;
+ // A reserve is part of the saved weekly assignment. Never infer it from a
+ // Watch rank or turn the nomination itself into an instruction.
+ const sealed=nomination&&weekly.sourceDate===decision.sourceSessionDate&&weekly.FSealSHA256&&
+  weekly.lastCompletedMembership?.sourceDate===weekly.sourceDate&&weekly.lastCompletedMembership.FSealSHA256===weekly.FSealSHA256&&
+  Array.isArray(weekly.targets)&&Array.isArray(q5.ordinarySymbols)&&weekly.targets.includes(nomination.symbol)&&
+  q5.ordinarySymbols.includes(nomination.replaced)&&Array.isArray(weekly.lastCompletedMembership.targets)&&weekly.lastCompletedMembership.targets.includes(nomination.symbol);
+ const reserve=sealed&&decision.current===true&&!decision.accountMismatch&&['ACTIVE','PENDING_OPENING'].includes(weekly.status)?nomination:null;
+ const checkedBuys=nomination?actionableBuys.filter(order=>order.symbol!==nomination.symbol||
+  reserve&&ready&&!openingError&&weekly.status==='ACTIVE'&&weekly.DSealSHA256&&order.side==='buy'&&!order.condition&&
+  !order.recordingOnly&&Number.isSafeInteger(order.shares)&&order.shares>0):actionableBuys;
+ const selections=weekly&&!portfolioOnly?weeklySelections({weekly,decision,watchSelection,ready,openingError,actionableBuys:checkedBuys,sellActions}):null;
  // The checked group carries one server quote per symbol across all allocations.
  // Display that dated observation separately from the original opening reference.
  function executionQuote(order){
@@ -93,10 +104,11 @@ export function renderC1AccountOpportunitiesView({portfolioOnly,evidence,opening
    {positionOrders.map(order=><p key={order.id}><b>Sell {order.shares} {order.shares===1?'share':'shares'} of {order.symbol}.</b> See My Portfolio for the sale details.</p>)}
   </div>}
   {weekly&&<p role="status" aria-label="Weekly strategy status"><b>R6 weekly momentum</b> — {decision.current!==true?'Last returned status: ':''}{weekly.status==='OFF_CYCLE'?(openingError?'Between scheduled weekly reviews. Today’s opening checks are incomplete.':weekly.reason):<>{weekly.status==='ACTIVE'?'Weekly review available.':weekly.status==='PENDING_SOURCE'?'Weekly review pending.':weekly.status==='PENDING_OPENING'?'Opening review pending.':'Weekly instructions paused.'} {displayWeeklyReason}</>}</p>}
+  {renderR6ReservePositions(decision)}
   {selections&&<div aria-label="R6 weekly selections">
    <b>Weekly selections · {weekly.sourceDate} · {selections.length} of 3</b>
-   {selections.length>0&&<ul>{selections.map(row=><li key={row.symbol}><b>{row.symbol}</b> — {row.detail}{!ratedTiles.some(tile=>tile.symbol===row.symbol)&&timingAdvisory(row.symbol)}</li>)}</ul>}
-   <p className="sub">The account can hold four Swing stocks. R6 selects up to three each week, including holdings. Blocked picks have no substitutes. R6 keeps unused funds in cash until a purchase clears all checks.</p>
+   {selections.length>0&&<ul>{selections.map(row=><li key={row.symbol}><b>{row.symbol}</b>{q5&&(reserve?.symbol===row.symbol?<span> · Reserve ({reserve.replaced} on loss cooldown)</span>:q5.ordinarySymbols?.includes(row.symbol)?' · Ordinary selection':null)} — {row.detail}{!ratedTiles.some(tile=>tile.symbol===row.symbol)&&timingAdvisory(row.symbol)}</li>)}</ul>}
+   <p className="sub">The account can hold four Swing stocks. R6 selects up to three each week, including holdings. {q5?<>Two or more confirmed loss cooldowns at review allow one top-six reserve. No further replacements. Unused allocations remain in strategic cash.</>:'Blocked picks have no substitutes. R6 keeps unused funds in cash until a purchase clears all checks.'}</p>
   </div>}
   {selectionEvidence?.evidenceComplete===false&&(!offCycleChecked||selectionEvidence.accountEvidenceComplete===false)&&<p role="status" aria-label="Current candidate evidence">{weekly?'Some purchase checks are incomplete. R6 can show a verified trade, but it cannot rule out other buys.':'Current candidate evidence is incomplete. Only independently checked quantities for verified stocks are authorized. Refresh to complete missing quote, event or history checks.'}</p>}
   {!portfolioOnly&&evidence.pending&&<div role="status" aria-label="Entry verification details"><p>{c1PlainDecisionReason({action:'NO PURCHASE',reason:evidence.reason})}</p><ul>{evidence.issues.map(issue=><li key={issue}>{issue}</li>)}</ul>{!ready&&<p>Account/opening review: {openingError||manualRecommendations?.reason||'No checked opening review has returned. Tap Reload to request it.'}</p>}</div>}
@@ -106,15 +118,15 @@ export function renderC1AccountOpportunitiesView({portfolioOnly,evidence,opening
    <small>{policy} action summary · signals and checked recommendations, not Schwab orders</small>
    <ul>
     {sellActions.map(row=><li key={'sell:'+row.symbol} data-action="SELL"><span className="pill red">{row.symbol}: {row.holding.label}</span> {plainReason(row.symbol,row.holding.label,row.holding.reason,row.holding)}{(!row.holding.stopTriggered||row.stops.length>1)&&<span> Recorded stops: {row.stops.map(price=>'$'+price.toFixed(2)).join(', ')||'unavailable'}.</span>} {positionOrders.filter(order=>order.symbol===row.symbol).map(order=><span key={order.id}>Checked recommendation: sell {order.shares} {order.shares===1?'share':'shares'}; opening reference ${order.estimatedPrice.toFixed(2)}. </span>)}{row.sellInstruction?.scopeText&&<p className="saleScope">{copy(row.sellInstruction.scopeText)}</p>}{row.sellInstruction&&<span> Recorded holding: {row.sellInstruction.recordedShares??'Unavailable'} shares. {copy(row.sellInstruction.next)} {copy(row.sellInstruction.status)}</span>}</li>)}
-    {actionableBuys.map(order=>{const held=holdingPresentation(order.symbol);return <li key={'buy:'+order.id} data-action={held?'ADD':'BUY'}><span className="pill green">{held?'ADD':'BUY'} — {order.symbol}</span> {held?'Add':'Buy'} {order.shares} {order.shares===1?'share':'shares'}; opening reference ${order.estimatedPrice.toFixed(2)}. {executionQuote(order)}Confirm current broker price and cash before placing an order.</li>;})}
+    {checkedBuys.map(order=>{const held=holdingPresentation(order.symbol);return <li key={'buy:'+order.id} data-action={held?'ADD':'BUY'}><span className="pill green">{held?'ADD':'BUY'} — {order.symbol}{reserve?.symbol===order.symbol?' · Reserve':''}</span> {held?'Add':'Buy'} {order.shares} {order.shares===1?'share':'shares'}; opening reference ${order.estimatedPrice.toFixed(2)}. {executionQuote(order)}Confirm current broker price and cash before placing an order.</li>;})}
    </ul>
-   {sellActions.length>0&&!actionableBuys.length&&<p>After any confirmed sale is executed, keep the proceeds unallocated pending a verified {policy} Buy. No replacement purchase is currently authorized.</p>}
+   {sellActions.length>0&&!checkedBuys.length&&<p>After any confirmed sale is executed, keep the proceeds unallocated pending a verified {policy} Buy. No replacement purchase is currently authorized.</p>}
    {verifyActions.length>0&&<><h3>Urgent verification — not authorized trades</h3><ul>{verifyActions.map(row=><li key={'verify:'+row.symbol} data-action="VERIFY"><span className="pill orange">VERIFY — {row.symbol}</span> {plainReason(row.symbol,row.holding.label,row.holding.reason,row.holding)}</li>)}</ul></>}
   </div>}
-  {ready&&actionableBuys.length>0&&(exits.length>0||orders.some(order=>order.side==='sell'&&!order.condition))&&<p className="actionHelp">{portfolioOnly?'Complete the listed sales before buying replacements.':'Complete '+policy+' sales listed in My Portfolio before buying replacements.'}</p>}
+  {ready&&checkedBuys.length>0&&(exits.length>0||orders.some(order=>order.side==='sell'&&!order.condition))&&<p className="actionHelp">{portfolioOnly?'Complete the listed sales before buying replacements.':'Complete '+policy+' sales listed in My Portfolio before buying replacements.'}</p>}
   {!portfolioOnly&&ratedTiles.length>0&&!ready?<p role="status">{displayWaitingReason}</p>:null}
  {!portfolioOnly&&ratedTiles.length>0?<div className="grid buyGrid">{ratedTiles.map(tile=>{const held=holdingPresentation(tile.symbol);
-   const purchases=actionableBuys.filter(order=>order.symbol===tile.symbol&&Number.isSafeInteger(order.shares)&&order.shares>0);
+   const purchases=checkedBuys.filter(order=>order.symbol===tile.symbol&&Number.isSafeInteger(order.shares)&&order.shares>0);
    const reviewOpen=!weekly||weekly.status==='ACTIVE'&&!openingError&&decision.current===true&&!decision.accountMismatch;
    const canPurchase=Boolean(reviewOpen&&ready&&tile.order&&purchases.length&&(!held||held.canAdd));
    const badge=held?.label||(canPurchase?tile.rating:'NO PURCHASE');
@@ -122,6 +134,7 @@ export function renderC1AccountOpportunitiesView({portfolioOnly,evidence,opening
    const tone=held?.action==='Sell'?'exit':canPurchase?'green':'';
    return <article className={'idea'+(tone?' '+tone:'')} key={tile.symbol}>
    <div className="top"><h3>{tile.symbol}</h3><b className={`pill ${actionTone(held,canPurchase)}`} style={c1HoldPillStyle(badge)} >{c1HoldPillLabel(badge)}</b></div>
+   {reserve?.symbol===tile.symbol&&<p className="sub">Reserve for {reserve.replaced} · {canPurchase?'Purchase checks passed.':'No checked purchase.'}</p>}
    <p className="sub">{tile.entryEvidence?.sector||'Sector unavailable'} · {!canPurchase?'Prior screen: ':''}{tile.rating} rating as of {decision.sourceSessionDate}</p>
    <div className="price"><b>{Number.isFinite(tile.entryEvidence?.close)?'$'+tile.entryEvidence.close.toFixed(2):'Unavailable'}</b><small>Signal closing price</small></div>
    <p className="why">Momentum score: {Number.isFinite(tile.entryEvidence?.momentumScore)?tile.entryEvidence.momentumScore.toFixed(1)+'/100':'Unavailable'}</p>
@@ -140,4 +153,23 @@ export function renderC1AccountOpportunitiesView({portfolioOnly,evidence,opening
  </section>}
  <style jsx>{`.buyGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}.price small{font-size:12px;color:#64748b}.saleScope{margin:8px 0;font-weight:700}`}</style>
  </>;
+}
+
+// Holding status comes only from the current account response. No orders,
+// prices, quantity calculations, permissions or client-side review clocks.
+export function renderR6ReservePositions(decision,standalone=false){
+ const weekly=decision?.weeklyPolicy,positions=weekly?.q5?.positions;
+ if(!Array.isArray(positions)||!positions.length||accountPolicyName(weekly.contract)!=='R6'||
+    decision.current!==true||decision.accountMismatch||!Array.isArray(decision.positions))return null;
+ const held=positions.filter(row=>row?.symbol&&decision.positions.some(p=>p.symbol===row.symbol&&p.role!=='Core')&&
+  ['pending','passed','failed','unverified'].includes(row.status));
+ if(!held.length)return null;
+ const verified=['ACTIVE','PENDING_OPENING','OFF_CYCLE'].includes(weekly.status);
+ return <div role="status" aria-label="R6 reserve positions" className={standalone?'card':undefined}>
+  {held.map(({symbol,status,reviewDate})=><p key={symbol}><b>{symbol}</b> · {!verified||status==='unverified'?
+   'Reserve requalification is unverified. Reload for the latest review.':status==='pending'?
+   <>Reserve position. Requalification at the {reviewDate||'next scheduled'} close. Daily protection continues.</>:
+   status==='passed'?'Requalified as an ordinary R6 holding.':
+   'Reserve did not requalify. See My Portfolio for verified exit instructions. Protective exits take priority.'}</p>)}
+ </div>;
 }
