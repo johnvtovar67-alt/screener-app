@@ -15,7 +15,11 @@ function undo(file,source,pin){
  assert.equal(blob(source),pin.beforeHash,file);
  return source;
 }
+function restoreQ5(file,source){
+ return undo(file,source,require('./fixtures/c1-r6-q5-inverse.json').files[file]);
+}
 function restorePerformance(file,source){
+ source=restoreQ5(file,source);
  return undo(file,source,require('./fixtures/c1-r6-reload-performance-inverse.json')[file]);
 }
 function restoreEligibility(file,source){
@@ -77,4 +81,4 @@ function restore(file,source){
  source=undo(file,source,require('./fixtures/c1-r6-preopen-hardening-inverse.json')[file]);
  return undo(file,source,files[file]||require('./fixtures/c1-r6-exited-opening-inverse.json')[file]);
 }
-module.exports={restorePerformance,restoreEligibility,restore,restoreDec16,restoreReconciledOrders,restoreOpeningTransport,restoreMemberHistory,restoreDailyRefresh,restoreSelectionDisplay,restorePlainOpeningCopy,restoreHistoryRetry,restoreCooldownTargetOpening};
+module.exports={restoreQ5,restorePerformance,restoreEligibility,restore,restoreDec16,restoreReconciledOrders,restoreOpeningTransport,restoreMemberHistory,restoreDailyRefresh,restoreSelectionDisplay,restorePlainOpeningCopy,restoreHistoryRetry,restoreCooldownTargetOpening};
