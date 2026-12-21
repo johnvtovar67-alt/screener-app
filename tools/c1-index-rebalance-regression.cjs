@@ -31,7 +31,8 @@ const records=new Map(),store={async read(k){return records.get(k)||null},async 
  const degraded=await readIndexNoticeHealth({now:new Date(+now+1000),store,path});
  assert.equal(degraded.status,'degraded');assert.equal(degraded.failureCode,'PUBLIC_COLLECTION');
  assert.equal(degraded.lastSuccessAt,now.toISOString());
- assert.equal((await readIndexNotices({now,store,path})).length,4);
+ await assert.rejects(readIndexNotices({now,store,path}),/health unavailable/);
+ await assert.rejects(readIndexNotices({now:new Date(+now+1000),store,path}),/collection failed/);
  const later=new Date(+now+86400000);
  await refreshIndexNotices({now:later,store,path,collect:async()=>[sectorNotice]});
  const retained=await readIndexNotices({now:later,store,path});

@@ -66,6 +66,11 @@ const records=new Map(),store={async read(k){return records.get(k)||null},async 
  await assert.rejects(readIndexNotices({now:new Date('2026-12-21T15:00:00Z'),store:down,path}),/health unavailable/);
  const headDown={...store,async read(k){if(k.endsWith('head.json'))throw Error('head unavailable');return store.read(k);}};
  await assert.rejects(readIndexNotices({now,store:headDown,path}),/head unavailable/);
+ for(const record of [null,{contract:'wrong',at:now.toISOString(),status:'success'},
+  {contract:'c1-index-notice-health-v1',at:'2026-12-20T15:00:00Z',status:'success'}]){
+  const missingHealth={...store,async read(k){return k.endsWith('health.json')?(record?{record}:null):store.read(k);}};
+  await assert.rejects(readIndexNotices({now,store:missingHealth,path}),/health unavailable/);
+ }
  await assert.rejects(refreshIndexNotices({now:new Date(+now+1000),store,path,collect:async()=>{throw Error('offline')}}));
  await assert.rejects(readIndexNotices({now:new Date(+now+1000),store,path}),/collection failed/);
  await refreshIndexNotices({now:new Date(+now+2000),store,path,collect:async()=>[notice]});

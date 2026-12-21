@@ -72,12 +72,13 @@ Further independent review identified overlapping addition and sector changes,
 partial health-storage failures, removals followed by re-additions, and the risk
 of inferring historical ownership from current holdings. The correction keeps
 addition and reclassification categories disjoint, blocks unreadable health or
-head storage, and requires review for intervening removals and re-additions.
+head storage and requires a matching successful health receipt for a saved head, and requires review for intervening removals and re-additions.
 It does not infer a sale from a removal predating both available snapshots.
 Reconstruction of outstanding historical removals needs verified ownership
 at the effective date and remains unverified. The existing bootstrap for a
 reviewed effective-session notice when the head is absent remains in place.
 Synthetic tests cover the actual opening boundary and storage failures.
+A lost later failure telemetry write remains undetectable until the prior head expires.
 An unsupported ticker change still fails closed.
 
 The patch is subject to an isolated reverse-application rehearsal. Original
