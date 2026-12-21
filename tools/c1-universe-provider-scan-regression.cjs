@@ -134,7 +134,9 @@ async function run(){
   return new Response(JSON.stringify(body),{status:200,headers:{'content-type':'application/json'}});
  };
  let verifiedOpening;
- const lowInput={baseline:liveBaseline,symbols:[...symbols,'SPY','QQQ'],essentialSymbols:['SPY','QQQ'],now,anchorStore:null,fetcher:lowQuoteFetcher,apiKey:'synthetic-provider',collectEvents:async names=>new Map(names.map(symbol=>[symbol,risk(symbol)]))};
+ // Match the provider's full membership without adding synthetic analysis rows.
+ const providerBaseline={...liveBaseline,universeSymbols:fullMembers.map(row=>row.symbol)};
+ const lowInput={baseline:providerBaseline,symbols:[...symbols,'SPY','QQQ'],essentialSymbols:['SPY','QQQ'],now,anchorStore:null,fetcher:lowQuoteFetcher,apiKey:'synthetic-provider',collectEvents:async names=>new Map(names.map(symbol=>[symbol,risk(symbol)]))};
  for(let pass=0;pass<3;pass++){
   try{verifiedOpening=await collectC1AccountOpening(lowInput);}catch(error){assert.equal(error.code,'C1_SCAN_INCOMPLETE');}
  }
@@ -145,7 +147,8 @@ async function run(){
  // Explicit synthetic approval exercises the proposed path without approving
  // or changing the pending production risk-baseline decision.
  const policy={...buildC1AccountPolicy(fixture.account,{date:verifiedOpening.date,now}),operationalRiskDecision:{status:'approved',mode:'next-open-after-verified-liquidation'}};
- const projected=projectC1AccountSession({adoption:fixture.account.adoption,baseline:liveBaseline,opening:verifiedOpening,observedAt:now,
+ // The projection fixture retains its original analytical universe.
+ const projected=projectC1AccountSession({adoption:fixture.account.adoption,baseline:liveBaseline,opening:{...verifiedOpening,universeSymbols:liveBaseline.universeSymbols},observedAt:now,
   books:c1AccountBooks(fixture.account.adoption),sessions:[liveBaseline],historySessions:fixture.book.model.sessions,
   purchaseFundingIndependent:true,additionalSwingCapacity:true,accountPolicy:policy,brokerageCashAvailable:100000});
  assert.deepEqual([...new Set(projected.orders.filter(order=>order.side==='buy').map(order=>order.symbol))],symbols.slice(24,27),'The actual provider and allocation engine advance beyond twenty-four unverifiable leaders');
