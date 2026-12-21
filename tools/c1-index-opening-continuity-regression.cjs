@@ -48,8 +48,10 @@ const guard=createOpeningReplacementReview({completedSourceDate:first.date,book:
  completedBooks:{base:{positions:{}},cooldown15:{positions:{}},sector40:{positions:{}}},account:{},
  invalidatedFSources:new Set(),unavailableFSources:new Set()},()=>seal);
 guard.observeMembershipPortfolio([]);guard.bindIndexReconciliation(consecutive);
+// Historical removal outside both snapshots cannot establish ownership at
+// removal or justify a new sale for an inherited or subsequently acquired hold.
 const oldRemoval=reconcileIndexMembership({baseline:daily,members,notices:[notice],date:'2026-12-22',heldSymbols:['B']});
-assert.equal(oldRemoval.actions[0].symbol,'B');
+assert.deepEqual([...oldRemoval.actions],[]);
 const readd={index:'sp500',announced:'2026-12-21',effective:'2026-12-22',url:'https://press.spglobal.com/2026-12-21-Readd',
  changes:[{symbol:'B',action:'add',sector:'Energy'},{symbol:'C',action:'remove',sector:'Materials'}]};
 assert.throws(()=>reconcileIndexMembership({baseline:f,members:f.signals,notices:[notice,readd],date:'2026-12-22'}),/Intervening index removal/);
@@ -60,6 +62,10 @@ const records=new Map(),store={async read(k){return records.get(k)||null},async 
  assert(await readIndexNotices({now,store,path}));
  const partial={...store,async read(k){if(k.endsWith('health.json'))throw Error('storage unavailable');return store.read(k);}};
  await assert.rejects(readIndexNotices({now,store:partial,path}),/health unavailable/);
+ const down={...store,async read(){throw Error('storage unavailable');}};
+ await assert.rejects(readIndexNotices({now:new Date('2026-12-21T15:00:00Z'),store:down,path}),/health unavailable/);
+ const headDown={...store,async read(k){if(k.endsWith('head.json'))throw Error('head unavailable');return store.read(k);}};
+ await assert.rejects(readIndexNotices({now,store:headDown,path}),/head unavailable/);
  await assert.rejects(refreshIndexNotices({now:new Date(+now+1000),store,path,collect:async()=>{throw Error('offline')}}));
  await assert.rejects(readIndexNotices({now:new Date(+now+1000),store,path}),/collection failed/);
  await refreshIndexNotices({now:new Date(+now+2000),store,path,collect:async()=>[notice]});

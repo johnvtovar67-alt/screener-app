@@ -69,15 +69,16 @@ existing financial and strategy rules. The focused continuity regression covers
 failure, recovery, delayed provider membership, and the opening boundary.
 
 Further independent review identified overlapping addition and sector changes,
-partial health-storage failures, removals followed by re-additions, and held
-securities removed before the latest weekly source. The correction keeps
-addition and reclassification categories disjoint, blocks partial health
-failures, requires review for intervening removals and re-additions, and
-retains verified outstanding removal actions for held securities. The existing
-reviewed effective-session fallback remains available when both the head and
-health cannot be read and no failure is known. This fallback cannot establish
-collection health. Synthetic tests cover these cases and the actual opening
-boundary. An unsupported ticker change still fails closed.
+partial health-storage failures, removals followed by re-additions, and the risk
+of inferring historical ownership from current holdings. The correction keeps
+addition and reclassification categories disjoint, blocks unreadable health or
+head storage, and requires review for intervening removals and re-additions.
+It does not infer a sale from a removal predating both available snapshots.
+Reconstruction of outstanding historical removals needs verified ownership
+at the effective date and remains unverified. The existing bootstrap for a
+reviewed effective-session notice when the head is absent remains in place.
+Synthetic tests cover the actual opening boundary and storage failures.
+An unsupported ticker change still fails closed.
 
 The patch is subject to an isolated reverse-application rehearsal. Original
 tracked blobs and added files are checked in the accompanying evidence. No
