@@ -10,7 +10,7 @@ const {currentEventEvidenceFor} = require('./fixtures/c1-trading-workflow.cjs');
 async function run(damagedHistory=false){
  const {source,api} = await fixture();
  const {loader,original} = source;
- const members=original.members.map(row=>row.symbol==='T1'?{...row,symbol:'AES'}:{...row});
+ const members=original.members.map(row=>row.symbol==='T1'?{...row,symbol:'AES',sector:'Utilities'}:{...row});
  const histories=structuredClone(original.histories);
  histories.AES=histories.T1;delete histories.T1;
  for(const bars of Object.values(histories))bars.push({...bars.at(-1),date:'2026-12-01'});
