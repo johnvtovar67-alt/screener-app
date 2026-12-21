@@ -142,7 +142,7 @@ export default async function handler(req, res) {
   let stage = 'prepare';
   // Collect public notices independently even if model acquisition is blocked.
   const indexNotices=refreshIndexNotices().catch(error=>{
-    console.warn('[c1-index-notices]', JSON.stringify({status:'unavailable',stage:['PUBLIC_COLLECTION','STORAGE_READ'].includes(error?.indexStage)?error.indexStage:'EVIDENCE_PUBLICATION'}));
+    console.warn('[c1-index-notices]', JSON.stringify({status:'unavailable',stage:['PUBLIC_COLLECTION','STORAGE_READ'].includes(error?.indexStage)?error.indexStage:'EVIDENCE_PUBLICATION',sourceCode:/^(TIMEOUT|NETWORK|HTTP_[1-5][0-9]{2}|COVERAGE|ARCHIVE_FORMAT|SOURCE_FORMAT|UNKNOWN)$/.test(error?.indexSourceCode||'')?error.indexSourceCode:undefined}));
   });
   try {
     const result = await refreshC1Index({ onStage(next) {
