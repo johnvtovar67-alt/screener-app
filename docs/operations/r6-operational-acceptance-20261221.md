@@ -68,8 +68,19 @@ daily and sealed weekly membership. It preserves historical records and the
 existing financial and strategy rules. The focused continuity regression covers
 failure, recovery, delayed provider membership, and the opening boundary.
 
-The local patch passed a reverse-application rehearsal in an isolated directory.
-The four original tracked blobs were restored and both new files removed. No
+Further independent review identified overlapping addition and sector changes,
+partial health-storage failures, removals followed by re-additions, and held
+securities removed before the latest weekly source. The correction keeps
+addition and reclassification categories disjoint, blocks partial health
+failures, requires review for intervening removals and re-additions, and
+retains verified outstanding removal actions for held securities. The existing
+reviewed effective-session fallback remains available when both the head and
+health cannot be read and no failure is known. This fallback cannot establish
+collection health. Synthetic tests cover these cases and the actual opening
+boundary. An unsupported ticker change still fails closed.
+
+The patch is subject to an isolated reverse-application rehearsal. Original
+tracked blobs and added files are checked in the accompanying evidence. No
 financial records were involved. Production rollback requires a separate
 deployment compatibility check and code-only rollback to the prior READY release.
 
@@ -78,7 +89,7 @@ deployment compatibility check and code-only rollback to the prior READY release
 | Priority | Issue | Disposition |
 | --- | --- | --- |
 | P1 | Authoritative notice collection denied | Production WIRE_ARCHIVE HTTP 403, no successful receipt. Obtain entitled source access and verify complete coverage. |
-| P1 | Known collection failure and daily/weekly membership continuity | Local correction and synthetic opening regression. Requires hosted CI and preview verification. |
+| P1 | Known collection failure and daily/weekly membership continuity | Local correction and synthetic opening regression. Hosted and preview verification recorded in the evidence package for the final head. |
 | P1 | Ticker-only identity change | No verified ticker-identity transition contract. Fail closed on unsupported changes. A supported identity mapping and independent evidence are needed before automatic handling. |
 | P1 | Protective monitoring availability | Aggregate receipts do not establish live protective coverage. Existing sale recording fallback does not prove live monitoring. |
 | P2 | Runtime latency | Recent production samples on 7556e8c show refresh-analysis 28.3–28.5 s and prepare-execution 28.4–31.3 s. Opening-history used 17.2–18.4 s in those preparation samples. Small sample, no full latency distribution. |
