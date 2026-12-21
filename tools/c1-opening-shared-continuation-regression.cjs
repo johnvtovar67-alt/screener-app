@@ -100,7 +100,9 @@ async function httpCase(){
   const url=new URL(raw),endpoint=url.pathname.split('/').at(-1),baseline=api.fixture.book.model.sessions.at(-1);
   calls.push({endpoint,symbol:url.searchParams.get('symbol'),worker});let body;
   if(endpoint==='sp500-constituent'){
-   body=[...baseline.signals.map(row=>({symbol:row.symbol,sector:row.sector})),...Array.from({length:500-baseline.signals.length},(_,index)=>({symbol:'Z'+String(index).padStart(3,'0'),sector:'Extra'}))];
+   const sectors=new Map([...(baseline.positionSignals||[]),...baseline.signals].map(row=>[row.symbol,row.sector]));
+   const sealed=baseline.universeSymbols.map(symbol=>({symbol,sector:sectors.get(symbol)||'Extra'}));
+   body=[...sealed,...Array.from({length:Math.max(0,500-sealed.length)},(_,index)=>({symbol:'Z'+String(index).padStart(3,'0'),sector:'Extra'}))];
   }else if(endpoint==='batch-quote'){
    body=url.searchParams.get('symbols').split(',').filter(symbol=>mode!=='missing-essential'||symbol!=='SPY').map(symbol=>{
     const price=baseline.prices.find(row=>row.symbol===symbol).close;
@@ -128,6 +130,10 @@ async function httpCase(){
  api=createWorkflowApi('buy',{baselineDate:'2026-11-10',now:new NativeDate(clock),portfolio:[{symbol:'CASH',role:'Swing',shares:100000,avgCost:1}],collectOpening,
   moduleOverrides:require('./fixtures/c1-account-policy-risk.cjs').approvedOperationalRiskModules(root)});
  applyAccountPolicyUniverseFixture(api.fixture,{count:100});api.fixture.setCash(100000);
+ // The provider returns a full index. Keep the synthetic sealed membership
+ // identical while leaving the 100 analysis rows and scan workload unchanged.
+ const sealed=api.fixture.book.model.sessions.at(-1).universeSymbols;
+ while(sealed.length<500)sealed.push('Z'+String(sealed.length-100).padStart(3,'0'));
  api.fixture.advance=()=>{api.fixture.now=new NativeDate(+api.fixture.now+1000);};
  const financialBefore=JSON.stringify(api.fixture.account);
  const server=http.createServer(async(req,res)=>{
