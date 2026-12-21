@@ -16,6 +16,7 @@ function undo(file,source,pin){
  return source;
 }
 function restoreQ5(file,source){
+ source=require('./c1-index-management-inverse.cjs').restore(file,source);
  return undo(file,source,require('./fixtures/c1-r6-q5-inverse.json').files[file]);
 }
 function restorePerformance(file,source){
