@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const {createResearchModuleLoader}=require('./research-module-loader.cjs');
 const loader=createResearchModuleLoader(process.cwd(),{'next/dist/compiled/node-html-parser':require('next/dist/compiled/node-html-parser'),'@vercel/blob':require('@vercel/blob')});
-const {parseIndexNotice,validateIndexNotice,reconcileIndexMembership,refreshIndexNotices,readIndexNotices,collectIndexNotices}=loader.load('lib/c1IndexReconciliation.js');
+const {parseIndexNotice,validateIndexNotice,reconcileIndexMembership,refreshIndexNotices,readIndexNotices,collectIndexNotices,readIndexNoticeHealth}=loader.load('lib/c1IndexReconciliation.js');
 const seed=loader.load('data/c1-index-announcements.js').INDEX_NOTICE_SEED;
 const n=seed[1], html='<table>'+n.changes.map(c=>'<tr><td>Dec 21, 2026</td><td>S&amp;P 500</td><td>'+({add:'Addition',remove:'Deletion'}[c.action])+'</td><td>Company</td><td>'+c.symbol+'</td><td>'+c.sector+'</td></tr>').join('')+'</table>';
 assert.deepEqual(JSON.stringify(parseIndexNotice(html,n.url)),JSON.stringify(n));
@@ -23,9 +23,14 @@ const records=new Map(),store={async read(k){return records.get(k)||null},async 
 (async()=>{
  const now=new Date('2026-12-21T15:00:00Z'),path='test/';
  await refreshIndexNotices({now,store,path,collect:async()=>seed});
+ const healthy=await readIndexNoticeHealth({now,store,path});
+ assert.equal(healthy.status,'healthy');assert.equal(healthy.lastSuccessAt,now.toISOString());
  assert.equal((await readIndexNotices({now,store,path})).length,4);
  await refreshIndexNotices({now,store,path,collect:async()=>seed});
  await assert.rejects(refreshIndexNotices({now:new Date(+now+1000),store,path,collect:async()=>{throw Error('unavailable')}}));
+ const degraded=await readIndexNoticeHealth({now:new Date(+now+1000),store,path});
+ assert.equal(degraded.status,'degraded');assert.equal(degraded.failureCode,'PUBLIC_COLLECTION');
+ assert.equal(degraded.lastSuccessAt,now.toISOString());
  assert.equal((await readIndexNotices({now,store,path})).length,4);
  const later=new Date(+now+86400000);
  await refreshIndexNotices({now:later,store,path,collect:async()=>[sectorNotice]});
@@ -42,5 +47,21 @@ const records=new Map(),store={async read(k){return records.get(k)||null},async 
  assert.deepEqual([...check(nextMembers,[next,...seed],'2026-12-24').removed],['ARE','MOS']);
  assert.throws(()=>check(nextMembers,[next,...seed],'2026-12-23'),/authoritative/);
  await assert.rejects(collectIndexNotices({now,fetcher:async()=>new Response('denied',{status:403})}));
+ // Same-origin redirects are permitted, but never forward requests off-site.
+ const url=n.url,archive='https://press.spglobal.com/index.php?s=2429';
+ const source='<table>'+n.changes.map(c=>'<tr><td>Dec 21, 2026</td><td>S&amp;P 500</td><td>'+({add:'Addition',remove:'Deletion'}[c.action])+'</td><td>Company</td><td>'+c.symbol+'</td><td>'+c.sector+'</td></tr>').join('')+'</table>';
+ const archiveHtml='<a href="'+url+'">notice</a><a href="https://press.spglobal.com/2026-10-01-Old">old</a>';
+ let calls=[];
+ const fetcher=async target=>{calls.push(target);
+  if(target.startsWith(archive))return new Response(archiveHtml);
+  if(target===url)return new Response('',{status:302,headers:{location:url+'-canonical'}});
+  if(target===url+'-canonical')return new Response(source);
+  throw Error('Unexpected request');};
+ const collected=await collectIndexNotices({now,fetcher});
+ assert.equal(collected.length,1);assert.equal(collected[0].url,url);assert.equal(calls.length,3);
+ await assert.rejects(collectIndexNotices({now,fetcher:async target=>target.startsWith(archive)?
+  new Response(archiveHtml):new Response('',{status:302,headers:{location:'https://example.com/'}})}));
+ const stale=await readIndexNoticeHealth({now:new Date(+later+5*86400000),store,path});
+ assert.equal(stale.status,'stale');
  console.log('PASS: index notice parsing, multi-security changes, conflicting data, sector changes, timing, repeat refresh and source failure.');
 })().catch(e=>{console.error(e);process.exitCode=1});
