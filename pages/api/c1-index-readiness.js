@@ -13,6 +13,7 @@ export function createC1IndexReadinessHandler({read=readIndexNoticeHealth,clock=
   const status=['healthy','degraded','stale','unknown','unavailable'].includes(health?.status)?health.status:'unavailable';
   return res.status(200).json({contract:'c1-index-notice-health-v1',commit:/^[a-f0-9]{7,40}$/.test(commit)?commit:'local',
    status,lastSuccessAt:at(health?.lastSuccessAt),lastAttemptAt:at(health?.lastAttemptAt),
+   failureSource:['SP_PRESS','WIRE_ARCHIVE','WIRE_RELEASE'].includes(health?.failureSource)?health.failureSource:null,
    failureCode:typeof health?.failureCode==='string'&&(codes.has(health.failureCode)||/^HTTP_[1-5][0-9]{2}$/.test(health.failureCode))?health.failureCode:null,
    executable:false});
  };

@@ -79,6 +79,14 @@ const records=new Map(),store={async read(k){return records.get(k)||null},async 
   '<a class="newsreleaseconsolidatelink" href="/news-releases/old-23456.html"><h3><small>Oct 01, 2026, 12:00 ET</small> Old news</h3></a>';
  const wireFetch=async target=>target.startsWith(archive)?new Response('',{status:403}):
   target===wire?new Response(wireHtml):new Response(wirePage);
+ await assert.rejects(collectIndexNotices({now,fetcher:async target=>new Response('',{status:403})}),
+  error=>error.indexSourceKind==='WIRE_ARCHIVE'&&error.indexSourceCode==='HTTP_403');
+ await assert.rejects(collectIndexNotices({now,fetcher:async target=>target.startsWith(archive)?
+  new Response('',{status:403}):target===wire?new Response('',{status:403}):new Response(wirePage)}),
+  error=>error.indexSourceKind==='WIRE_RELEASE');
+ await assert.rejects(refreshIndexNotices({now:new Date(+now+5000),store,path:'attribution/',
+  collect:async()=>collectIndexNotices({now,fetcher:async()=>new Response('',{status:403})})}));
+ assert.equal((await readIndexNoticeHealth({now:new Date(+now+5000),store,path:'attribution/'})).failureSource,'WIRE_ARCHIVE');
  const wireNotices=await collectIndexNotices({now,fetcher:wireFetch});
  assert.equal(wireNotices.length,1);assert.equal(wireNotices[0].url,wire);
  await assert.rejects(collectIndexNotices({now,maxPages:1,fetcher:async target=>target.startsWith(archive)?

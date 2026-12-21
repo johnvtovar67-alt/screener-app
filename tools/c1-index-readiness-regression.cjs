@@ -11,8 +11,8 @@ async function run(read,method='GET'){
  const denied=await run(async()=>{calls++;},'POST');assert.equal(denied.statusCode,405);assert.equal(calls,0);
  const healthy=await run(async()=>({status:'healthy',lastSuccessAt:now.toISOString(),lastAttemptAt:now.toISOString(),secret:'hidden'}));
  assert.equal(healthy.body.status,'healthy');assert.equal(healthy.body.executable,false);assert(!JSON.stringify(healthy.body).includes('hidden'));
- const fail=await run(async()=>({status:'degraded',failureCode:'HTTP_403',raw:'private'}));
- assert.equal(fail.body.failureCode,'HTTP_403');assert(!JSON.stringify(fail.body).includes('private'));
+ const fail=await run(async()=>({status:'degraded',failureCode:'HTTP_403',failureSource:'WIRE_ARCHIVE',raw:'private'}));
+ assert.equal(fail.body.failureCode,'HTTP_403');assert.equal(fail.body.failureSource,'WIRE_ARCHIVE');assert(!JSON.stringify(fail.body).includes('private'));
  const bad=await run(async()=>({status:'arbitrary',failureCode:'secret'}));assert.equal(bad.body.status,'unavailable');assert.equal(bad.body.failureCode,null);
  const outage=await run(async()=>{throw Error('private');});assert.equal(outage.body.status,'unavailable');
  console.log('PASS read-only index readiness, error isolation and redaction');
