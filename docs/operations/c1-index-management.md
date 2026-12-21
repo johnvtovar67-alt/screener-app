@@ -43,7 +43,8 @@ the December 4 constituent announcement in the examined page.
 An independent, best-effort operational receipt records the last collection
 attempt and a bounded failure code. The read-only `readIndexNoticeHealth`
 function verifies the content-addressed head before reporting the last success.
-It exposes no account information or source bodies. Missing or stale receipts
+Failure receipts also identify the bounded source category, including S&P press,
+wire archive or wire release. It exposes no account information or source bodies. Missing or stale receipts
 remain unknown or stale. Monitoring does not grant execution authority.
 
 FMP documents current constituents and historical changes, including dates and

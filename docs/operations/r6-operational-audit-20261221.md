@@ -49,6 +49,8 @@ No live account writes, synthetic live trades or brokerage execution are
 authorized. Regular-session prices, owner-confirmed cash and current account
 evidence remain necessary for any actual purchase.
 
-The production collection failure must be considered unresolved until
-a successful authoritative receipt is observed after the follow-up deployment. Do not declare unrestricted
+The 7a42fbfd follow-up was READY in production, but the 21:15 UTC scheduled
+collection still returned HTTP 403. A bounded source category is added to the
+next release to identify which publisher endpoint denied access. The failure
+remains unresolved until an authoritative receipt is observed. Do not declare unrestricted
 readiness on the basis of synthetic tests or a green market-data receipt.
