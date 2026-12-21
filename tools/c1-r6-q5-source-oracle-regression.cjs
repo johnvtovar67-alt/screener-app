@@ -25,7 +25,7 @@ const published={
 };
 for(const file of Object.keys(files))assert(Object.hasOwn(published,file),file);
 for(const [file,pin] of Object.entries(published)){
- const raw=fs.readFileSync(file,'utf8'),prior=restoreQ5(file,raw);
+ const raw=require('./c1-index-management-inverse.cjs').restore(file,fs.readFileSync(file,'utf8')),prior=restoreQ5(file,raw);
  assert.equal(sha(prior),pin,file);
  if(!Object.hasOwn(files,file)) continue;
  const row=files[file];

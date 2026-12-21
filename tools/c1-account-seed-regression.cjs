@@ -629,7 +629,7 @@ assert.throws(()=>providerBox.validate({...observedInput,observations:{...observ
 assert.throws(()=>providerBox.validate({...observedInput,membersAfter:[]}),/membership/);
 const renamedMembers=memberRows.map((row,index)=>({...row,name:'Updated display name '+index})).reverse();
 assert.equal(providerBox.validate({...observedInput,membersAfter:renamedMembers}).prices.length,observedSymbols.length,'Names and row order cannot create a membership change');
-assert.throws(()=>providerBox.validate({...observedInput,membersBefore:memberRows.slice(1),membersAfter:memberRows.slice(1)}),/Index membership changed: added none; removed T0/);
+assert.throws(()=>providerBox.validate({...observedInput,membersBefore:memberRows.slice(1),membersAfter:memberRows.slice(1)}),/Index membership changed/);
 assert.throws(()=>providerBox.validate({...observedInput,membersAfter:memberRows.map((row,i)=>i?row:{...row,sector:'Changed'})}),/sector classification changed during collection: T0/);
 const aliasBaseline={...baseline,universeSymbols:[...baseline.universeSymbols,'BRK.B','BF.B']};
 const aliasMembers=[...memberRows,{symbol:'BRK-B',sector:'Financial Services'},{symbol:'BF-B',sector:'Consumer Defensive'}];

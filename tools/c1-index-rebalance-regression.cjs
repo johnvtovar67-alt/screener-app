@@ -1,0 +1,46 @@
+const assert=require('node:assert/strict');
+const {createResearchModuleLoader}=require('./research-module-loader.cjs');
+const loader=createResearchModuleLoader(process.cwd(),{'next/dist/compiled/node-html-parser':require('next/dist/compiled/node-html-parser'),'@vercel/blob':require('@vercel/blob')});
+const {parseIndexNotice,validateIndexNotice,reconcileIndexMembership,refreshIndexNotices,readIndexNotices,collectIndexNotices}=loader.load('lib/c1IndexReconciliation.js');
+const seed=loader.load('data/c1-index-announcements.js').INDEX_NOTICE_SEED;
+const n=seed[1], html='<table>'+n.changes.map(c=>'<tr><td>Dec 21, 2026</td><td>S&amp;P 500</td><td>'+({add:'Addition',remove:'Deletion'}[c.action])+'</td><td>Company</td><td>'+c.symbol+'</td><td>'+c.sector+'</td></tr>').join('')+'</table>';
+assert.deepEqual(JSON.stringify(parseIndexNotice(html,n.url)),JSON.stringify(n));
+const baseline={date:'2026-12-18',universeSymbols:['A','ARE','MOS'],signals:[{symbol:'A',sector:'Technology'},{symbol:'ARE',sector:'Real Estate'},{symbol:'MOS',sector:'Materials'}]};
+const members=[{symbol:'A',sector:'Technology'},{symbol:'LNG',sector:'Energy'},{symbol:'ROIV',sector:'Healthcare'}];
+const check=(m=members,notices=seed,date='2026-12-21')=>reconcileIndexMembership({baseline,members:m,notices,date});
+assert.deepEqual([...check().removed],['ARE','MOS']);
+assert.deepEqual([...check().actions].map(x=>x.type),['universe-removal','universe-removal']);
+assert.throws(()=>check(members,[]),/authoritative/);
+assert.throws(()=>check(members,seed,'2026-12-18'),/authoritative/);
+assert.throws(()=>check(members.map(m=>m.symbol==='ROIV'?{...m,sector:'Energy'}:m)),/authoritative/);
+assert.throws(()=>check([...members,members[0]]),/Duplicate/);
+assert.throws(()=>check(members,[...seed,{...n,changes:[{symbol:'LNG',action:'remove',sector:'Energy'}]}]),/Conflicting/);
+assert.throws(()=>validateIndexNotice({...n,announced:'2026-12-22'}));
+assert.equal(check(baseline.universeSymbols.map(symbol=>({symbol,sector:baseline.signals.find(r=>r.symbol===symbol).sector})),seed,'2026-12-18').added.length,0);
+const sectorNotice={index:'sp500',announced:'2026-12-18',effective:'2026-12-28',url:'https://press.spglobal.com/2026-12-18-Sector-Change',changes:[{symbol:'A',action:'sector',sector:'Energy'}]};
+assert.deepEqual([...check(baseline.signals.map(r=>r.symbol==='A'?{...r,sector:'Energy'}:r),[sectorNotice],'2026-12-28').reclassified],['A']);
+const records=new Map(),store={async read(k){return records.get(k)||null},async write(k,record,etag){if(records.has(k)&&!etag)throw Error('exists');records.set(k,{record,etag:'v'});}};
+(async()=>{
+ const now=new Date('2026-12-21T15:00:00Z'),path='test/';
+ await refreshIndexNotices({now,store,path,collect:async()=>seed});
+ assert.equal((await readIndexNotices({now,store,path})).length,4);
+ await refreshIndexNotices({now,store,path,collect:async()=>seed});
+ await assert.rejects(refreshIndexNotices({now:new Date(+now+1000),store,path,collect:async()=>{throw Error('unavailable')}}));
+ assert.equal((await readIndexNotices({now,store,path})).length,4);
+ const later=new Date(+now+86400000);
+ await refreshIndexNotices({now:later,store,path,collect:async()=>[sectorNotice]});
+ const retained=await readIndexNotices({now:later,store,path});
+ assert(retained.some(x=>x.url===n.url),'Old notices survive archive lookback');
+ assert(retained.some(x=>x.url===sectorNotice.url),'Future changes retained before effective date');
+ await assert.rejects(refreshIndexNotices({now:new Date(+later+1000),store,path,collect:async()=>[{...n,changes:[{symbol:'LNG',action:'remove',sector:'Energy'}]}]}),/Conflicting/);
+ await assert.rejects(readIndexNotices({now:new Date(+later+5*86400000),store,path}),/stale/);
+ // Provider lag cannot silently retain removed names after the effective date.
+ assert.throws(()=>check(baseline.signals,seed,'2026-12-21'),/authoritative/);
+ // A subsequent announced change is applied in effective-date order.
+ const next={index:'sp500',announced:'2026-12-22',effective:'2026-12-24',url:'https://press.spglobal.com/2026-12-22-Index-Change',changes:[{symbol:'LNG',action:'remove',sector:'Energy'},{symbol:'XYZ',action:'add',sector:'Industrials'}]};
+ const nextMembers=members.map(x=>x.symbol==='LNG'?{symbol:'XYZ',sector:'Industrials'}:x);
+ assert.deepEqual([...check(nextMembers,[next,...seed],'2026-12-24').removed],['ARE','MOS']);
+ assert.throws(()=>check(nextMembers,[next,...seed],'2026-12-23'),/authoritative/);
+ await assert.rejects(collectIndexNotices({now,fetcher:async()=>new Response('denied',{status:403})}));
+ console.log('PASS: index notice parsing, multi-security changes, conflicting data, sector changes, timing, repeat refresh and source failure.');
+})().catch(e=>{console.error(e);process.exitCode=1});

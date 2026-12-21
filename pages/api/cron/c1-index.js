@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import {refreshIndexNotices} from '../../../lib/c1IndexReconciliation';
 import { refreshC1Index } from '../../../lib/c1IndexLifecycle';
 import {observeC1ScheduledReadiness} from '../../../lib/c1ReadinessProbe';
 import {safeC1ModelParityDiagnostic} from '../../../lib/c1ModelParityDiagnostic';
@@ -139,11 +140,16 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: 'Unauthorized' });
   const startedAt=Date.now();
   let stage = 'prepare';
+  // Collect public notices independently even if model acquisition is blocked.
+  const indexNotices=refreshIndexNotices().catch(()=>{
+    console.warn('[c1-index-notices]', JSON.stringify({status:'unavailable'}));
+  });
   try {
     const result = await refreshC1Index({ onStage(next) {
       stage = next;
       console.info('[c1-index]', JSON.stringify({ status: 'running', stage }));
     } });
+    await indexNotices;
     stage = 'response';
     const body = { status: result.status, universe: result.universe,
       sourceSessionDate: result.sourceSessionDate, sourceHash: result.sourceHash,
@@ -153,6 +159,7 @@ export default async function handler(req, res) {
     if(Date.now()-startedAt<280000)await observeC1ScheduledReadiness({index:result,deadlineMs:Math.min(Date.now()+25000,startedAt+290000)});
     return res.status(200).json(body);
   } catch (error) {
+    await indexNotices;
     console.error('[c1-index]', JSON.stringify({ status: 'failed', stage, reason: failureDetail(error),
       providerRevision: revisionDiagnostic(error), priceAnchors: anchorDiagnostic(error),
       recovery: recoveryDiagnostic(error),

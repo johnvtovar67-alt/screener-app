@@ -45,7 +45,7 @@
     "lib/c1AccountDifferences.js": "b70706ded902b52f8bbd4756c7e20cbf7efc76c8",
     "lib/c1AccountExecution.js": "2373220cffb59c059b8dcf05663dfb079312d5e4",
     "lib/c1AccountInput.js": "7ec337089a34aac95b9236f816ca01ef78c6ae0b",
-    "lib/c1AccountOpeningProvider.js": "33633464c465a3ad333f261c859e4a6a33b35add",
+    "lib/c1AccountOpeningProvider.js": "835ce323686bdb14114e3e27127d0f94bd7374cb",
     "lib/c1AccountPortfolio.js": "601567110bf78aa6f5f68b18840fcb787c1849ed",
     "lib/c1AccountReconciliation.js": "fc05613dbe81f860396a35672aa92b47d1d46b84",
     "lib/c1AccountSave.js": "889d54d4f538d0b5071bb3d99fc7fac9e74cd909",
@@ -133,7 +133,7 @@
     "lib/c1AccountOperationalStatus.js": "ed6020c8ebda0c272ed56e10dc4a15721d9040d8",
     "lib/c1ApiErrors.js": "d7a1ffa6ea356e8c10692757e0073b25e47a2e17",
     "pages/api/catalysts.js": "cd43dbf13e263e39c511b438413f7c6d55d6c768",
-    "pages/api/cron/c1-index.js": "dfd1aded98c2f680f8440d3093c48211ac4ae0d9",
+    "pages/api/cron/c1-index.js": "d968e5f37b6e62d841cb89fab2d36e2e34e936b8",
     "pages/api/cron/fmp-research-backtest.js": "4ce2d0302bd451103c86f0412ee197ffb4d50f72",
     "pages/api/cron/full-market-discovery.js": "e1d76b2e808c03e964ea18e49a47d539fd69b40d",
     "pages/api/entry-timing.js": "b2cf1085b9cc02d339afebb0141eda089aeb6afe",
@@ -315,7 +315,7 @@
     "lib/c1WeeklySource.js": "65b828c8551a9ec3517008306c45d63296fca405",
     "lib/c1WeeklyNativeSourceProvider.js": "a9dcc8bb9c8a6d330b2c1f3a069aeb8d43e0b484",
     "lib/c1WeeklyRankSix.js": "7d5dd6bbef4877087079eb5256b64accf08b7eb6",
-    "lib/c1OpeningReplacement.js": "e526e1b53631fbec86090c2c88f6a097af2443a2",
+    "lib/c1OpeningReplacement.js": "9e734a686ef686111dd15ca3ca02960107735931",
     "lib/c1WeeklyEngine.js": "055adcf3d74a43a90a541da53160a94f00daaefa",
     "lib/c1WeeklyReferenceMath.js": "c7688a1a5a086baeeb0d3e84dd07dc9818d50952",
     "lib/c1R6ActualFillReplay.js": "cae68dbb622fada04f520534732bf2e13f3d9c1b",
@@ -326,7 +326,7 @@
     "lib/c1R6StockMomentumExit.js": "83654a2e3f7cb7da821dc625d789efe0145377f5",
     "lib/c1R6AccountSimulator.js": "328025e8e89bd244f2ae2497c4d3c0314e2915a2",
     "lib/c1WeeklyFormation.js": "fc3ba778404fae54e514e36b23d11d0872883314",
-    "lib/c1R6AccountProjection.js": "72cfc569408a99f80eef81ae44d57fbaa91e6d88",
+    "lib/c1R6AccountProjection.js": "9d6b4cc20a8f5188e0fae6fefefe2e61054409db",
     "lib/c1WeeklyDispatch.js": "78ad435d0c0fd8d1d66b4c808d5ff5b12aabdbca",
     "lib/c1EntryQualificationMemo.js": "c5d985fffc32650d4a6c42a3211dad66fe03fe14",
     "lib/c1HoldingQuote.js": "62eab7d8203333a3679615b27031ed5de2d163be",
@@ -345,7 +345,8 @@
     "lib/c1R6PublicHistory.js": "8f606c953dcd6b7d64ca0b845f026a91ecae62d9",
     "lib/c1R6Q5.js": "e5d5be01edd654c5b239f390a3739a923395b43a",
     "lib/c1R6Q5Policy.js": "e751dfd09c0f4fe02dba4dcb091664f690262399",
-    "lib/c1R6Q5Review.js": "823b985d5bf18b2d8c1c5ce42daa4aac053c741b"
+    "lib/c1R6Q5Review.js": "823b985d5bf18b2d8c1c5ce42daa4aac053c741b",
+    "lib/c1IndexReconciliation.js": "c618165c9cbbed542c2c8713aa07c6c8e0455bfe"
   },
   "buyAuthorityAuthorization": "Owner identified a live-capital inconsistency on September 30: Portfolio Actions authorized a replacement buy that the verified Opportunities screen did not classify as Buy/Strong Buy. Fail closed by requiring the same current verified C1 opportunity classification before any Portfolio Actions replacement buy is displayed. No exit, ranking, sizing, cash, stop, fill, or execution rule is changed.",
   "entryRecheckAuthorization": "Owner reported the September 30 post-NTRA-sale opening review failing with 'Entry recheck does not establish a failed price gate'. Preserve the 3% gate and server-generated evidence; validate the recorded reference against the accepted source close with bounded numeric identity rather than brittle exact floating-point equality. No gap threshold, rank, sizing, cash, stop, fill, or execution rule changes.",
@@ -520,5 +521,7 @@
   "r6CurrentExecution20261216": "Owner required the exceptional review to remain available during the December 16 regular session with December 15 signals and verified current execution prices. Retain every existing restriction, cap original quantities again at current quotes and show the quote and time separately. Preserve actual records, issued evidence, opening references, schedule and all prior oracles. See docs/operations/r6-isolated-20261216.md.",
   "r6EligibilityRefresh20261216": "Correct misleading stock loss messages using the actual account and dated opening checks. Remove duplicate work only for confirmed repeat tab reads. Preserve the full execution review, credentials, account version checks, prior seals, all R6 rules and the Monday schedule. See docs/operations/r6-isolated-20261216.md.",
   "r6AuthenticatedReload20261216": "Owner-authorized reload performance only. Restrict cross-request history reuse to verified immutable public index data. Preserve live account, market, protective, journal, execution, eligibility, weekly and research checks. See docs/operations/r6-reload-20261216.md.",
-  "r6ReserveApproval20261217": "Owner approved one eligible top-six reserve only after at least two confirmed loss cooldowns at the completed review. A confirmed purchase must earn ordinary membership without its own retention priority at the next scheduled review and clear the GT10 entry trend check. Keep all original schedule, protective, funding, execution, account and issued-review safeguards. Release only after independent operational validation and hosted checks. The release guard and build hooks remain unchanged."
+  "r6ReserveApproval20261217": "Owner approved one eligible top-six reserve only after at least two confirmed loss cooldowns at the completed review. A confirmed purchase must earn ordinary membership without its own retention priority at the next scheduled review and clear the GT10 entry trend check. Keep all original schedule, protective, funding, execution, account and issued-review safeguards. Release only after independent operational validation and hosted checks. The release guard and build hooks remain unchanged.",
+  "indexRebalanceAuthorization20261221": "Owner requests exact independently announced multi-security index rebalances with preserved sealed review, holdings and order safeguards. Validate effective dates, exact additions/removals and sectors against S&P notices. Unknown changes remain blocked. No strategy or financial records change.",
+  "indexManagementAuthorization20261221": "Owner explicitly authorized automatic evidence-driven index reconciliation, preserving sealed selections, financial rules and account records. See docs/operations/c1-index-management.md."
 }

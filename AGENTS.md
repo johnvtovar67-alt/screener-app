@@ -451,3 +451,12 @@ The owner explicitly identified a contradiction: the prior-session recorder pres
 
 ## Owner-authorized consistent Watch WAIT wording — November 12, 2026
 The owner explicitly reports that mixing blocking `WAIT` messages with neutral dated-monitoring copy is wrong because both statuses mean no current Buy/Add authorization. Repair only the Watch-row explanation: every non-Buy monitor must display `WAIT`; show specific row gates first and shared account/opening/execution blockers next, with a plain monitor-only fallback when no individual reason is present. Preserve the dated top-ten monitor list, ranking, candidate inclusion, structured wait reasons, all entry/event/account/execution gates, purchase authority, orders and records. No strategy behavior changes. Add focused regression assertions. See `docs/operations/c1-watch-wait-wording-20261112.md`.
+
+## Owner-authorized permanent index membership management — December 21, 2026
+The owner authorizes automatic, evidence-based reconciliation of scheduled and
+unscheduled S&P membership changes and sector reclassifications. Preserve
+immutable historical snapshots and sealed weekly selections, GT10/Q5 rules,
+existing liquidation, ownership, funding and order safeguards. Never invent
+fills or modify account records. Require verified current membership and
+authoritative announcements, with safe blocking for conflicts and outages.
+See docs/operations/c1-index-management.md.

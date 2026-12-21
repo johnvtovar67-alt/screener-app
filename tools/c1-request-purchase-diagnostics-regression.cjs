@@ -16,7 +16,7 @@ function loadCollector(loader){
  const source=fs.readFileSync('lib/c1AccountOpeningProvider.js','utf8').replace(/^import .*;$/gm,'').replace(/export (async )?function /g,(_,a)=>(a||'')+'function ');
  const box={...loader.load('lib/marketSession.js'),...loader.load('lib/c1LiveInput.js'),...loader.load('lib/c1QualifiedSelection.js'),...loader.load('lib/c1UniverseVerification.js'),createHash:require('node:crypto').createHash,normalizeHistoricalBars,Map,Date:FixedDate,console,process:{env:{}},URLSearchParams,AbortSignal,fetch:never};
  require('./c1-provider-transport-seams.cjs').installProviderTransport(box);
- vm.createContext(box);vm.runInContext(source+';globalThis.collect=collectC1AccountOpening;',box);return box.collect;
+ box.readIndexNotices=async()=>[];box.reconcileIndexMembership=()=>({added:[],removed:[],reclassified:[],actions:[],evidence:[]});vm.createContext(box);vm.runInContext(source+';globalThis.collect=collectC1AccountOpening;',box);return box.collect;
 }
 
 function makeHarness({disabled=false,highVol=false,missing=false,stale=false,outsideHours=false,planError=false,diagnosticError=false,eventState='VERIFIED_CLEAR',eventFailure=false,eventExpired=false}={}){

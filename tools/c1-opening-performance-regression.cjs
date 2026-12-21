@@ -13,6 +13,7 @@ const context={...market,...loader.load('lib/c1QualifiedSelection.js'),...loader
  c1LiveMembers:(universe,rows)=>rows.map(row=>({symbol:row.symbol,name:row.name,sector:row.sector})).sort((a,b)=>a.symbol.localeCompare(b.symbol)),
  normalizeHistoricalBars:rows=>rows.map(row=>({...row,adjusted:true}))};
 require('./c1-provider-transport-seams.cjs').installProviderTransport(context);
+context.readIndexNotices=async()=>[];context.reconcileIndexMembership=({baseline,members})=>({added:[],removed:[],reclassified:[],actions:[],evidence:[]});
 vm.createContext(context);vm.runInContext(source+'\nglobalThis.collect=collectC1AccountOpening;',context);
 const collectC1AccountOpening=context.collect;
 

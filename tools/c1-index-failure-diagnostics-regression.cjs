@@ -11,7 +11,7 @@ const logs=[],box={...helpers,...createResearchModuleLoader().load('lib/c1Weekly
  refreshC1Index:async()=>{const e=Error('Missing archived index session: 2026-11-03; no historical membership backfill');
  e.providerRevisionDiagnostic={stage:'model-parity',modelParity:{...diagnostic,privateAccount:'PRIVATE_SENTINEL'}};
  e.indexRecovery={state:'blocked',sessionDate:'2026-11-04',acquisition:'failed',recoveredSessionDates:['2026-11-02'],secret:'PRIVATE_SENTINEL'};throw e;}};
-vm.createContext(box);vm.runInContext(fs.readFileSync('pages/api/cron/c1-index.js','utf8').replace(/^import .*;\n/gm,'').replace(/export default /g,'').replace(/export /g,'')+';this.run=handler;',box);
+box.refreshIndexNotices=async()=>{};vm.createContext(box);vm.runInContext(fs.readFileSync('pages/api/cron/c1-index.js','utf8').replace(/^import .*;\n/gm,'').replace(/export default /g,'').replace(/export /g,'')+';this.run=handler;',box);
 (async()=>{
  const res={setHeader(){},status(v){this.code=v;return this;},json(v){this.body=v;return this;}};
  await box.run({method:'GET',headers:{authorization:'Bearer synthetic-secret'}},res);
