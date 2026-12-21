@@ -19,7 +19,7 @@ function createResearchModuleLoader(root = process.cwd(), overrides = {}) {
 
   function load(request, fromFile = path.join(root, "__research__.js")) {
     // Request diagnostics import Node's async context and hashing primitives.
-    if (request.startsWith("node:") || (!request.startsWith(".") && !request.startsWith("lib/") && !request.startsWith("pages/") && !request.startsWith("components/") && !request.startsWith("data/") && !request.startsWith("tools/"))) return require(request);
+    if (request.startsWith("node:") || (!request.startsWith(".") && !request.startsWith("lib/") && !request.startsWith("pages/") && !request.startsWith("components/") && !request.startsWith("data/") && !request.startsWith("tools/") && !request.startsWith("work/"))) return require(request);
     const file = request.startsWith(".")
       ? resolveModule(fromFile, request)
       : path.resolve(root, request);
@@ -36,7 +36,7 @@ function createResearchModuleLoader(root = process.cwd(), overrides = {}) {
         let values = load(dependency, file);
         // Offline opening fixtures have no public announcement store. Keep the
         // real reconciliation logic and supply an empty verified notice set.
-        if (path.relative(root,file)==='lib/c1AccountOpeningProvider.js' && dependency==='./c1IndexReconciliation')
+        if (path.relative(root,file)==='lib/c1AccountOpeningProvider.js' && dependency==='./c1IndexReconciliation' && !overrides['lib/c1IndexReconciliation.js'])
           values={...values,readIndexNotices:async()=>[]};
         for (const raw of specifiers.split(",")) {
           const part = raw.trim();
