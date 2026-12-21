@@ -326,7 +326,7 @@
     "lib/c1R6StockMomentumExit.js": "83654a2e3f7cb7da821dc625d789efe0145377f5",
     "lib/c1R6AccountSimulator.js": "328025e8e89bd244f2ae2497c4d3c0314e2915a2",
     "lib/c1WeeklyFormation.js": "fc3ba778404fae54e514e36b23d11d0872883314",
-    "lib/c1R6AccountProjection.js": "6a2ed89673d464dde671fd100f9cbfb7dd12672d",
+    "lib/c1R6AccountProjection.js": "9d6b4cc20a8f5188e0fae6fefefe2e61054409db",
     "lib/c1WeeklyDispatch.js": "78ad435d0c0fd8d1d66b4c808d5ff5b12aabdbca",
     "lib/c1EntryQualificationMemo.js": "c5d985fffc32650d4a6c42a3211dad66fe03fe14",
     "lib/c1HoldingQuote.js": "62eab7d8203333a3679615b27031ed5de2d163be",
@@ -346,7 +346,7 @@
     "lib/c1R6Q5.js": "e5d5be01edd654c5b239f390a3739a923395b43a",
     "lib/c1R6Q5Policy.js": "e751dfd09c0f4fe02dba4dcb091664f690262399",
     "lib/c1R6Q5Review.js": "823b985d5bf18b2d8c1c5ce42daa4aac053c741b",
-    "lib/c1IndexReconciliation.js": "c924eaf15fe1c95b506c013f2702b1523bd93fe5"
+    "lib/c1IndexReconciliation.js": "c618165c9cbbed542c2c8713aa07c6c8e0455bfe"
   },
   "buyAuthorityAuthorization": "Owner identified a live-capital inconsistency on September 30: Portfolio Actions authorized a replacement buy that the verified Opportunities screen did not classify as Buy/Strong Buy. Fail closed by requiring the same current verified C1 opportunity classification before any Portfolio Actions replacement buy is displayed. No exit, ranking, sizing, cash, stop, fill, or execution rule is changed.",
   "entryRecheckAuthorization": "Owner reported the September 30 post-NTRA-sale opening review failing with 'Entry recheck does not establish a failed price gate'. Preserve the 3% gate and server-generated evidence; validate the recorded reference against the accepted source close with bounded numeric identity rather than brittle exact floating-point equality. No gap threshold, rank, sizing, cash, stop, fill, or execution rule changes.",

@@ -173,6 +173,9 @@ outputs['lib/c1R6AccountSimulator.js']='// Generated original account wrapper wi
 // Transport verified index removal gates into the prospective projection.
 const projectionKey='lib/c1R6AccountProjection.js';
 outputs[projectionKey]=outputs[projectionKey]
+ .replace('c1AccountExposure({adoption,baseline,books,prices})','c1AccountExposure({adoption,baseline,books,prices,sectors:opening.indexReconciliation?.sectors})')
+ .replace('function c1AccountExposure({adoption,baseline,books,prices})','function c1AccountExposure({adoption,baseline,books,prices,sectors={}})')
+ .replace("sector:typeof row.sector==='string'&&row.sector.trim()?row.sector:null","sector:sectors[symbol]||(typeof row.sector==='string'&&row.sector.trim()?row.sector:null)")
  .replace('purchaseBlocks:{...fullWeeklyPermissionBlocks,...eligibility.purchaseBlocks}',"purchaseBlocks:{...fullWeeklyPermissionBlocks,...eligibility.purchaseBlocks,...Object.fromEntries((opening.corporateActions||[]).filter(a=>a.type==='universe-removal').map(a=>[a.symbol,'universe-removal']))}")
  .replace("...(opening.entryRecheck?{accountEntryBlocks:clone(opening.entryRecheck.blocks)}:{})","...((opening.entryRecheck||opening.corporateActions?.some(a=>a.type==='universe-removal'))?{accountEntryBlocks:[...(opening.entryRecheck?.blocks||[]),...opening.corporateActions.filter(a=>a.type==='universe-removal').flatMap(a=>ids.map(sleeve=>({sleeve,symbol:a.symbol,reason:'universe-removal'})))]}:{})");
 for(const [file,content]of Object.entries(outputs)){
