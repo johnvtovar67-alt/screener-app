@@ -1,48 +1,32 @@
 const assert=require('node:assert/strict');
 const {createResearchModuleLoader}=require('./research-module-loader.cjs');
-const loader=createResearchModuleLoader(process.cwd());
-const {createOpeningReplacementReview}=loader.load('lib/c1OpeningReplacement.js');
-const {validateC1OpeningObservations}=loader.load('lib/c1AccountOpeningProvider.js');
-const date='2026-12-21',day='2026-12-18',now=new Date('2026-12-21T15:35:00Z');
-const baseline={date:day,universeSymbols:['T0','ARE','MOS'],prices:[{symbol:'T0',close:100}],
- signals:[{symbol:'ARE',sector:'Real Estate'},{symbol:'MOS',sector:'Materials'}]};
-const membersBefore=[{symbol:'T0',sector:'Technology'},{symbol:'LNG',sector:'Energy'},{symbol:'ROIV',sector:'Health Care'}];
-function setup(){
- const context={activation:{effectiveOpeningDate:day},completedSourceDate:day,account:{},
-  book:{model:{sessions:[{date:day}]}},isScheduled:()=>true,
-  completedBooks:Object.fromEntries(['base','cooldown15','sector40'].map(k=>[k,{positions:{T0:{shares:1}}}])),
-  invalidatedFSources:new Set(),unavailableFSources:new Set()};
- const seal={sourceDate:day,review:{reviewComplete:true,targetSymbols:['T0']}};
- Object.assign(context,createOpeningReplacementReview(context,()=>seal));
- context.observeMembershipPortfolio([{symbol:'T0'}]);
- return {context,seal};
-}
-const args=()=>({date,baseline,added:['LNG','ROIV'],removed:['ARE','MOS'],membersBefore:structuredClone(membersBefore),symbols:['T0'],essentialSymbols:['T0']});
-const good=setup();
-assert(good.context.acceptsOpeningReplacement({...args(),added:['ROIV','LNG'],removed:['MOS','ARE']}));
-assert.throws(()=>good.context.observeMembershipPortfolio([{symbol:'MOS'}]),/during the opening review/);
-for(const change of [{added:['LNG']},{removed:['ARE']},{added:['LNG','BAD']},{added:['LNG','LNG']},{date:'2026-12-22'},
- {membersBefore:membersBefore.map(row=>row.symbol==='ROIV'?{...row,sector:'Energy'}:row)},
- {baseline:{...baseline,signals:[{symbol:'MOS',sector:'Energy'}]}},{symbols:['LNG']},{essentialSymbols:['ARE']}])
- assert.equal(setup().context.acceptsOpeningReplacement({...args(),...change}),false);
-for(const symbol of ['LNG','ROIV','ARE','MOS']){
- for(const mutate of [
-  h=>h.context.observeMembershipPortfolio([{symbol}]),
-  h=>h.seal.review.targetSymbols.push(symbol),
-  h=>h.context.completedBooks.sector40.positions[symbol]={shares:1},
-  h=>h.context.account.intradayActivity={date,fills:[{symbol}],plan:{orders:[]}},
-  h=>h.context.account.intradayActivity={date,fills:[],plan:{orders:[{symbol}]}},
-  h=>h.context.account.issuedC1Entries=[{date,capacities:[{order:{symbol}}]}]
- ]){
-  const h=setup();mutate(h);assert.equal(h.context.acceptsOpeningReplacement(args()),false,symbol);
- }
-}
-for(const mutate of [h=>h.context.observeMembershipPortfolio(null),h=>h.seal.review.reviewComplete=false,
- h=>h.context.invalidatedFSources.add(day),h=>h.context.unavailableFSources.add(day),
- h=>delete h.context.completedBooks.base]){const h=setup();mutate(h);assert.equal(h.context.acceptsOpeningReplacement(args()),false);}
-const input={baseline,membersBefore,membersAfter:membersBefore,symbols:['T0'],essentialSymbols:['T0'],requirementsResolved:true,now,
- observations:{T0:{quote:{symbol:'T0',timestamp:now.getTime()/1000,open:101,price:101},anchor:{date:day,close:100}}}};
-// Without a private registered context even an announced change cannot grant authority.
-assert.throws(()=>validateC1OpeningObservations(input),/Index membership changed/);
-assert.throws(()=>validateC1OpeningObservations({...input,membersBefore:[...membersBefore,{symbol:'EXTRA',sector:'Energy'}]}),/Index membership changed/);
-console.log('PASS: quarterly changes, exact sets, sectors, ownership, targets, orders and unannounced changes.');
+const loader=createResearchModuleLoader(process.cwd(),{'next/dist/compiled/node-html-parser':require('next/dist/compiled/node-html-parser'),'@vercel/blob':require('@vercel/blob')});
+const {parseIndexNotice,validateIndexNotice,reconcileIndexMembership,refreshIndexNotices,readIndexNotices,collectIndexNotices}=loader.load('lib/c1IndexReconciliation.js');
+const seed=loader.load('data/c1-index-announcements.js').INDEX_NOTICE_SEED;
+const n=seed[1], html='<table>'+n.changes.map(c=>'<tr><td>Dec 21, 2026</td><td>S&amp;P 500</td><td>'+({add:'Addition',remove:'Deletion'}[c.action])+'</td><td>Company</td><td>'+c.symbol+'</td><td>'+c.sector+'</td></tr>').join('')+'</table>';
+assert.deepEqual(JSON.stringify(parseIndexNotice(html,n.url)),JSON.stringify(n));
+const baseline={date:'2026-12-18',universeSymbols:['A','ARE','MOS'],signals:[{symbol:'A',sector:'Technology'},{symbol:'ARE',sector:'Real Estate'},{symbol:'MOS',sector:'Materials'}]};
+const members=[{symbol:'A',sector:'Technology'},{symbol:'LNG',sector:'Energy'},{symbol:'ROIV',sector:'Healthcare'}];
+const check=(m=members,notices=seed,date='2026-12-21')=>reconcileIndexMembership({baseline,members:m,notices,date});
+assert.deepEqual([...check().removed],['ARE','MOS']);
+assert.deepEqual([...check().actions].map(x=>x.type),['universe-removal','universe-removal']);
+assert.throws(()=>check(members,[]),/authoritative/);
+assert.throws(()=>check(members,seed,'2026-12-18'),/authoritative/);
+assert.throws(()=>check(members.map(m=>m.symbol==='ROIV'?{...m,sector:'Energy'}:m)),/authoritative/);
+assert.throws(()=>check([...members,members[0]]),/Duplicate/);
+assert.throws(()=>check(members,[...seed,{...n,changes:[{symbol:'LNG',action:'remove',sector:'Energy'}]}]),/Conflicting/);
+assert.throws(()=>validateIndexNotice({...n,announced:'2026-12-22'}));
+assert.equal(check(baseline.universeSymbols.map(symbol=>({symbol,sector:baseline.signals.find(r=>r.symbol===symbol).sector})),seed,'2026-12-18').added.length,0);
+const sectorNotice={index:'sp500',announced:'2026-12-18',effective:'2026-12-28',url:'https://press.spglobal.com/2026-12-18-Sector-Change',changes:[{symbol:'A',action:'sector',sector:'Energy'}]};
+assert.deepEqual([...check(baseline.signals.map(r=>r.symbol==='A'?{...r,sector:'Energy'}:r),[sectorNotice],'2026-12-28').reclassified],['A']);
+const records=new Map(),store={async read(k){return records.get(k)||null},async write(k,record,etag){if(records.has(k)&&!etag)throw Error('exists');records.set(k,{record,etag:'v'});}};
+(async()=>{
+ const now=new Date('2026-12-21T15:00:00Z'),path='test/';
+ await refreshIndexNotices({now,store,path,collect:async()=>seed});
+ assert.equal((await readIndexNotices({now,store,path})).length,4);
+ await refreshIndexNotices({now,store,path,collect:async()=>seed});
+ await assert.rejects(refreshIndexNotices({now:new Date(+now+1000),store,path,collect:async()=>{throw Error('unavailable')}}));
+ assert.equal((await readIndexNotices({now,store,path})).length,4);
+ await assert.rejects(collectIndexNotices({now,fetcher:async()=>new Response('denied',{status:403})}));
+ console.log('PASS: index notice parsing, multi-security changes, conflicting data, sector changes, timing, repeat refresh and source failure.');
+})().catch(e=>{console.error(e);process.exitCode=1});

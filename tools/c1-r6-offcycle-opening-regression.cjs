@@ -38,6 +38,7 @@ async function run(damagedHistory=false){
  let collect;
  try{
   collect=require('./research-module-loader.cjs').createResearchModuleLoader(process.cwd(),{
+   'lib/c1IndexReconciliation.js':{...require('./research-module-loader.cjs').createResearchModuleLoader(process.cwd()).load('lib/c1IndexReconciliation.js'),readIndexNotices:async()=>loader.load('data/c1-index-announcements.js').INDEX_NOTICE_SEED},
    'lib/c1WeeklyDispatch.js':loader.load('lib/c1WeeklyDispatch.js'),'lib/c1LiveInput.js':loader.load('lib/c1LiveInput.js'),
    'lib/eventRisk.js':{fetchEventRiskMap:noIO},'lib/c1OpeningAnchorStore.js':{createC1OpeningAnchorStore:noIO}
   }).load('lib/c1AccountOpeningProvider.js').collectC1AccountOpening;
@@ -93,11 +94,12 @@ async function run(damagedHistory=false){
  assert.equal(loader.load('lib/c1PriorActivity.js').c1PriorActivityRequired(optionalHistory,now),false);
  assert.equal(loader.load('lib/c1AccountOperationalStatus.js').c1AccountOperationalStatus(optionalHistory,{operation:'prepare-execution',now}).code,
   'CHECKED_ZERO_UNCONDITIONAL_BUY_ORDERS');
- sector='Utilities';assert.match((await review()).openingError,/provider sector does not match/);
+ sector='Utilities';assert.match((await review()).openingError,/authoritative|membership changed/);
  sector='Consumer Discretionary';
+ // A changed saved portfolio cannot inherit a previous opening verification.
  for(const symbol of ['SN','AES']){
   portfolio.push({symbol,role:'Core',shares:1,avgCost:100});
-  assert.match((await review()).openingError,/changed member is in the saved portfolio/);portfolio.pop();
+  const checked=await review();assert.equal(checked.openingError,null);assert(!checked.manualRecommendations.orders.some(o=>o.symbol===symbol&&o.side==='buy'));portfolio.pop();
  }
  if(damagedHistory){
   assert.equal(joined.decision.stockScreen.scan.complete,true);

@@ -40,7 +40,7 @@ function loadOpeningCollector(loader){
  const source=fs.readFileSync('lib/c1AccountOpeningProvider.js','utf8').replace(/^import .*;$/gm,'').replace(/export (async )?function /g,(_,async)=>(async||'')+'function ');
  const context={...loader.load('lib/marketSession.js'),...loader.load('lib/c1LiveInput.js'),...loader.load('lib/c1QualifiedSelection.js'),...loader.load('lib/c1UniverseVerification.js'),createHash:require('node:crypto').createHash,normalizeHistoricalBars,Map,Date:FixedDate,console,process:{env:{}},URLSearchParams,AbortSignal,fetch:global.fetch};
  require('./c1-provider-transport-seams.cjs').installProviderTransport(context);
- vm.createContext(context);vm.runInContext(source+';globalThis.collect=collectC1AccountOpening;',context);
+ context.readIndexNotices=async()=>[];context.reconcileIndexMembership=({baseline,members})=>({added:[],removed:[],reclassified:[],actions:[],evidence:[]});vm.createContext(context);vm.runInContext(source+';globalThis.collect=collectC1AccountOpening;',context);
  return context.collect;
 }
 

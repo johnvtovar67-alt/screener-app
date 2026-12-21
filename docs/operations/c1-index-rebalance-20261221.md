@@ -1,3 +1,5 @@
+> Superseded by [permanent index management](c1-index-management.md).
+
 # Scheduled index rebalances
 
 The December 21 S&P 500 rebalance adds LNG and ROIV and removes ARE and MOS.

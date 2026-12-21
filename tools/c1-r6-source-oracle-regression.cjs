@@ -2,7 +2,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{createHash}=re
 const recovery=require('./c1-r6-refresh-recovery-seams.cjs'),inverse=require('./c1-r6-live-seams.cjs'),fixture=require('./fixtures/c1-r6-live-source-seams.json'),sha=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 assert.equal(fixture.baselineCommit,'41a8a08c85081f91319bd4b8140f404b4e59352f');assert.equal(fixture.contract,'c1-r6-live-source-inverse-v1');assert.equal(Object.keys(fixture.preservedFixtures).length,89);
 for(const [file,p]of Object.entries(fixture.files)){
- const actual=recovery.restore(file,require('./c1-index-rebalance-inverse.cjs').restore(file,fs.readFileSync(file,'utf8'))),old=inverse.restore(file,actual);assert.equal(inverse.blob(actual),p.afterHash,file);assert.equal(inverse.blob(old),p.beforeHash,file);
+ const actual=recovery.restore(file,require('./c1-index-rebalance-inverse.cjs').restore(file,require('./c1-index-management-inverse.cjs').restore(file,fs.readFileSync(file,'utf8')))),old=inverse.restore(file,actual);assert.equal(inverse.blob(actual),p.afterHash,file);assert.equal(inverse.blob(old),p.beforeHash,file);
  assert.equal(inverse.restore(file,old),old);const unknown=actual+'\n/* unreviewed */\n';assert.equal(inverse.restore(file,unknown),unknown);
 }
 for(const [file,pin]of Object.entries(fixture.preservedFixtures))assert.equal(sha(file),pin,'Original89 fixture bytes retained: '+file);
