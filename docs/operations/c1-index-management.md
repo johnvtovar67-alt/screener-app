@@ -19,6 +19,17 @@ Previously collected notices are retained across archive lookback windows.
 A successful collection is required within four days, with a narrowly scoped
 bootstrap for the independently verified effective session.
 
+Public requests follow at most three redirects within the HTTPS S&P press
+origin. Independent notices are fetched in batches of four. Every candidate
+must parse before a complete collection can be published. Network and source
+failures leave the prior authoritative head unchanged.
+
+An independent, best-effort operational receipt records the last collection
+attempt and a bounded failure code. The read-only `readIndexNoticeHealth`
+function verifies the content-addressed head before reporting the last success.
+It exposes no account information or source bodies. Missing or stale receipts
+remain unknown or stale. Monitoring does not grant execution authority.
+
 FMP documents current constituents and historical changes, including dates and
 reasons. Its documentation does not promise prospective announcements.
 S&P offers subscriber APIs for constituents, index events and notifications.
