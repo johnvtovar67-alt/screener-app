@@ -451,3 +451,12 @@ The owner explicitly identified a contradiction: the prior-session recorder pres
 
 ## Owner-authorized consistent Watch WAIT wording — November 12, 2026
 The owner explicitly reports that mixing blocking `WAIT` messages with neutral dated-monitoring copy is wrong because both statuses mean no current Buy/Add authorization. Repair only the Watch-row explanation: every non-Buy monitor must display `WAIT`; show specific row gates first and shared account/opening/execution blockers next, with a plain monitor-only fallback when no individual reason is present. Preserve the dated top-ten monitor list, ranking, candidate inclusion, structured wait reasons, all entry/event/account/execution gates, purchase authority, orders and records. No strategy behavior changes. Add focused regression assertions. See `docs/operations/c1-watch-wait-wording-20261112.md`.
+
+## Owner-authorized scheduled index rebalances — December 21, 2026
+The owner requests repair of opening review for independently announced
+multi-security S&P rebalances. Match complete effective-date addition and removal
+sets to reviewed S&P notices and check sectors. Preserve the sealed prior-close
+review, original rankings and all account, order, execution and GT10/Q5 rules.
+Changed symbols in holdings, required inputs, targets or orders remain blocked
+for review. Verify production and hosted CI. See
+docs/operations/c1-index-rebalance-20261221.md.
