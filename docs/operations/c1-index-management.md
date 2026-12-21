@@ -24,6 +24,22 @@ origin. Independent notices are fetched in batches of four. Every candidate
 must parse before a complete collection can be published. Network and source
 failures leave the prior authoritative head unchanged.
 
+When the S&P press server returns HTTP 403, collection may use the separate
+S&P DJI issuer archive on PR Newswire. This does not retry or circumvent the
+denied endpoint. The archive must have canonical, complete 25-card pages,
+nonduplicate release URLs and descending publication dates through the
+lookback boundary. Each relevant release must identify S&P Dow Jones Indices
+as issuer and match its canonical URL, structured publication date and GICS
+table. Live constituent observations must still independently agree. A
+truncated archive, missing table or unexpected layout prevents publication.
+Public distribution is not a guaranteed licensed feed. The title filter and
+archive completeness depend on the issuer's publication conventions.
+
+The S&P DJI RSS directory lists Index Announcements, but the linked endpoint
+returned an HTML error in the audit environment. Its completeness and machine
+readability could not be established. The media-center listing did not include
+the December 4 constituent announcement in the examined page.
+
 An independent, best-effort operational receipt records the last collection
 attempt and a bounded failure code. The read-only `readIndexNoticeHealth`
 function verifies the content-addressed head before reporting the last success.

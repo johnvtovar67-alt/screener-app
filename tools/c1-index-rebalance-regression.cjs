@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const {createResearchModuleLoader}=require('./research-module-loader.cjs');
 const loader=createResearchModuleLoader(process.cwd(),{'next/dist/compiled/node-html-parser':require('next/dist/compiled/node-html-parser'),'@vercel/blob':require('@vercel/blob')});
-const {parseIndexNotice,validateIndexNotice,reconcileIndexMembership,refreshIndexNotices,readIndexNotices,collectIndexNotices,readIndexNoticeHealth}=loader.load('lib/c1IndexReconciliation.js');
+const {parseIndexNotice,parseWireIndexNotice,validateIndexNotice,reconcileIndexMembership,refreshIndexNotices,readIndexNotices,collectIndexNotices,readIndexNoticeHealth}=loader.load('lib/c1IndexReconciliation.js');
 const seed=loader.load('data/c1-index-announcements.js').INDEX_NOTICE_SEED;
 const n=seed[1], html='<table>'+n.changes.map(c=>'<tr><td>Dec 21, 2026</td><td>S&amp;P 500</td><td>'+({add:'Addition',remove:'Deletion'}[c.action])+'</td><td>Company</td><td>'+c.symbol+'</td><td>'+c.sector+'</td></tr>').join('')+'</table>';
 assert.deepEqual(JSON.stringify(parseIndexNotice(html,n.url)),JSON.stringify(n));
@@ -59,8 +59,30 @@ const records=new Map(),store={async read(k){return records.get(k)||null},async 
   throw Error('Unexpected request');};
  const collected=await collectIndexNotices({now,fetcher});
  assert.equal(collected.length,1);assert.equal(collected[0].url,url);assert.equal(calls.length,3);
- await assert.rejects(collectIndexNotices({now,fetcher:async target=>target.startsWith(archive)?
+ await assert.rejects(collectIndexNotices({now,maxPages:1,fetcher:async target=>target.startsWith(archive)?
   new Response(archiveHtml):new Response('',{status:302,headers:{location:'https://example.com/'}})}));
+ const wire='https://www.prnewswire.com/news-releases/test-sp-500-12345.html';
+ const wireBase='https://www.prnewswire.com/news/s%26p-dow-jones-indices/';
+ const wireHtml='<script type="application/ld+json">'+JSON.stringify({'@type':'NewsArticle',
+  mainEntityOfPage:{'@id':wire},datePublished:'2026-12-04T22:59:00Z'})+'</script>'+
+  '<h2 class="meta">News provided by</h2><a href="/news/s%26p-dow-jones-indices/"><strong>S&amp;P Dow Jones Indices</strong></a>'+
+  '<div class="release-content"><table><tr><td>Effective Date</td><td>Index Name</td><td>Action</td><td>Company Name</td><td>Ticker</td><td>GICS Sector</td></tr>'+
+  n.changes.map(c=>'<tr><td>Dec 21, 2026</td><td>S&amp;P 500</td><td>'+({add:'Addition',remove:'Deletion'}[c.action])+'</td><td>Company</td><td>'+c.symbol+'</td><td>'+c.sector+'</td></tr>').join('')+'</table></div>';
+ const parsed=parseWireIndexNotice(wireHtml,wire);
+ assert.deepEqual(JSON.parse(JSON.stringify(parsed.changes)),JSON.parse(JSON.stringify(n.changes)));
+ assert.equal(parsed.announced,'2026-12-04');assert.equal(parsed.source,'prnewswire-spdji');
+ assert.throws(()=>parseWireIndexNotice(wireHtml.replace('S&amp;P Dow Jones Indices','Another issuer'),wire),/identity/);
+ assert.throws(()=>parseWireIndexNotice(wireHtml,wire.replace('12345','67890')),/identity/);
+ const wirePage='<link rel="canonical" href="'+wireBase+'?page=1&amp;pagesize=25">'+
+  '<a class="newsreleaseconsolidatelink" href="/news-releases/test-sp-500-12345.html"><h3><small>Dec 04, 2026, 17:59 ET</small> S&amp;P 500 Set to Join</h3></a>'+
+  Array.from({length:23},(_,i)=>'<a class="newsreleaseconsolidatelink" href="/news-releases/other-'+(100+i)+'.html"><h3><small>Dec 03, 2026, 12:00 ET</small> Other news</h3></a>').join('')+
+  '<a class="newsreleaseconsolidatelink" href="/news-releases/old-23456.html"><h3><small>Oct 01, 2026, 12:00 ET</small> Old news</h3></a>';
+ const wireFetch=async target=>target.startsWith(archive)?new Response('',{status:403}):
+  target===wire?new Response(wireHtml):new Response(wirePage);
+ const wireNotices=await collectIndexNotices({now,fetcher:wireFetch});
+ assert.equal(wireNotices.length,1);assert.equal(wireNotices[0].url,wire);
+ await assert.rejects(collectIndexNotices({now,maxPages:1,fetcher:async target=>target.startsWith(archive)?
+  new Response('',{status:403}):new Response(wirePage.replace('Oct 01, 2026','Dec 01, 2026'))}),/coverage/);
  const stale=await readIndexNoticeHealth({now:new Date(+later+5*86400000),store,path});
  assert.equal(stale.status,'stale');
  console.log('PASS: index notice parsing, multi-security changes, conflicting data, sector changes, timing, repeat refresh and source failure.');
