@@ -88,7 +88,7 @@
     "lib/eventRisk.js": "5d1473a4831ab2276f5e72608f6ae68b2091d008",
     "lib/expertDecision.js": "f75bccfdb4f5ae5fdb20b43deb7a71f1c1bebbeb",
     "lib/fmpBulkRows.js": "f2c9d34819fec6cfeccbcb7077c93f3e8f64fcb8",
-    "lib/fmpFundamentals.js": "ce84eaa16e106f10e1e10f9f01c7cc1d82992091",
+    "lib/fmpFundamentals.js": "7b129365346662b140e5a114954ec43ebcaa10d5",
     "lib/fmpPriceBars.js": "53a0f68063aa8ea5319223dc03d33db8bc4ee2b2",
     "lib/fmpQuotes.js": "4a435966640c03ecf7068440380aaead13e91077",
     "lib/fmpSymbols.js": "e8dcbfe6ee4450cf3c18f1197a75286a82bb3c39",
@@ -108,7 +108,7 @@
     "lib/opportunityDecision.js": "f445b031924153ebc1ee6215ce191d9b9115e8e4",
     "lib/optionsAnalysis.js": "9e1e8bd210e4544973a9cdb59596b7b9767005a8",
     "lib/performanceLedger.js": "7bb2b5babfd79db1c8341f7b55062ec5d600dad1",
-    "lib/performanceStore.js": "8b65ecbfd214060012cac0dc7fa1cc59841886c3",
+    "lib/performanceStore.js": "1aba4d9e6569f304eb62286d4266201193251694",
     "lib/personalCapitalPolicy.js": "bf15d389a4924f59a76e51c5eaa3ad68449f0494",
     "lib/pointInTimeSchema.js": "a56d465f3b9753901ce4e84c91096653747b7e61",
     "lib/portfolioGovernor.js": "37251522a7a3561d9787c203345fd1924201f6e8",
@@ -528,5 +528,6 @@
   "indexSourceRecoveryAuthorization20261221": "Owner requests operational resilience and safe index evidence recovery. Use the separately published S&P DJI issuer archive when the S&P press endpoint denies access. Verify archive coverage, issuer identity, canonical URLs and tables, and independently reconcile live membership. No strategy, account or execution changes.",
   "operationalResilienceAuthorization20261221": "Owner requested a comprehensive operational resilience audit. Preserve GT10/Q5, financial records and all safeguards. Add bounded index collection diagnostics and separate read-only readiness, and bind reconciliations to original sealed selection and ownership evidence. See docs/operations/r6-operational-audit-20261221.md.",
   "indexOpeningContinuityAuthorization20261221": "Owner operational audit authorizes focused index safety repair. Reject known failed collection at opening and reconcile current membership against both daily and immutable weekly source. No strategy, financial record or execution changes. Exact prior source inverse retained.",
-  "r6OpeningDuplicateQuoteGuard20261221": "R6 operational audit work package 3 directs correction of confirmed operational defects while preserving the approved investment methodology and account safeguards. A duplicate quote row for a requested security was silently collapsed by last-write-wins Map behavior during opening collection. Reject duplicate requested quote identities in initial and expanded batches. Keep native opening prints separate from adjusted anchors, preserve stale-quote and price-basis checks, and add synthetic failure coverage. No ranking, sizing, account record, execution, or notification behavior changes."
+  "r6OpeningDuplicateQuoteGuard20261221": "R6 operational audit work package 3 directs correction of confirmed operational defects while preserving the approved investment methodology and account safeguards. A duplicate quote row for a requested security was silently collapsed by last-write-wins Map behavior during opening collection. Reject duplicate requested quote identities in initial and expanded batches. Keep native opening prints separate from adjusted anchors, preserve stale-quote and price-basis checks, and add synthetic failure coverage. No ranking, sizing, account record, execution, or notification behavior changes.",
+  "operationalPerformanceSecurityAuthorization20261222": "Owner explicitly authorized R6 operational audit work package 4. Profile production loading and ledger overhead, safely release unneeded bulk-provider rows, and patch dependency advisories without changing methodology, account records, freshness, verification, execution safeguards, or durable evidence. Preserve conditional-write and post-write reconciliation behavior. See docs/operations/r6-operational-package4-checkpoint-2026-12-22.md."
 }

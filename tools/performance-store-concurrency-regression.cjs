@@ -74,7 +74,9 @@ async function main(){
   const actual=await instance(CURRENT,current.forClient('X')).updatePerformanceLedger([row('AAA'),row('BBB')],NOW);
   assert.deepEqual(clone(actual),clone(previous),'Exact uncontended return/record parity');
   assert.deepEqual(current.records,old.records,'Exact uncontended durable economic/history parity');
-  assert.deepEqual(current.calls.map(c=>c[1]),old.calls.map(c=>c[1]),'No extra uncontended read/write calls');
+  assert.equal(current.calls.filter(c=>c[1]==='list').length,old.calls.filter(c=>c[1]==='list').length-1,'One redundant durable listing is removed');
+  assert.equal(current.calls.filter(c=>c[1]==='get').length,old.calls.filter(c=>c[1]==='get').length-(missing?0:1),'One redundant body read is removed when the ledger already exists');
+  assert.equal(current.calls.filter(c=>c[1]==='put').length,old.calls.filter(c=>c[1]==='put').length,'Write and reconciliation behavior is unchanged');
   for(const call of current.calls.filter(c=>c[1]==='get'))assert.equal(call[2].headers['accept-encoding'],'identity');
   const view=await instance(CURRENT,current.forClient('reader')).readPerformanceLedger();
   assert.deepEqual(Object.keys(view),['records'],'Version metadata must stay private to the store');
@@ -95,12 +97,12 @@ async function main(){
  const state=storage(),b=ledger.applyPerformanceObservation([], [row('BBB')],NOW),
   bc=ledger.applyPerformanceObservation(b,[row('CCC')],NOW);
  let reads=0,puts=0;
- state.beforeGet=()=>{if(++reads===3){state.records=clone(b);state.version=2;}};
+ state.beforeGet=()=>{if(++reads===2){state.records=clone(b);state.version=2;}};
  state.beforePut=()=>{if(++puts===2){state.records=clone(bc);state.version=3;}};
  const reconciled=await instance(CURRENT,state.forClient('X')).updatePerformanceLedger([row('AAA')],NOW);
  assert.equal(reconciled.ok,false);assert.equal(reconciled.status,503);
  assert.deepEqual(state.records,clone(bc),'A stale reconciliation write must not overwrite the newest durable data');
  assert.equal(state.calls.filter(c=>c[1]==='put')[1][2].ifMatch,'"v2"','Reconciliation uses its own verification-read version');
- console.log('PASS: two-instance acknowledged-update loss reproduced; conditional writes preserve the winner, fail stale/unknown writes without retry, recover on a normal new request and retain exact uncontended outputs.');
+ console.log('PASS: two-instance acknowledged-update loss reproduced; conditional writes preserve the winner, fail stale/unknown writes without retry, recover on a normal new request, retain exact uncontended outputs and skip one redundant read/apply cycle.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
