@@ -44,18 +44,13 @@
     },
     "pages/api/top5.js": {
       "beforeHash": "e74d2b50627267bd93a540659dac6f52e8d9e907",
-      "afterHash": "7a57ef52a6134d643ea00ad0af0907e8339c41c1",
+      "afterHash": "2d75e478a955d9cf452dd82791cadb6eb7fb51cc",
       "chunks": [
         {
           "before": "    res.setHeader(\"X-C1-Request-Id\", top5RequestId());\n    return await produceC1Screen(req.query, (production) => top5Phase(\"serialize-response\", () => res\n      .status(200)\n      .json(top5ObserveScreenResponse(readC1ScreenSnapshot(production)))));\n  } catch (err) {\n    try { top5ObserveScreenFailure(err); } catch {}\n    return res\n",
           "after": "    res.setHeader(\"X-C1-Request-Id\", top5RequestId());\n    return await produceC1Screen(req.query, (production) => top5Phase(\"serialize-response\", () => res\n      .status(200)\n      .json(top5ObserveScreenResponse(readC1ScreenSnapshot(production)))),\n      {continueUniverse: req.headers?.[\"x-c1-scan-continue\"] === \"1\"});\n  } catch (err) {\n    try { top5ObserveScreenFailure(err); } catch {}\n    return res\n"
-        },
-        {
-          "before": "  if (startedAt === null) return readC1ScreenSnapshot(production);\n",
-          "after": "  if (startedAt === null) {\n    const theme = String(query.theme || \"opportunities\").toLowerCase();\n    const explicitFullResponse = query.compact === \"0\" || Boolean(query.screenSymbols);\n    if ([\"opportunities\", \"broad\"].includes(theme) && !explicitFullResponse) {\n      // Keep the legacy bare broad-screen GET bounded at the same display size\n      // as compact clients. Explicit screenSymbols and compact=0 retain the\n      // prior full-response contract for callers that request it deliberately.\n      const clientRows = compactRowsForClient(production.rows, 80, query.symbol);\n      return readC1ScreenSnapshot({ ...production, clientRows });\n    }\n    return readC1ScreenSnapshot(production);\n  }\n"
         }
-      ],
-      "authorizedBlob": "7a57ef52a6134d643ea00ad0af0907e8339c41c1"
+      ]
     },
     "pages/index.js": {
       "beforeHash": "867a13bf8d5d945dbc95b6862abe9507e2e31eac",
