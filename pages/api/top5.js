@@ -12,7 +12,18 @@ export const config = { maxDuration: 60 };
 // This is transport coverage only. Partial scans and older clients keep their
 // existing compact response. No account or order data enters this endpoint.
 function screenResponse(production, query, startedAt) {
-  if (startedAt === null) return readC1ScreenSnapshot(production);
+  if (startedAt === null) {
+    const theme = String(query.theme || "opportunities").toLowerCase();
+    const explicitFullResponse = query.compact === "0" || Boolean(query.screenSymbols);
+    if (["opportunities", "broad"].includes(theme) && !explicitFullResponse) {
+      // Keep the legacy bare broad-screen GET bounded at the same display size
+      // as compact clients. Explicit screenSymbols and compact=0 retain the
+      // prior full-response contract for callers that request it deliberately.
+      const clientRows = compactRowsForClient(production.rows, 80, query.symbol);
+      return readC1ScreenSnapshot({ ...production, clientRows });
+    }
+    return readC1ScreenSnapshot(production);
+  }
   const { broadSnapshot, rows, themeKey } = production;
   const policy = broadSnapshot.productionPolicySnapshot;
   const screen = policy?.accountScreen;
