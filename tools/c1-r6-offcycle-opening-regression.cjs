@@ -38,7 +38,14 @@ async function run(damagedHistory=false){
  let collect;
  try{
   collect=require('./research-module-loader.cjs').createResearchModuleLoader(process.cwd(),{
-   'lib/c1IndexReconciliation.js':{...require('./research-module-loader.cjs').createResearchModuleLoader(process.cwd()).load('lib/c1IndexReconciliation.js'),readIndexNotices:async()=>loader.load('data/c1-index-announcements.js').INDEX_NOTICE_SEED},
+   // The synthetic daily fixture renamed T1 to AES after its sealed F.
+   // Supply the independent fictional transition as well as the real seed.
+   'lib/c1IndexReconciliation.js':{...require('./research-module-loader.cjs').createResearchModuleLoader(process.cwd()).load('lib/c1IndexReconciliation.js'),readIndexNotices:async()=>[
+    {index:'sp500',announced:'2026-11-30',effective:'2026-12-01',url:'https://press.spglobal.com/2026-11-30-Synthetic-Test',
+     changes:[{symbol:'T1',action:'remove',sector:'Sector1'},{symbol:'AES',action:'add',sector:'Utilities'}]},
+    {index:'sp500',announced:'2026-12-02',effective:'2026-12-03',url:'https://press.spglobal.com/2026-12-02-Synthetic-Reversal',
+     changes:[{symbol:'SN',action:'remove',sector:'Consumer Discretionary'},{symbol:'AES',action:'add',sector:'Utilities'}]},
+    ...loader.load('data/c1-index-announcements.js').INDEX_NOTICE_SEED]},
    'lib/c1WeeklyDispatch.js':loader.load('lib/c1WeeklyDispatch.js'),'lib/c1LiveInput.js':loader.load('lib/c1LiveInput.js'),
    'lib/eventRisk.js':{fetchEventRiskMap:noIO},'lib/c1OpeningAnchorStore.js':{createC1OpeningAnchorStore:noIO}
   }).load('lib/c1AccountOpeningProvider.js').collectC1AccountOpening;
