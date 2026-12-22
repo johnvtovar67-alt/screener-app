@@ -32,7 +32,7 @@ async function journey(legacy,settings={}){
  await req({compact:'1'});w.a.clock.advance(29999);await req({theme:'ai_compute'});
  w.a.clock.advance(1);await req({compact:'1',verificationPass:'1'});
  w.a.clock.advance(31000);await req({compact:'1',verificationPass:'0',screenSymbols:'X000,X001',symbol:'X005'});
- w.a.clock.advance(300000);await req({verificationPass:'20'});
+ w.a.clock.advance(300000);await req({verificationPass:'20',compact:'0'});
  return{responses,evidenceDigest:w.evidenceDigest()};
 }
 async function concurrent(legacy,settings={}){
