@@ -50,13 +50,14 @@ function harness(baseline,{failure=null,hops=1,throwLogger=false}={}){
  function load(file){
   if(modules.has(file))return modules.get(file);
   const record={exports:{}},imported={};modules.set(file,record.exports);
-  let source=require('./c1-r6-refresh-recovery-seams.cjs').restore(file,fs.readFileSync(file,'utf8'));if(baseline&&owned.has(file))source=restoreProviderTransport(file,require('./c1-opening-quote-repair-seams.cjs').restore(file,source,{skipOpeningQuoteIdentity:true}));
+  let source=require('./c1-r6-refresh-recovery-seams.cjs').restore(file,fs.readFileSync(file,'utf8'));if(baseline&&owned.has(file)&&file!=='lib/c1AccountOpeningProvider.js')source=restoreProviderTransport(file,require('./c1-opening-quote-repair-seams.cjs').restore(file,source));
   source=source.replace(/import\s*{([\s\S]*?)}\s*from\s*["']([^"']+)["'];?/g,(_,names,request)=>{
    let dependency=request==='@vercel/blob'?blob:request.startsWith('node:')?require(request):load(path.posix.normalize(path.posix.join(path.posix.dirname(file),request+'.js')));
    // Opening collection now consumes the separately tested index-notice
    // boundary. Keep this suite focused on provider transport by returning a
    // synthetic empty notice set instead of touching its deliberately closed
-   // storage adapter.
+   // storage adapter. Its historical provider inverse predates the index and
+   // quote-requirement changes, so both cases exercise the current collector.
    if(file==='lib/c1AccountOpeningProvider.js'&&request==='./c1IndexReconciliation')
     dependency={...dependency,readIndexNotices:async()=>[]};
    for(const raw of names.split(',')){const [remote,local=remote]=raw.trim().split(/\s+as\s+/);if(remote)imported[local]=dependency[remote];}return'';
