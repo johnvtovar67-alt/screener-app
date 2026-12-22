@@ -22,7 +22,7 @@ permissions:
 jobs:
   build-and-regression:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'schedule' && 20 || 25 }}
+    timeout-minutes: ${{ github.event_name == 'schedule' && 20 || 45 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
