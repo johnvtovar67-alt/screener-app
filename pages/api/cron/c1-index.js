@@ -4,6 +4,7 @@ import { refreshC1Index } from '../../../lib/c1IndexLifecycle';
 import {observeC1ScheduledReadiness} from '../../../lib/c1ReadinessProbe';
 import {safeC1ModelParityDiagnostic} from '../../../lib/c1ModelParityDiagnostic';
 import {c1WeeklyProducerDiagnostic,c1WeeklySourceReadinessView} from '../../../lib/c1WeeklySourceReadiness';
+import {collectC1FmpMembershipDiagnostic} from '../../../lib/c1FmpMembershipDiagnostic';
 
 // Only application-owned messages enter logs. Never log arbitrary SDK errors,
 // request headers, provider URLs/bodies, credentials, or portfolio data.
@@ -149,6 +150,8 @@ export default async function handler(req, res) {
       stage = next;
       console.info('[c1-index]', JSON.stringify({ status: 'running', stage }));
     } });
+    const membershipDiagnostic = result.status === 'advanced'
+      ? await collectC1FmpMembershipDiagnostic({ now: new Date() }) : null;
     await indexNotices;
     stage = 'response';
     const body = { status: result.status, universe: result.universe,
@@ -156,6 +159,7 @@ export default async function handler(req, res) {
       recordHash: result.recordHash, decisionId: result.decisionSnapshot.decisionId,
       executable: false, activationAuthorized: false,weeklySource:c1WeeklyProducerDiagnostic(result.weeklySource),weeklySourceDiagnostic:c1WeeklySourceReadinessView(result.weeklySourceDiagnostic) };
     console.info('[c1-index]', JSON.stringify({ status: 'succeeded', sourceSessionDate: result.sourceSessionDate, observation: observationDiagnostic(result.observationReceipt), recovered: recoveredDiagnostic(result),weeklySource:body.weeklySource,weeklySourceDiagnostic:body.weeklySourceDiagnostic }));
+    if(membershipDiagnostic)console.info('[c1-fmp-membership]',JSON.stringify(membershipDiagnostic));
     if(Date.now()-startedAt<280000)await observeC1ScheduledReadiness({index:result,deadlineMs:Math.min(Date.now()+25000,startedAt+290000)});
     return res.status(200).json(body);
   } catch (error) {
