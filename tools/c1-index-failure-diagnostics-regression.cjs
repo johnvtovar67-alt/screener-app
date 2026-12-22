@@ -36,5 +36,16 @@ box.refreshIndexNotices=async()=>{};vm.createContext(box);vm.runInContext(fs.rea
  const receipt={contract:'c1-index-observation-receipt-v1',observationHash:'c'.repeat(64),sourceSessionDate:'2026-11-04',acceptedModelInput:false};
  assert.equal(box.recoveredDiagnostic({sourceSessionDate:'2026-11-04',observationReceipt:receipt,recovered:[{sessionDate:'2026-11-03',observationHash:'a'.repeat(64)}]}).length,1);
  assert.equal(box.recoveredDiagnostic({sourceSessionDate:'2026-11-04',recovered:[{sessionDate:'2026-11-04',observationHash:'PRIVATE_SENTINEL'}]}),undefined);
+ // A denied public notice feed is isolated from the FMP-backed daily model refresh.
+ box.refreshIndexNotices=async()=>{const error=Error('Publisher denied request');error.indexSourceKind='WIRE_ARCHIVE';error.indexSourceCode='HTTP_403';throw error;};
+ const priorLogCount=logs.length;
+ await box.run({method:'GET',headers:{authorization:'Bearer synthetic-secret'}},res);
+ assert.equal(res.code,200,'announcement collection failure cannot suppress the independently refreshed current model');
+ const newLogs=logs.slice(priorLogCount).join('\\n');
+ assert(newLogs.includes('"sourceKind":"WIRE_ARCHIVE","sourceCode":"HTTP_403"'));
+ assert(newLogs.includes('"status":"succeeded"'),'current membership/model refresh still completes');
+ const accountRoute=fs.readFileSync('pages/api/c1-account.js','utf8');
+ assert(!/refreshIndexNotices|readIndexNotices|c1IndexReconciliation/.test(accountRoute),
+  'protective/account-fill routes do not directly depend on the public announcement collector');
  console.log('PASS: scheduled failure logs retain typed complete-field comparison and bounded recovery state without arbitrary errors or private fields.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
