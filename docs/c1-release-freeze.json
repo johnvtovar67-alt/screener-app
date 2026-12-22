@@ -45,7 +45,7 @@
     "lib/c1AccountDifferences.js": "b70706ded902b52f8bbd4756c7e20cbf7efc76c8",
     "lib/c1AccountExecution.js": "2373220cffb59c059b8dcf05663dfb079312d5e4",
     "lib/c1AccountInput.js": "7ec337089a34aac95b9236f816ca01ef78c6ae0b",
-    "lib/c1AccountOpeningProvider.js": "02910332f8a0951e1480fcacff1c1261b6631fb1",
+    "lib/c1AccountOpeningProvider.js": "c553f0173f01e532709e65e541080b9e38dfa326",
     "lib/c1AccountPortfolio.js": "601567110bf78aa6f5f68b18840fcb787c1849ed",
     "lib/c1AccountReconciliation.js": "fc05613dbe81f860396a35672aa92b47d1d46b84",
     "lib/c1AccountSave.js": "889d54d4f538d0b5071bb3d99fc7fac9e74cd909",
@@ -527,5 +527,6 @@
   "indexManagementAuthorization20261221": "Owner explicitly authorized automatic evidence-driven index reconciliation, preserving sealed selections, financial rules and account records. See docs/operations/c1-index-management.md.",
   "indexSourceRecoveryAuthorization20261221": "Owner requests operational resilience and safe index evidence recovery. Use the separately published S&P DJI issuer archive when the S&P press endpoint denies access. Verify archive coverage, issuer identity, canonical URLs and tables, and independently reconcile live membership. No strategy, account or execution changes.",
   "operationalResilienceAuthorization20261221": "Owner requested a comprehensive operational resilience audit. Preserve GT10/Q5, financial records and all safeguards. Add bounded index collection diagnostics and separate read-only readiness, and bind reconciliations to original sealed selection and ownership evidence. See docs/operations/r6-operational-audit-20261221.md.",
-  "indexOpeningContinuityAuthorization20261221": "Owner operational audit authorizes focused index safety repair. Reject known failed collection at opening and reconcile current membership against both daily and immutable weekly source. No strategy, financial record or execution changes. Exact prior source inverse retained."
+  "indexOpeningContinuityAuthorization20261221": "Owner operational audit authorizes focused index safety repair. Reject known failed collection at opening and reconcile current membership against both daily and immutable weekly source. No strategy, financial record or execution changes. Exact prior source inverse retained.",
+  "r6OpeningDuplicateQuoteGuard20261221": "R6 operational audit work package 3 directs correction of confirmed operational defects while preserving the approved investment methodology and account safeguards. A duplicate quote row for a requested security was silently collapsed by last-write-wins Map behavior during opening collection. Reject duplicate requested quote identities in initial and expanded batches. Keep native opening prints separate from adjusted anchors, preserve stale-quote and price-basis checks, and add synthetic failure coverage. No ranking, sizing, account record, execution, or notification behavior changes."
 }
