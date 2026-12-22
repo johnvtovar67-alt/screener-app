@@ -47,7 +47,7 @@ function validator(f){
  assert(start>=0&&end>start,'The real opening-validation boundary must remain available');
  const context={...f.loader.load('lib/c1WeeklyDispatch.js'),...f.loader.load('lib/marketSession.js'),...f.loader.load('lib/c1QualifiedSelection.js'),Date};
  vm.createContext(context);
- vm.runInContext(source.slice(start,end).replace('export function ','function ')+';globalThis.validate=validateC1OpeningObservations;',context);
+ vm.runInContext(source.slice(start,end).replace(/export function /g,'function ')+';globalThis.validate=validateC1OpeningObservations;',context);
  return context.validate;
 }
 function collector(f,{missing=false,stale=false,currentRisk}={}){
