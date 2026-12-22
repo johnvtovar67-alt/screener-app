@@ -78,7 +78,7 @@ async function run(){
   const end=discovery.indexOf('\\nasync function readDurableSnapshotDiagnosticTask()',start);
   assert(start>=0&&end>start,'Discovery quote function seams');
   const functionSource=discovery.slice(start,end);
-  assert(/fetchDiscoveryQuotes\\(key,\\s*new Set\\(coarseRows\\.map\\(\\(row\\) => row\\.symbol\\)\\)\\)/.test(discovery),'Discovery retains only the required coarse-universe quote rows');
+  assert(discovery.includes('fetchDiscoveryQuotes(key, new Set(coarseRows.map((row) => row.symbol)))'),'Discovery retains only the required coarse-universe quote rows');
   const exchanges=['NASDAQ','NYSE','AMEX'],requested=new Set(['NQ-KEEP','NY-KEEP','AM-KEEP']);
   const expected=new Map(),payloads=[],calls=[];
   for(const [i,exchange] of exchanges.entries()){
@@ -86,7 +86,7 @@ async function run(){
    payloads.push(Array.from({length:5000},(_,n)=>({symbol:`NOISE-${exchange}-${n}`,price:n,description:'x'.repeat(96)})).concat(keep));
   }
   let index=0;
-  const sandbox={module:{exports:{}},URLSearchParams,DISCOVERY_EXCHANGES:exchanges,
+  const sandbox={module:{exports:{}},URL,URLSearchParams,DISCOVERY_EXCHANGES:exchanges,
    assertTop5Active(){},normalizeSymbol(value){return String(value||'').trim().toUpperCase();},
    asArray(value){return Array.isArray(value)?value:[];},isTop5Deadline(){return false;},
    async fetchJson(url){
