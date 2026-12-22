@@ -29,6 +29,6 @@ for(const [file,patch]of Object.entries(fixture.files)){
   'The composed restoration chain rejects unknown producer source');
 }
 assert.equal(inverse.blob(require('./c1-screen-production-extraction.cjs').readLegacyTop5Source()),
- 'a882b44c0e009828068ada3efb3af97fdf45e3d4',
- 'The complete earlier route retains its independent source oracle after exact follow-up reversal');
+ '62d4e1b98de515ee417262dc76863667c574d4eb',
+ 'The complete earlier route retains its independent source oracle after exact follow-up reversal and bounded response repair');
 console.log('PASS: exact accepted-timing producer inverse, immutable prior repair fixture, complete route source oracle, idempotence and unknown-source rejection.');
