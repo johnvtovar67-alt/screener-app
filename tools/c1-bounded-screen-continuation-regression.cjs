@@ -12,7 +12,7 @@ const { continueC1ReadOnlyScan } = createResearchModuleLoader(process.cwd()).loa
 const bytes = readFileSync('tools/fixtures/c1-bounded-screen-continuation-source-seams.json');
 const inverse = JSON.parse(bytes);
 assert.equal(inverse.baselineCommit, '6619d897aa9145b855775718df1d5dbfed7e48ae');
-assert.equal(createHash('sha256').update(bytes).digest('hex'), '0f263393a25000323288ba040269c8722e3cd6c1921b647367f5c7e06817accc');
+assert.equal(createHash('sha256').update(bytes).digest('hex'), 'd6ddcd7e1ae9d99baaa2c8dc17330faa0487a2edc5efd5277a9c3223685c57db');
 for (const [file, patch] of Object.entries(inverse.files)) {
   const current = require('./c1-r6-refresh-recovery-seams.cjs').restore(file,readFileSync(file, 'utf8'));
   const original = restore(file, current);
