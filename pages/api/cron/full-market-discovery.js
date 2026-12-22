@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { refreshFullMarketDiscovery } from "../../../lib/fullMarketDiscovery";
+import { collectC1FmpMembershipDiagnostic } from "../../../lib/c1FmpMembershipDiagnostic";
 import { refreshAllFmpFundamentalsBulk } from "../../../lib/fmpFundamentals";
 
 export const config = { maxDuration: 240 };
@@ -25,6 +26,20 @@ export default async function handler(req, res) {
   if (!authorized(req))
     return res.status(401).json({ error: "Unauthorized" });
   try {
+    let membershipDiagnostic = null;
+    try {
+      membershipDiagnostic = await collectC1FmpMembershipDiagnostic({ now: new Date() });
+    } catch {
+      membershipDiagnostic = {
+        contract: "c1-fmp-membership-diagnostic-v1",
+        status: "unavailable",
+        source: "FMP",
+        failureCode: "DIAGNOSTIC_UNAVAILABLE",
+        executable: false,
+      };
+    }
+    if (membershipDiagnostic)
+      console.info("[c1-fmp-membership]", JSON.stringify(membershipDiagnostic));
     const snapshot = await refreshFullMarketDiscovery();
     let fundamentals = null;
     try {
