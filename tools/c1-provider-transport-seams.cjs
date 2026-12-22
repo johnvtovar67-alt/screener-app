@@ -220,6 +220,13 @@ const changes={
 function restoreProviderTransport(file,source){
  source=require('./c1-saved-weekly-sale-inverse.cjs').restoreHistoryRetry(file,source);
  if(file==='lib/fmpFundamentals.js'){
+  // Reverse the scoped bulk-row memory compaction before checking the older
+  // provider-boundary inversion. The inverse stays exact and pinned to its
+  // original fixture while the live module carries the newer optimization.
+  const bulkStart=source.indexOf('export async function refreshAllFmpFundamentalsBulk('),bulkEnd=source.indexOf('export function mergeFundamentals(',bulkStart);
+  assert(bulkStart>=0&&bulkEnd>bulkStart,'Bulk compaction inverse source seams');
+  source=source.slice(0,bulkStart)+require('node:fs').readFileSync('tools/fixtures/fmp-bulk-refresh-before-memory-compaction.js','utf8')+source.slice(bulkEnd);
+  source=source.replace("    const data=parseFmpBulkRows(await response.text()),rows=asArray(data).filter(row=>row&&typeof row==='object'&&normalizeSymbol(row.symbol));\n    // Filtering produces the caller-owned compact array. Release the parser's\n    // original array before the caller begins its next rate-spaced request.\n    if(Array.isArray(data))data.length=0;","    const data=parseFmpBulkRows(await response.text()),rows=asArray(data).filter(row=>row&&typeof row==='object'&&normalizeSymbol(row.symbol));");
   source=source.replace("  const growthPartitions = [];\n  for (const {year, period} of quarters) {\n    // FMP bulk endpoints require ten seconds between requests.\n    await new Promise(resolve => setTimeout(resolve, 10100));\n    growthPartitions.push(await fetchBulkJson(`https://financialmodelingprep.com/stable/income-statement-growth-bulk?year=${year}&period=${period}&apikey=${key}`));\n  }","  const growthPartitions=await mapLimited(quarters,2,({year,period})=>fetchBulkJson(`https://financialmodelingprep.com/stable/income-statement-growth-bulk?year=${year}&period=${period}&apikey=${key}`));");
   source=source.replace("import {parseFmpBulkRows} from './fmpBulkRows';\n",'')
    .replace('parseFmpBulkRows(await response.text())','await readFmpJsonResponse(response)')
