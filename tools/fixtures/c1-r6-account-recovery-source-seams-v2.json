@@ -183,15 +183,11 @@
         },
         {
           "before": "",
-          "after": "    const membershipDiagnostic = result.status === 'advanced'\n      ? await collectC1FmpMembershipDiagnostic({ now: new Date() }) : null;\n"
+          "after": "    let membershipDiagnostic = null;\n    if (result.status === 'advanced' && typeof collectC1FmpMembershipDiagnostic === 'function') {\n      try {\n        membershipDiagnostic = await collectC1FmpMembershipDiagnostic({ now: new Date() });\n      } catch {\n        // Subscription diagnostics are observational and must never fail index collection.\n        membershipDiagnostic = {\n          contract: 'c1-fmp-membership-diagnostic-v1',\n          status: 'unavailable',\n          source: 'FMP',\n          failureCode: 'DIAGNOSTIC_UNAVAILABLE',\n          executable: false\n        };\n      }\n    }\n"
         },
         {
           "before": "",
           "after": "    if(membershipDiagnostic)console.info('[c1-fmp-membership]',JSON.stringify(membershipDiagnostic));\n"
-        },
-        {
-          "before": "    const membershipDiagnostic = result.status === 'advanced'\n      ? await collectC1FmpMembershipDiagnostic({ now: new Date() }) : null;\n",
-          "after": "    let membershipDiagnostic = null;\n    if (result.status === 'advanced' && typeof collectC1FmpMembershipDiagnostic === 'function') {\n      try {\n        membershipDiagnostic = await collectC1FmpMembershipDiagnostic({ now: new Date() });\n      } catch {\n        // Subscription diagnostics are observational and must never fail index collection.\n        membershipDiagnostic = {\n          contract: 'c1-fmp-membership-diagnostic-v1',\n          status: 'unavailable',\n          source: 'FMP',\n          failureCode: 'DIAGNOSTIC_UNAVAILABLE',\n          executable: false\n        };\n      }\n    }\n"
         }
       ],
       "authorizedBlob": "62e6e22e2e4a68d71d39c4f5ee2eafbe9e1137a6"
