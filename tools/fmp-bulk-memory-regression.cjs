@@ -75,7 +75,7 @@ async function run(){
  async function verifyDiscoveryQuoteRetention(){
   const discovery=fs.readFileSync('lib/fullMarketDiscovery.js','utf8');
   const start=discovery.indexOf('async function fetchDiscoveryQuotesDiagnosticTask(');
-  const end=discovery.indexOf('\\nasync function readDurableSnapshotDiagnosticTask()',start);
+  const end=discovery.indexOf('async function readDurableSnapshotDiagnosticTask()',start);
   assert(start>=0&&end>start,'Discovery quote function seams');
   const functionSource=discovery.slice(start,end);
   assert(discovery.includes('fetchDiscoveryQuotes(key, new Set(coarseRows.map((row) => row.symbol)))'),'Discovery retains only the required coarse-universe quote rows');
@@ -94,7 +94,7 @@ async function run(){
     assert.equal(exchange,exchanges[index],'Provider calls preserve every exchange');
     calls.push(exchange);return payloads[index++];
    }};
-  vm.runInNewContext(functionSource+'\\nmodule.exports=fetchDiscoveryQuotesDiagnosticTask;',sandbox,{filename:'synthetic-full-market-discovery.js'});
+  vm.runInNewContext(functionSource+String.fromCharCode(10)+'module.exports=fetchDiscoveryQuotesDiagnosticTask;',sandbox,{filename:'synthetic-full-market-discovery.js'});
   const retained=await sandbox.module.exports.fetchDiscoveryQuotesDiagnosticTask('synthetic-only',requested);
   assert.deepEqual(calls,exchanges,'NASDAQ, NYSE and AMEX are all refreshed');
   assert.deepEqual(retained.map(row=>row.symbol).sort(),[...requested].sort(),'Only required coarse-universe quotes remain live');
