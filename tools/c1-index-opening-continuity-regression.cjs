@@ -64,6 +64,8 @@ const records=new Map(),store={async read(k){return records.get(k)||null},async 
  await assert.rejects(readIndexNotices({now,store:partial,path}),/health unavailable/);
  const down={...store,async read(){throw Error('storage unavailable');}};
  await assert.rejects(readIndexNotices({now:new Date('2026-12-21T15:00:00Z'),store:down,path}),/health unavailable/);
+ const wrongHead={...store,async read(k){const r=await store.read(k);return k.endsWith('head.json')&&r?{...r,record:{...r.record,observedAt:'2026-12-21T14:59:59.000Z'}}:r;}};
+ await assert.rejects(readIndexNotices({now,store:wrongHead,path}),/identity invalid/);
  const headDown={...store,async read(k){if(k.endsWith('head.json'))throw Error('head unavailable');return store.read(k);}};
  await assert.rejects(readIndexNotices({now,store:headDown,path}),/head unavailable/);
  for(const record of [null,{contract:'wrong',at:now.toISOString(),status:'success'},
