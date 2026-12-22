@@ -150,8 +150,21 @@ export default async function handler(req, res) {
       stage = next;
       console.info('[c1-index]', JSON.stringify({ status: 'running', stage }));
     } });
-    const membershipDiagnostic = result.status === 'advanced'
-      ? await collectC1FmpMembershipDiagnostic({ now: new Date() }) : null;
+    let membershipDiagnostic = null;
+    if (result.status === 'advanced' && typeof collectC1FmpMembershipDiagnostic === 'function') {
+      try {
+        membershipDiagnostic = await collectC1FmpMembershipDiagnostic({ now: new Date() });
+      } catch {
+        // Subscription diagnostics are observational and must never fail index collection.
+        membershipDiagnostic = {
+          contract: 'c1-fmp-membership-diagnostic-v1',
+          status: 'unavailable',
+          source: 'FMP',
+          failureCode: 'DIAGNOSTIC_UNAVAILABLE',
+          executable: false
+        };
+      }
+    }
     await indexNotices;
     stage = 'response';
     const body = { status: result.status, universe: result.universe,
