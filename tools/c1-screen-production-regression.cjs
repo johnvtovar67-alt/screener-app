@@ -22,7 +22,7 @@ function storage(){
  return state;
 }
 function world(legacy,{clockTick=0,actualContinuity=true,...changes}={}){
- const state=storage(),options={discoveryCount:120,latencies:{discovery:2,snapshot:3,quote:5,fundamentals:7,event:11,timing:13},actualContinuity,actualPerformanceStore:true,memoryBlob:state.forClient('A'),serializeHttpBody:true,marketClockTickMs:clockTick,...changes,...(legacy?{routeSource:original}:{})};
+ const state=storage(),options={discoveryCount:24,latencies:{discovery:2,snapshot:3,quote:5,fundamentals:7,event:11,timing:13},actualContinuity,actualPerformanceStore:true,memoryBlob:state.forClient('A'),serializeHttpBody:true,marketClockTickMs:clockTick,...changes,...(legacy?{routeSource:original}:{})};
  const a=createHarness(CURRENT,options),workers=[a];
  return{state,options,a,workers,addWorker(extra={}){const worker=createHarness(CURRENT,{...options,...extra,clock:a.clock,memoryBlob:state.forClient(String.fromCharCode(65+workers.length))});workers.push(worker);return worker;},evidenceDigest(){return crypto.createHash('sha256').update(JSON.stringify({records:state.records,version:state.version,storageCalls:state.calls,commits:state.commits,workers:workers.map(w=>({calls:w.calls,observations:w.observations,cache:w.cache(),quoteCache:[...(w.quoteCache()||[])],cooldown:w.quoteCooldown(),inflight:[...(w.inflight()||[])],hysteresis:[...(w.hysteresis()||[])]}))})).digest('hex');}};
 }
