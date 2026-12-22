@@ -32,7 +32,7 @@ for (const script of scripts) {
   } finally {
     fs.closeSync(logFd);
   }
-  if (child?.error) fs.appendFileSync(logPath, child.error.stack + '\\n');
+  if (child?.error) fs.appendFileSync(logPath, child.error.stack + String.fromCharCode(10));
   const result = { script, passed: child?.status === 0 && !child?.error,
     exitCode: child?.status ?? null, signal: child?.signal ?? null, durationMs: Date.now() - started };
   results.push(result);
@@ -48,7 +48,7 @@ for (const script of scripts) {
     } finally {
       fs.closeSync(failureFd);
     }
-    if (child?.signal) process.stderr.write(`\\nChild terminated by ${child.signal}.\\n`);
+    if (child?.signal) process.stderr.write(String.fromCharCode(10) + `Child terminated by ${child.signal}.` + String.fromCharCode(10));
   }
 }
 
