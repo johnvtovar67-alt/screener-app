@@ -43,7 +43,7 @@ async function concurrent(legacy,settings={}){
  assert.equal(w.workers.length,2);assert.equal(w.a.calls.filter(c=>c.phase==='discovery').length,1);assert.equal(b.calls.filter(c=>c.phase==='discovery').length,2);
  w.a.clock.advance(31000);
  const recovery=await w.a.clock.settle(w.a.request(q));
- return{responses:response.map(noIdentity),recovery:noIdentity(recovery),...w.evidence()};
+ return{responses:response.map(noIdentity),recovery:noIdentity(recovery),evidenceDigest:w.evidenceDigest()};
 }
 async function recover(legacy,kind){
  const changes={},w=world(legacy,{...changes,actualContinuity:false}),responses=[];
