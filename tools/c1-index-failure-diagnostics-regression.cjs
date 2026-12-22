@@ -47,5 +47,19 @@ box.refreshIndexNotices=async()=>{};box.collectC1FmpMembershipDiagnostic=async()
  const accountRoute=fs.readFileSync('pages/api/c1-account.js','utf8');
  assert(!/refreshIndexNotices|readIndexNotices|c1IndexReconciliation/.test(accountRoute),
   'protective/account-fill routes do not directly depend on the public announcement collector');
+ // A failing read-only FMP subscription probe cannot turn a successful membership refresh into an index outage.
+ box.refreshIndexNotices=async()=>{};
+ box.refreshC1Index=async()=>({status:'advanced',sourceSessionDate:'2026-11-05',decisionSnapshot:{decisionId:'diagnostic-only'}});
+ box.collectC1FmpMembershipDiagnostic=async()=>{throw Error('PRIVATE_FMP_PROBE_FAILURE');};
+ const diagnosticLogStart=logs.length;
+ await box.run({method:'GET',headers:{authorization:'Bearer synthetic-secret'}},res);
+ assert.equal(res.code,200,'read-only provider diagnostics cannot suppress an otherwise successful index collection');
+ const diagnosticLogs=logs.slice(diagnosticLogStart).join('\\n');
+ assert(!diagnosticLogs.includes('PRIVATE_FMP_PROBE_FAILURE'));
+ const fmpLine=logs.slice(diagnosticLogStart).find(entry=>entry.startsWith('[c1-fmp-membership] '));
+ assert(fmpLine);
+ const fmpReceipt=JSON.parse(fmpLine.slice('[c1-fmp-membership] '.length));
+ assert.equal(fmpReceipt.status,'unavailable');assert.equal(fmpReceipt.failureCode,'DIAGNOSTIC_UNAVAILABLE');
+ assert.equal(fmpReceipt.executable,false);
  console.log('PASS: scheduled failure logs retain typed complete-field comparison and bounded recovery state without arbitrary errors or private fields.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
