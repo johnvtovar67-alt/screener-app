@@ -236,6 +236,32 @@ function createHarness(route = CURRENT, options = {}) {
     classify: rows => clone(classification.classifyC1StockScreen({ snapshot: screenSnapshot, rows, current: true })) };
 }
 
+function createPerformanceHarness(route = CURRENT, options = {}) {
+  return createHarness(route, { discoveryCount: 120, ...options });
+}
+
+async function verify500RowTransport() {
+  const harness = createHarness(CURRENT, { discoveryCount: 500 });
+  const full = await harness.clock.settle(harness.request({ compact: '0' }));
+  assertHealthy(full);
+  assert.equal(full.body.meta.universeSize, 500, 'Explicit full mode preserves all 500 synthetic market rows');
+  assert.equal(full.body.stocks.length, 500, 'Full response keeps every row at production-sized fixture scale');
+  const bounded = await harness.clock.settle(harness.request());
+  assert.equal(bounded.code, 200);
+  assert.equal(bounded.body.meta.universeSize, 500);
+  const prioritySymbols = new Set(full.body.stocks.filter(row =>
+    row?.productionPolicy?.selected === true || row?.productionPolicy?.pilot === true ||
+    ['Buy', 'Strong Buy'].includes(row?.finalDecision?.action) ||
+    ['Buy', 'Strong Buy'].includes(row?.signalChange?.from)
+  ).map(row => normalizedSymbol(row?.symbol)).filter(Boolean));
+  assert.equal(bounded.body.stocks.length, Math.min(500, Math.max(80, prioritySymbols.size)));
+  const fullBySymbol = new Map(full.body.stocks.map(row => [normalizedSymbol(row.symbol), row]));
+  for (const row of bounded.body.stocks)
+    assert.deepEqual(row, fullBySymbol.get(normalizedSymbol(row.symbol)), '500-row compaction preserves complete rows and decisions');
+  assert([...prioritySymbols].every(symbol => bounded.body.stocks.some(row => normalizedSymbol(row.symbol) === symbol)),
+    'Every selected, pilot or Buy/Strong Buy row survives 500-row compaction');
+}
+
 function assertHealthy(response) {
   assert.equal(response.code, 200, JSON.stringify(response.body));
   assert.equal(response.headers['Cache-Control'], 'no-store, max-age=0');
@@ -257,11 +283,11 @@ async function main() {
   const baselineSource = fs.readFileSync(BASELINE);
   assert.equal(createHash('sha1').update(Buffer.from('blob ' + baselineSource.length + '\0')).update(baselineSource).digest('hex'),
     provenance.gitBlobHash, 'The production route oracle must remain an exact unmodified Git blob');
-  const baseline = createHarness(BASELINE), current = createHarness();
+  const baseline = createPerformanceHarness(BASELINE), current = createPerformanceHarness();
   const oldFull = await baseline.clock.settle(baseline.request({ compact: '0' }));
   const newFull = await current.clock.settle(current.request({ compact: '0' }));
   assertHealthy(oldFull); assertHealthy(newFull); decisionParity(newFull, oldFull);
-  const boundedHarness = createHarness(CURRENT);
+  const boundedHarness = createPerformanceHarness(CURRENT);
   const boundedDefault = await boundedHarness.clock.settle(boundedHarness.request());
   assertHealthy(boundedDefault);
   const prioritySymbols = new Set(newFull.body.stocks.filter(row =>
@@ -283,12 +309,12 @@ async function main() {
   const timing=current.logs.find(row=>row[0]==='TOP5_TIMING'&&JSON.parse(row[1]).event==='request');
   assert.equal(diagnostic.request,JSON.parse(timing[1]).request,'Operational status shares existing request timing identity');
   assert(!/offline-fixture-key|X000|price|symbols/.test(diagnostics[0][1]));
-  const brokenObserver=createHarness(CURRENT,{observerFailure:true});
+  const brokenObserver=createPerformanceHarness(CURRENT,{observerFailure:true});
   const observedDespiteFailure=await brokenObserver.clock.settle(brokenObserver.request());
   assertHealthy(observedDespiteFailure);decisionParity(observedDespiteFailure,oldFull);
   assert.deepEqual(brokenObserver.calls.map(row=>row.phase),baseline.calls.map(row=>row.phase),'Observer failures add no provider or storage calls');
   const privateMarker='PRIVATE_UPSTREAM_URL_APIKEY_DO_NOT_EXPOSE';
-  const failedRequest=createHarness(CURRENT,{queryError:'https://provider.invalid?apikey='+privateMarker});
+  const failedRequest=createPerformanceHarness(CURRENT,{queryError:'https://provider.invalid?apikey='+privateMarker});
   const publicFailure=await failedRequest.clock.settle(failedRequest.request());
   assert.equal(publicFailure.code,503);assert.equal(publicFailure.body.retryable,true);
   assert.equal(publicFailure.body.error,'Trade screen temporarily unavailable.');
@@ -317,7 +343,7 @@ async function main() {
   // A faster task graph must retain the same results when earlier gates prune
   // candidates, rather than passing only the all-clear provider fixture.
   const guardedOptions = { blockedEvents: ['X000'], lowLiquidity: ['X001'], quoteOverrides: { X002: { price: 104 } } };
-  const guardedOld = createHarness(BASELINE, guardedOptions), guardedCurrent = createHarness(CURRENT, guardedOptions);
+  const guardedOld = createPerformanceHarness(BASELINE, guardedOptions), guardedCurrent = createPerformanceHarness(CURRENT, guardedOptions);
   const guardedOldResponse = await guardedOld.clock.settle(guardedOld.request(compactQuery));
   const guardedResponse = await guardedCurrent.clock.settle(guardedCurrent.request(compactQuery));
   decisionParity(guardedResponse, guardedOldResponse);
@@ -332,7 +358,7 @@ async function main() {
   const priorities = current.calls.filter(row => row.phase === 'fundamentals').map(row => row.symbols);
   assert.deepEqual(priorities[1], [...priorities[0].slice(24), ...priorities[0].slice(0, 24)], 'Manual pass retains the existing fundamental rotation');
 
-  const incomplete = createHarness(CURRENT, { missingQuotes: ['SPY', 'QQQ'] });
+  const incomplete = createPerformanceHarness(CURRENT, { missingQuotes: ['SPY', 'QQQ'] });
   const paused = await incomplete.clock.settle(incomplete.request({ compact: '1', screenSymbols }));
   assert.equal(paused.code, 200); assert.equal(paused.body.meta.quoteCoverageAdequate, false);
   assert.ok(paused.body.stocks.every(row => !['Buy', 'Strong Buy'].includes(row.finalDecision?.action)), 'Incomplete benchmark verification cannot authorize a purchase');
@@ -341,9 +367,9 @@ async function main() {
   // Hold market time fixed while monotonic timers vary. Real quote-age and
   // continuity timestamp fields otherwise change solely because one route is
   // faster; keeping both clocks explicit allows complete stock-object parity.
-  const oldSlow = createHarness(BASELINE, { latencies: slowLatencies, freezeMarketClock: true });
+  const oldSlow = createPerformanceHarness(BASELINE, { latencies: slowLatencies, freezeMarketClock: true });
   const oldSlowResponse = await oldSlow.clock.settle(oldSlow.request({ compact: '1', screenSymbols }));
-  const newSlow = createHarness(CURRENT, { latencies: slowLatencies, freezeMarketClock: true });
+  const newSlow = createPerformanceHarness(CURRENT, { latencies: slowLatencies, freezeMarketClock: true });
   const newSlowResponse = await newSlow.clock.settle(newSlow.request({ compact: '1', screenSymbols }));
   console.log('TOP5 LATENCY FIXTURE:', JSON.stringify({ productionBaselineMs: oldSlowResponse.elapsedMs,
     currentMs: newSlowResponse.elapsedMs, universeSize: oldSlowResponse.body.meta.universeSize,
@@ -354,7 +380,7 @@ async function main() {
 
   if (!process.argv.includes('--diagnostic-only')) {
     assert.ok(newSlowResponse.elapsedMs < 55000, 'Realistic cold compact load needs platform deadline headroom');
-    const concurrent = createHarness(CURRENT, { latencies: { discovery: 300, quote: 100, fundamentals: 500, event: 200, timing: 500 } });
+    const concurrent = createPerformanceHarness(CURRENT, { latencies: { discovery: 300, quote: 100, fundamentals: 500, event: 200, timing: 500 } });
     const responses = await concurrent.clock.settle(Promise.all([
       concurrent.request({ verificationPass: '1', compact: '1', screenSymbols }),
       concurrent.request({ verificationPass: '1', compact: '1', screenSymbols }),
@@ -364,7 +390,7 @@ async function main() {
     for (const phase of ['discovery', 'snapshot', 'fundamentals', 'continuity', 'event', 'timing', 'ledger']) {
       assert.equal(concurrent.calls.filter(row => row.phase === phase).length, 1, 'Concurrent same-pass reloads share ' + phase);
     }
-    const stalled = createHarness(CURRENT, { latencies: { fundamentals: 120000 } });
+    const stalled = createPerformanceHarness(CURRENT, { latencies: { fundamentals: 120000 } });
     const failure = await stalled.clock.settle(stalled.request({ compact: '1', screenSymbols }));
     assert.equal(failure.code, 503, 'An unfinished build returns a clean API failure');
     assert.equal(failure.body.retryable, true); assert.equal(failure.body.code, 'TOP5_TIMEOUT');
@@ -380,7 +406,7 @@ async function main() {
     assertHealthy(recovered);
     assert.equal(stalled.calls.filter(row => row.phase === 'fundamentals').length, 2, 'A timed-out build cannot masquerade as a successful cached result');
 
-    const prior = createHarness();
+    const prior = createPerformanceHarness();
     const verified = await prior.clock.settle(prior.request(compactQuery)); assertHealthy(verified);
     const priorRows = clone(prior.cache().rows), priorBuiltAt = prior.cache().ts;
     prior.latencies.fundamentals = 120000;
@@ -400,7 +426,7 @@ async function main() {
     // An independently timed waiter must leave a shared producer owned by
     // another request intact. Use a real successfully built snapshot as the
     // shared result, and inject only the promise's completion latency.
-    const waiter = createHarness();
+    const waiter = createPerformanceHarness();
     await waiter.clock.settle(waiter.request(compactQuery));
     const producerSnapshot = waiter.cache();
     const producer = waiter.clock.wait(80000).then(() => producerSnapshot);
@@ -421,7 +447,7 @@ async function main() {
     // must never make them appear newly verified under the new session key.
     const beforeClose = Date.parse('2026-10-09T19:59:55Z');
     const primeRollover = async options => {
-      const harness = createHarness(CURRENT, { ...options, quoteTimestamp: beforeClose / 1000 });
+      const harness = createPerformanceHarness(CURRENT, { ...options, quoteTimestamp: beforeClose / 1000 });
       harness.clock.advance(beforeClose - EPOCH);
       const response = await harness.clock.settle(harness.request(compactQuery)); assertHealthy(response);
       assert.equal(harness.cache().requiredSessionDate, '2026-10-08');
@@ -454,14 +480,14 @@ async function main() {
     }
     assert.equal(failedRollover.calls.filter(row => row.phase === 'fundamentals').length, 3, 'A failed rollover retries verification rather than hitting a falsely fresh cache');
 
-    const lateSingle = createHarness(CURRENT, { batchStatus: 403, singleJsonLatency: 56000 });
+    const lateSingle = createPerformanceHarness(CURRENT, { batchStatus: 403, singleJsonLatency: 56000 });
     const singleFailure = await lateSingle.clock.settle(lateSingle.request(compactQuery));
     assert.equal(singleFailure.code, 503); assert.equal(singleFailure.body.code, 'TOP5_TIMEOUT');
     await lateSingle.clock.settle(lateSingle.clock.wait(75000));
     assert.equal(lateSingle.quoteCache().size, 0, 'Late emergency single-quote JSON cannot populate verified quote cache');
     assert.equal(lateSingle.calls.filter(row => row.phase === 'quote' && row.symbols.length === 1).length, 2, 'An expired single fallback cannot start the remaining six symbols');
 
-    const lateThrottle = createHarness(CURRENT, { batchStatus: 429, batchTextLatency: 56000 });
+    const lateThrottle = createPerformanceHarness(CURRENT, { batchStatus: 429, batchTextLatency: 56000 });
     const throttleFailure = await lateThrottle.clock.settle(lateThrottle.request(compactQuery));
     assert.equal(throttleFailure.code, 503); assert.equal(throttleFailure.body.code, 'TOP5_TIMEOUT');
     await lateThrottle.clock.settle(lateThrottle.clock.wait(75000));
@@ -469,6 +495,7 @@ async function main() {
     assert.equal(lateThrottle.quoteCache().size, 0);
     assert.equal(lateThrottle.calls.filter(row => row.phase === 'quote').length, 4, 'A late throttling body cannot dispatch retry or single fallback work');
   }
+  await verify500RowTransport();
   console.log('PASS: actual top5 route preserves full/compact ranked decisions, screen classifications, manual priority rotation, caching and fail-closed benchmark coverage with mocked I/O.');
 }
 
