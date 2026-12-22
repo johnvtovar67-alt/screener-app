@@ -72,6 +72,36 @@ async function run(){
  assert.deepEqual(currentAll.receipt,priorAll.receipt,'All-symbol receipt parity');
  assert.deepEqual(currentAll.written,priorAll.written,'All-symbol cache parity');
  assert.equal(currentAll.receipt.symbolsEvaluated,1203);
+ async function verifyDiscoveryQuoteRetention(){
+  const discovery=fs.readFileSync('lib/fullMarketDiscovery.js','utf8');
+  const start=discovery.indexOf('async function fetchDiscoveryQuotesDiagnosticTask(');
+  const end=discovery.indexOf('async function readDurableSnapshotDiagnosticTask()',start);
+  assert(start>=0&&end>start,'Discovery quote function seams');
+  const functionSource=discovery.slice(start,end);
+  assert(discovery.includes('fetchDiscoveryQuotes(key, new Set(coarseRows.map((row) => row.symbol)))'),'Discovery retains only the required coarse-universe quote rows');
+  const exchanges=['NASDAQ','NYSE','AMEX'],requested=new Set(['NQ-KEEP','NY-KEEP','AM-KEEP']);
+  const expected=new Map(),payloads=[],calls=[];
+  for(const [i,exchange] of exchanges.entries()){
+   const symbol=[...requested][i],keep={symbol,price:i+100};expected.set(exchange,keep);
+   payloads.push(Array.from({length:5000},(_,n)=>({symbol:`NOISE-${exchange}-${n}`,price:n,description:'x'.repeat(96)})).concat(keep));
+  }
+  let index=0;
+  const sandbox={module:{exports:{}},URL,URLSearchParams,DISCOVERY_EXCHANGES:exchanges,
+   assertTop5Active(){},normalizeSymbol(value){return String(value||'').trim().toUpperCase();},
+   asArray(value){return Array.isArray(value)?value:[];},isTop5Deadline(){return false;},
+   async fetchJson(url){
+    const exchange=new URL(url).searchParams.get('exchange');
+    assert.equal(exchange,exchanges[index],'Provider calls preserve every exchange');
+    calls.push(exchange);return payloads[index++];
+   }};
+  vm.runInNewContext(functionSource+String.fromCharCode(10)+'module.exports=fetchDiscoveryQuotesDiagnosticTask;',sandbox,{filename:'synthetic-full-market-discovery.js'});
+  const retained=await sandbox.module.exports('synthetic-only',requested);
+  assert.deepEqual(calls,exchanges,'NASDAQ, NYSE and AMEX are all refreshed');
+  assert.deepEqual(Array.from(retained,row=>row.symbol).sort(),[...requested].sort(),'Only required coarse-universe quotes remain live');
+  for(const [exchange,row] of expected)assert(retained.includes(row),`The exact required quote for ${exchange} survives raw-array release`);
+  assert(payloads.every(rows=>rows.length===0),'Every raw exchange-wide response array is cleared before return');
+ }
+ await verifyDiscoveryQuoteRetention();
  console.log(`FMP BULK COMPACTION PASS: requested/all-symbol output parity; 6 calls and coverage retained; synthetic live parsed rows at request 2 ${priorRequested.liveAtNextFetch[1]??'unmeasured'} -> ${currentRequested.liveAtNextFetch[1]??'unmeasured'}.`);
 }
 if(!global.gc){

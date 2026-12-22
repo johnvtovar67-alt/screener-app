@@ -19,6 +19,22 @@ const controlledTimeout=buildTop5UnavailableResponse(true);
 assert.equal(controlledTimeout.code,'TOP5_TIMEOUT');
 assert.equal(controlledTimeout.detail,'Broad screen update timed out. Existing portfolio analysis remains available; new capital is paused until refresh succeeds.');
 assert(!JSON.stringify([controlledFailure,controlledTimeout]).includes('PRIVATE_'));
+const routeSource=fs.readFileSync('pages/api/top5.js','utf8');
+const routeStart=routeSource.indexOf('function screenResponse('),routeEnd=routeSource.indexOf('\n}\n\nexport default',routeStart);
+assert.ok(routeStart>=0&&routeEnd>routeStart,'production response adapter remains testable');
+const screenRoute=routeSource.slice(routeStart,routeEnd+2);
+const screenView=createResearchModuleLoader(process.cwd()).load('lib/c1ScreenSnapshotView.js');
+const screenBox={...screenView,readC1ScreenSnapshot:production=>({stocks:production.clientRows||production.rows})};
+vm.createContext(screenBox);vm.runInContext(screenRoute+';this.screenResponse=screenResponse;',screenBox);
+const broadRows=Array.from({length:120},(_,i)=>({symbol:'R'+String(i).padStart(3,'0'),compositeScore:i,
+ finalDecision:{action:i===119?'Buy':'Watch'},productionPolicy:{selected:i===118,pilot:i===117}}));
+const production={rows:broadRows,clientRows:broadRows,themeKey:'opportunities'};
+assert.equal(screenBox.screenResponse(production,{},null).stocks.length,80,'bare broad GET is compact by default');
+for(const symbol of ['R119','R118','R117'])
+ assert.ok(screenBox.screenResponse(production,{},null).stocks.some(row=>row.symbol===symbol),symbol+' remains in the bounded response');
+assert.equal(screenBox.screenResponse(production,{compact:'0'},null).stocks.length,120,'explicit compact=0 preserves the full response');
+assert.equal(screenBox.screenResponse(production,{screenSymbols:'R119'},null).stocks.length,120,'account-bound screen-symbol requests preserve full response coverage');
+assert.equal(screenBox.screenResponse({...production,themeKey:'ai_compute'},{theme:'ai_compute'},null).stocks.length,120,'non-broad themes keep their prior response contract');
 function fetchBoundary(responses,initialCache=[]){
  const storage=new Map(initialCache),writes=[],notices=[],requests=[];
  const window={location:{href:'https://screener-app-cq5t.vercel.app/',origin:'https://screener-app-cq5t.vercel.app'},

@@ -93,7 +93,7 @@
     "lib/fmpQuotes.js": "4a435966640c03ecf7068440380aaead13e91077",
     "lib/fmpSymbols.js": "e8dcbfe6ee4450cf3c18f1197a75286a82bb3c39",
     "lib/fmpResearchBacktest.js": "d1dd96b73640c911d64aa4b9bc4eedb127e6458b",
-    "lib/fullMarketDiscovery.js": "a55dbf86551fcd65e3a10cbc866e436b6299bbaa",
+    "lib/fullMarketDiscovery.js": "9a7e4254df64dccc1002cc8b5db5902a90eecc75",
     "lib/historicalSignalEvaluator.js": "c0aa638b88e5259c8ba779622b0b82b7841af039",
     "lib/marketCycleUniverse.js": "acb812cd0f07f32b4073994fda7539a5d18e60a4",
     "lib/marketSession.js": "7050101394820e1d1b94694fab8375009b374a8c",
@@ -133,9 +133,9 @@
     "lib/c1AccountOperationalStatus.js": "ed6020c8ebda0c272ed56e10dc4a15721d9040d8",
     "lib/c1ApiErrors.js": "d7a1ffa6ea356e8c10692757e0073b25e47a2e17",
     "pages/api/catalysts.js": "cd43dbf13e263e39c511b438413f7c6d55d6c768",
-    "pages/api/cron/c1-index.js": "cb6117aaa3b0f2aa440b17f609d0929524fb2a2d",
+    "pages/api/cron/c1-index.js": "a76c2ca70f93987c83c05b13acf432517160db4b",
     "pages/api/cron/fmp-research-backtest.js": "4ce2d0302bd451103c86f0412ee197ffb4d50f72",
-    "pages/api/cron/full-market-discovery.js": "e1d76b2e808c03e964ea18e49a47d539fd69b40d",
+    "pages/api/cron/full-market-discovery.js": "990d2e0302aa9a1f8147e06d7c46cd136c338cce",
     "pages/api/entry-timing.js": "b2cf1085b9cc02d339afebb0141eda089aeb6afe",
     "pages/api/health.js": "68487efd16837b712dc74156a7a5a07e4aac674b",
     "pages/api/index.js": "9d3e1e06cfe20650cba117155924d6fff9da5df8",
@@ -196,7 +196,7 @@
     "pages/api/research/v11-bounded-review.js": "4f63def0efa1c016fd0bcafc97e3c0fc71052615",
     "pages/api/research/v11-forward-extension.js": "125c55e063e4216d99f6fa78d00ef320fe23b067",
     "pages/api/research/v11-stress-test.js": "6c9d2257bd1753c9b069ef9b5f449850a1b6de33",
-    "pages/api/top5.js": "f419ea68b7e6662b8ced939909a90a6a2f231f17",
+    "pages/api/top5.js": "7a57ef52a6134d643ea00ad0af0907e8339c41c1",
     "pages/api/version.js": "c937cd59437d1317786ed270c5874a92f401e586",
     "pages/index.js": "c58b7f3125d27745f76f95d0dfa40748e0f46248",
     "styles/card-layout.css": "4ac831e11c630ac2927089e2b10dd767ce44f5ce",
@@ -272,7 +272,7 @@
     "pages/api/c1-journey-observation.js": "9f086cb1ad28fcb1cce7d6008cd6b00bc6b17b34",
     "pages/api/c1-readiness.js": "86d7d3c65ace1aa3accd6a36ece4be5c6ab45e94",
     "next.config.mjs": "8246835b23004fbeb516714d49f9329893525c67",
-    ".github/workflows/ci.yml": "11ed63d854ff535bf4159fff00a0a9b0a90af8e2",
+    ".github/workflows/ci.yml": "3faddc6d2b853eaaa9cebdb084d61cab58dc7e4e",
     "lib/c1StopVerification.js": "9364f4642f784aa8f0c24340b92de0ec79176173",
     "lib/c1SwingStopPolicy.js": "04017086dbcf4475703ac9577177b0719844ad9c",
     "pages/api/c1-stop-quote.js": "fe53f9ee0adf700256a8a4b70e7cdba3377823f8",
@@ -347,7 +347,8 @@
     "lib/c1R6Q5Policy.js": "e751dfd09c0f4fe02dba4dcb091664f690262399",
     "lib/c1R6Q5Review.js": "823b985d5bf18b2d8c1c5ce42daa4aac053c741b",
     "lib/c1IndexReconciliation.js": "4fbb82304d24fd7848390251a2d590ee3cb0e1d7",
-    "pages/api/c1-index-readiness.js": "fa2d9ef1462d7be0fb9ab955213118f9dbf7d6e9"
+    "pages/api/c1-index-readiness.js": "fa2d9ef1462d7be0fb9ab955213118f9dbf7d6e9",
+    "lib/c1FmpMembershipDiagnostic.js": "e3a763a78cf55a79ad902d51be46e6be80161776"
   },
   "buyAuthorityAuthorization": "Owner identified a live-capital inconsistency on September 30: Portfolio Actions authorized a replacement buy that the verified Opportunities screen did not classify as Buy/Strong Buy. Fail closed by requiring the same current verified C1 opportunity classification before any Portfolio Actions replacement buy is displayed. No exit, ranking, sizing, cash, stop, fill, or execution rule is changed.",
   "entryRecheckAuthorization": "Owner reported the September 30 post-NTRA-sale opening review failing with 'Entry recheck does not establish a failed price gate'. Preserve the 3% gate and server-generated evidence; validate the recorded reference against the accepted source close with bounded numeric identity rather than brittle exact floating-point equality. No gap threshold, rank, sizing, cash, stop, fill, or execution rule changes.",
@@ -529,5 +530,5 @@
   "operationalResilienceAuthorization20261221": "Owner requested a comprehensive operational resilience audit. Preserve GT10/Q5, financial records and all safeguards. Add bounded index collection diagnostics and separate read-only readiness, and bind reconciliations to original sealed selection and ownership evidence. See docs/operations/r6-operational-audit-20261221.md.",
   "indexOpeningContinuityAuthorization20261221": "Owner operational audit authorizes focused index safety repair. Reject known failed collection at opening and reconcile current membership against both daily and immutable weekly source. No strategy, financial record or execution changes. Exact prior source inverse retained.",
   "r6OpeningDuplicateQuoteGuard20261221": "R6 operational audit work package 3 directs correction of confirmed operational defects while preserving the approved investment methodology and account safeguards. A duplicate quote row for a requested security was silently collapsed by last-write-wins Map behavior during opening collection. Reject duplicate requested quote identities in initial and expanded batches. Keep native opening prints separate from adjusted anchors, preserve stale-quote and price-basis checks, and add synthetic failure coverage. No ranking, sizing, account record, execution, or notification behavior changes.",
-  "operationalPerformanceSecurityAuthorization20261222": "Owner explicitly authorized R6 operational audit work package 4. Profile production loading and ledger overhead, safely release unneeded bulk-provider rows, and patch dependency advisories without changing methodology, account records, freshness, verification, execution safeguards, or durable evidence. Preserve conditional-write and post-write reconciliation behavior. See docs/operations/r6-operational-package4-checkpoint-2026-12-22.md."
+  "operationalPerformanceSecurityAuthorization20261222": "Owner explicitly authorized R6 operational audit work package 4. Profile production loading and ledger overhead, safely release unneeded bulk-provider rows, and patch dependency advisories without changing methodology, account records, freshness, verification, execution safeguards, or durable evidence. Preserve conditional-write and post-write reconciliation behavior. See docs/operations/r6-operational-package4-checkpoint-2026-12-22.md. Owner also explicitly authorized work package 6 final defect remediation on December 22. The pull-request build timeout may be extended only to complete the unchanged serial full regression suite after the existing 25-minute limit interrupted it. No checks are removed or skipped. See docs/operations/r6-operational-package6-checkpoint-2026-12-22.md."
 }

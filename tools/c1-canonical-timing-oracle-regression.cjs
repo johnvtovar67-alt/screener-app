@@ -30,5 +30,5 @@ for(const [file,patch]of Object.entries(fixture.files)){
 }
 assert.equal(inverse.blob(require('./c1-screen-production-extraction.cjs').readLegacyTop5Source()),
  'a882b44c0e009828068ada3efb3af97fdf45e3d4',
- 'The complete earlier route retains its independent source oracle after exact follow-up reversal');
+ 'The complete earlier route retains its independent source oracle after exact follow-up reversal and bounded response repair');
 console.log('PASS: exact accepted-timing producer inverse, immutable prior repair fixture, complete route source oracle, idempotence and unknown-source rejection.');

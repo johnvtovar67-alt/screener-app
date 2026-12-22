@@ -26,7 +26,9 @@ const inverse=require('./fixtures/c1-r6-reload-performance-inverse.json');
 const {restoreQ5,restorePerformance}=require('./c1-saved-weekly-sale-inverse.cjs');
 assert.deepEqual(Object.keys(inverse).sort(),Object.keys(priorRelease).sort());
 for(const [name,prior] of Object.entries(priorRelease)){
- const current=restoreQ5(name,fs.readFileSync(name,'utf8')),previous=restorePerformance(name,current);
+ const raw=fs.readFileSync(name,'utf8');
+ const preCompacted=name==='pages/api/top5.js'?require('./c1-top5-response-compaction-seams.cjs').restore(name,raw):raw;
+ const current=restoreQ5(name,preCompacted),previous=restorePerformance(name,current);
  assert.equal(blob(current),inverse[name].afterHash,name);
  assert.equal(blob(previous),prior,name);
  assert.equal(restorePerformance(name,previous),previous);

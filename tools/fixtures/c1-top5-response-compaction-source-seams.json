@@ -1,0 +1,16 @@
+{
+  "contract": "c1-top5-response-compaction-source-inverse-v1",
+  "baselineCommit": "932ff64276ed52904fb3ca3c25d8a206ccffbeb9",
+  "files": {
+    "pages/api/top5.js": {
+      "beforeHash": "f419ea68b7e6662b8ced939909a90a6a2f231f17",
+      "afterHash": "7a57ef52a6134d643ea00ad0af0907e8339c41c1",
+      "chunks": [
+        {
+          "before": "  if (startedAt === null) return readC1ScreenSnapshot(production);\n",
+          "after": "  if (startedAt === null) {\n    const theme = String(query.theme || \"opportunities\").toLowerCase();\n    const explicitFullResponse = query.compact === \"0\" || Boolean(query.screenSymbols);\n    if ([\"opportunities\", \"broad\"].includes(theme) && !explicitFullResponse) {\n      // Keep the legacy bare broad-screen GET bounded at the same display size\n      // as compact clients. Explicit screenSymbols and compact=0 retain the\n      // prior full-response contract for callers that request it deliberately.\n      const clientRows = compactRowsForClient(production.rows, 80, query.symbol);\n      return readC1ScreenSnapshot({ ...production, clientRows });\n    }\n    return readC1ScreenSnapshot(production);\n  }\n"
+        }
+      ]
+    }
+  }
+}
