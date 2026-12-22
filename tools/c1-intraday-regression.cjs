@@ -213,6 +213,19 @@ Object.assign(context,loader.load('lib/c1WeeklyAccountBoundary.js'));vm.createCo
  assert(Math.abs(service.evaluateC1Account({account:closedFallback,book:closeBook,now:new Date(opening.date+'T21:00:00Z')}).actualCash-fallbackCash)<1e-7);
  assert.equal(JSON.stringify(closedFallback.records[0].executionEvidence),JSON.stringify(stored.record.intradayActivity.plan),'The authoritative completed record retains the exact saved accounting-only plan');
  const fallbackStored=JSON.parse(JSON.stringify(stored));
+ // Partial protective fills remain independently recordable while opening data is unavailable.
+ stored={record:JSON.parse(original),etag:'partial-outage0'};
+ const partialTicket={...ticket,id:'partial-outage-1',shares:1,fee:.01};
+ r=await request({operation:'record-intraday',ticket:partialTicket,expectedRevision:0});assert.equal(r.code,200,JSON.stringify(r.body));
+ assert.equal(r.body.decision.positions.find(p=>p.symbol==='T4').shares,2);
+ const partialCash=r.body.decision.actualCash;
+ r=await request({operation:'record-intraday',ticket:partialTicket,expectedRevision:0});assert.equal(r.code,200,JSON.stringify(r.body));
+ assert.equal(r.body.decision.actualCash,partialCash,'A lost response must not credit a partial fill twice');
+ r=await request({operation:'record-intraday',ticket:{...ticket,id:'partial-outage-2',shares:2,fee:.02},expectedRevision:r.body.decision.revision});
+ assert.equal(r.code,200,JSON.stringify(r.body));assert(!r.body.decision.positions.some(p=>p.symbol==='T4'));
+ assert(Math.abs(r.body.decision.actualCash-fallbackCash)<1e-7,'Partial fills must reconcile to the same proceeds and fees as a full exit');
+ const partialClosed=service.deriveC1CompletedAccount({account:stored.record,book:closeBook,now:new Date(opening.date+'T21:00:00Z')});
+ assert(Math.abs(service.evaluateC1Account({account:partialClosed,book:closeBook,now:new Date(opening.date+'T21:00:00Z')}).actualCash-fallbackCash)<1e-7);
  stored={record:JSON.parse(JSON.stringify(noReplacementSale)),etag:'legacy-owner-exit0'};
  const legacyAfterCloseNow=new Date(opening.date+'T21:00:00Z');
  const legacyAfterCloseHandler=context.factory({environment:'preview',commit:'test',clock:()=>legacyAfterCloseNow,readBook:async()=>({record:preOpeningCloseBook}),collectOpening:async()=>{throw Error('Live opening collection must not reconstruct a completed-session replacement');},store:{read:async()=>stored,write:async(path,record,etag)=>{assert.equal(etag,stored.etag);stored={record,etag:'v'+(++writes)};}}});

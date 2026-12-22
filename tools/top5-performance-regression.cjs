@@ -52,12 +52,15 @@ function virtualClock() {
 
 function compile(file, sourceOverride) {
   const source = sourceOverride ?? fs.readFileSync(file, 'utf8');
-  const key = file + ':' + source;
-  if (!COMPILED.has(key)) COMPILED.set(key, babel.transformSync(source, {
-    filename: file, babelrc: false, configFile: false,
-    presets: [[require.resolve('next/babel'), { 'preset-env': { modules: 'commonjs' } }]],
-  }).code);
-  return COMPILED.get(key);
+  let entry = COMPILED.get(file);
+  if (!entry || entry.source !== source) {
+    entry = { source, code: babel.transformSync(source, {
+      filename: file, babelrc: false, configFile: false,
+      presets: [[require.resolve('next/babel'), { 'preset-env': { modules: 'commonjs' } }]],
+    }).code };
+    COMPILED.set(file, entry);
+  }
+  return entry.code;
 }
 
 function createHarness(route = CURRENT, options = {}) {
@@ -244,17 +247,23 @@ async function verify500RowTransport() {
   const harness = createHarness(CURRENT, { discoveryCount: 500 });
   const full = await harness.clock.settle(harness.request({ compact: '0' }));
   assertHealthy(full);
-  assert.equal(full.body.meta.universeSize, 500, 'Explicit full mode preserves all 500 synthetic market rows');
-  assert.equal(full.body.stocks.length, 500, 'Full response keeps every row at production-sized fixture scale');
+  assert.equal(full.body.stocks.length, full.body.meta.universeSize, 'Full response retains the complete produced universe');
+  const fullSymbols = new Set(full.body.stocks.map(row => normalizedSymbol(row.symbol)));
+  for (let i = 0; i < 500; i++)
+    assert.ok(fullSymbols.has('X' + String(i).padStart(3, '0')), 'Full response retains every synthetic discovery row');
   const bounded = await harness.clock.settle(harness.request());
+  const requested = await harness.clock.settle(harness.request({ compact: '1', symbol: 'X499' }));
+  assert.equal(requested.code, 200);
+  assert.deepEqual(requested.body.stocks.find(row => row.symbol === 'X499'),
+    full.body.stocks.find(row => row.symbol === 'X499'), 'An explicit out-of-view symbol retains its complete row');
   assert.equal(bounded.code, 200);
-  assert.equal(bounded.body.meta.universeSize, 500);
+  assert.equal(bounded.body.meta.universeSize, full.body.meta.universeSize);
   const prioritySymbols = new Set(full.body.stocks.filter(row =>
     row?.productionPolicy?.selected === true || row?.productionPolicy?.pilot === true ||
     ['Buy', 'Strong Buy'].includes(row?.finalDecision?.action) ||
     ['Buy', 'Strong Buy'].includes(row?.signalChange?.from)
   ).map(row => normalizedSymbol(row?.symbol)).filter(Boolean));
-  assert.equal(bounded.body.stocks.length, Math.min(500, Math.max(80, prioritySymbols.size)));
+  assert.equal(bounded.body.stocks.length, Math.min(full.body.stocks.length, Math.max(80, prioritySymbols.size)));
   const fullBySymbol = new Map(full.body.stocks.map(row => [normalizedSymbol(row.symbol), row]));
   for (const row of bounded.body.stocks)
     assert.deepEqual(row, fullBySymbol.get(normalizedSymbol(row.symbol)), '500-row compaction preserves complete rows and decisions');
@@ -278,7 +287,7 @@ function decisionParity(current, baseline) {
   assert.deepEqual(stableMeta(current), stableMeta(baseline), 'Existing response metadata must remain identical');
 }
 
-async function main() {
+async function runParity() {
   const provenance = JSON.parse(fs.readFileSync('tools/fixtures/top5-production-ffdd79b.json'));
   const baselineSource = fs.readFileSync(BASELINE);
   assert.equal(createHash('sha1').update(Buffer.from('blob ' + baselineSource.length + '\0')).update(baselineSource).digest('hex'),
@@ -309,8 +318,38 @@ async function main() {
   const timing=current.logs.find(row=>row[0]==='TOP5_TIMING'&&JSON.parse(row[1]).event==='request');
   assert.equal(diagnostic.request,JSON.parse(timing[1]).request,'Operational status shares existing request timing identity');
   assert(!/offline-fixture-key|X000|price|symbols/.test(diagnostics[0][1]));
+  assert.equal(newFull.body.stocks.length, oldFull.body.meta.universeSize, 'The full universe is preserved');
+  const classifications = current.classify(newFull.body.stocks);
+  assert.deepEqual(classifications, baseline.classify(oldFull.body.stocks), 'Account-independent original C1 stock classifications stay identical');
+  assert.equal(classifications.filter(row => row.rating === 'Buy').length, 3, 'The fixture must exercise real C1 Buy selection');
+  assert.equal(classifications.filter(row => row.rating === 'Watch').length, 6, 'The fixture must retain the other six ranked candidates');
+
+  const screenSymbols = current.screenSnapshot.candidates.map(row => row.symbol).join(',');
+  const compactQuery = { compact: '1', screenSymbols, symbol: 'X119' };
+  const before = current.calls.length;
+  const compact = await current.clock.settle(current.request(compactQuery));
+  const oldCompact = await baseline.clock.settle(baseline.request(compactQuery));
+  assertHealthy(compact); decisionParity(compact, oldCompact);
+  assert.equal(current.calls.length, before, 'Compact selection reuses the authoritative cached result without I/O');
+  for (const symbol of [...screenSymbols.split(','), 'X119']) assert.ok(compact.body.stocks.some(row => row.symbol === symbol), 'Compact response retains ' + symbol);
+  for (const row of newFull.body.stocks.filter(row => ['Buy', 'Strong Buy'].includes(row.finalDecision?.action))) {
+    assert.ok(compact.body.stocks.some(retained => retained.symbol === row.symbol), 'Compact response retains every actionable row');
+  }
+  assert.deepEqual(current.classify(compact.body.stocks), current.classify(newFull.body.stocks), 'Compact/full responses preserve original stock classification');
+
+  const baselinePass = await baseline.clock.settle(baseline.request({ verificationPass: '1', compact: '1', screenSymbols }));
+  const currentPass = await current.clock.settle(current.request({ verificationPass: '1', compact: '1', screenSymbols }));
+  assertHealthy(currentPass); decisionParity(currentPass, baselinePass);
+  const priorities = current.calls.filter(row => row.phase === 'fundamentals').map(row => row.symbols);
+  assert.deepEqual(priorities[1], [...priorities[0].slice(24), ...priorities[0].slice(0, 24)], 'Manual pass retains the existing fundamental rotation');
+
+}
+async function runObserver() {
+  const baseline = createPerformanceHarness(BASELINE);
+  const oldFull = await baseline.clock.settle(baseline.request({ compact: '0' }));
+  assertHealthy(oldFull);
   const brokenObserver=createPerformanceHarness(CURRENT,{observerFailure:true});
-  const observedDespiteFailure=await brokenObserver.clock.settle(brokenObserver.request());
+  const observedDespiteFailure=await brokenObserver.clock.settle(brokenObserver.request({ compact: '0' }));
   assertHealthy(observedDespiteFailure);decisionParity(observedDespiteFailure,oldFull);
   assert.deepEqual(brokenObserver.calls.map(row=>row.phase),baseline.calls.map(row=>row.phase),'Observer failures add no provider or storage calls');
   const privateMarker='PRIVATE_UPSTREAM_URL_APIKEY_DO_NOT_EXPOSE';
@@ -321,25 +360,10 @@ async function main() {
   assert.match(publicFailure.body.detail,/Broad screen update is temporarily unavailable/);
   assert(!JSON.stringify(publicFailure.body).includes(privateMarker));assert(!JSON.stringify(failedRequest.logs).includes(privateMarker));
   assert.equal(failedRequest.calls.length,0,'Error redaction reproduction performs no provider or storage I/O');
-  assert.equal(newFull.body.stocks.length, oldFull.body.meta.universeSize, 'The full universe is preserved');
-  const classifications = current.classify(newFull.body.stocks);
-  assert.deepEqual(classifications, baseline.classify(oldFull.body.stocks), 'Account-independent original C1 stock classifications stay identical');
-  assert.equal(classifications.filter(row => row.rating === 'Buy').length, 3, 'The fixture must exercise real C1 Buy selection');
-  assert.equal(classifications.filter(row => row.rating === 'Watch').length, 6, 'The fixture must retain the other six ranked candidates');
-
-  const screenSymbols = current.screenSnapshot.candidates.map(row => row.symbol).join(',');
-  const compactQuery = { compact: '1', screenSymbols, symbol: 'X499' };
-  const before = current.calls.length;
-  const compact = await current.clock.settle(current.request(compactQuery));
-  const oldCompact = await baseline.clock.settle(baseline.request(compactQuery));
-  assertHealthy(compact); decisionParity(compact, oldCompact);
-  assert.equal(current.calls.length, before, 'Compact selection reuses the authoritative cached result without I/O');
-  for (const symbol of [...screenSymbols.split(','), 'X499']) assert.ok(compact.body.stocks.some(row => row.symbol === symbol), 'Compact response retains ' + symbol);
-  for (const row of newFull.body.stocks.filter(row => ['Buy', 'Strong Buy'].includes(row.finalDecision?.action))) {
-    assert.ok(compact.body.stocks.some(retained => retained.symbol === row.symbol), 'Compact response retains every actionable row');
-  }
-  assert.deepEqual(current.classify(compact.body.stocks), current.classify(newFull.body.stocks), 'Compact/full responses preserve original stock classification');
-
+}
+async function runGuarded() {
+  const screenSymbols = createPerformanceHarness().screenSnapshot.candidates.map(row => row.symbol).join(',');
+  const compactQuery = { compact: '1', screenSymbols, symbol: 'X119' };
   // A faster task graph must retain the same results when earlier gates prune
   // candidates, rather than passing only the all-clear provider fixture.
   const guardedOptions = { blockedEvents: ['X000'], lowLiquidity: ['X001'], quoteOverrides: { X002: { price: 104 } } };
@@ -352,12 +376,10 @@ async function main() {
   for (const symbol of ['X000', 'X001', 'X002']) assert.equal(guardedRatings.find(row => row.symbol === symbol)?.rating, 'Watch',
     'Material-event, liquidity and price-gap blocks retain original stock classification');
 
-  const baselinePass = await baseline.clock.settle(baseline.request({ verificationPass: '1', compact: '1', screenSymbols }));
-  const currentPass = await current.clock.settle(current.request({ verificationPass: '1', compact: '1', screenSymbols }));
-  assertHealthy(currentPass); decisionParity(currentPass, baselinePass);
-  const priorities = current.calls.filter(row => row.phase === 'fundamentals').map(row => row.symbols);
-  assert.deepEqual(priorities[1], [...priorities[0].slice(24), ...priorities[0].slice(0, 24)], 'Manual pass retains the existing fundamental rotation');
-
+}
+async function runLatency() {
+  const screenSymbols = createPerformanceHarness().screenSnapshot.candidates.map(row => row.symbol).join(',');
+  const compactQuery = { compact: '1', screenSymbols, symbol: 'X119' };
   const incomplete = createPerformanceHarness(CURRENT, { missingQuotes: ['SPY', 'QQQ'] });
   const paused = await incomplete.clock.settle(incomplete.request({ compact: '1', screenSymbols }));
   assert.equal(paused.code, 200); assert.equal(paused.body.meta.quoteCoverageAdequate, false);
@@ -390,6 +412,11 @@ async function main() {
     for (const phase of ['discovery', 'snapshot', 'fundamentals', 'continuity', 'event', 'timing', 'ledger']) {
       assert.equal(concurrent.calls.filter(row => row.phase === phase).length, 1, 'Concurrent same-pass reloads share ' + phase);
     }
+    }
+}
+async function runRecovery() {
+  const screenSymbols = createPerformanceHarness().screenSnapshot.candidates.map(row => row.symbol).join(',');
+  const compactQuery = { compact: '1', screenSymbols, symbol: 'X119' };
     const stalled = createPerformanceHarness(CURRENT, { latencies: { fundamentals: 120000 } });
     const failure = await stalled.clock.settle(stalled.request({ compact: '1', screenSymbols }));
     assert.equal(failure.code, 503, 'An unfinished build returns a clean API failure');
@@ -441,6 +468,10 @@ async function main() {
     assert.deepEqual(survivingWaiter.body.stocks, verified.body.stocks);
     assert.equal(waiter.calls.filter(row => row.phase === 'fundamentals').length, 1, 'A later waiter shares the intact producer without rebuilding');
 
+}
+async function runRollover() {
+  const screenSymbols = createPerformanceHarness().screenSnapshot.candidates.map(row => row.symbol).join(',');
+  const compactQuery = { compact: '1', screenSymbols, symbol: 'X119' };
     // Prime immediately before the next close: the row session is October 8,
     // while a rebuild beginning six seconds later requires October 9. The
     // prior rows are still inside the five-minute cache TTL, so a staging entry
@@ -494,10 +525,32 @@ async function main() {
     assert.equal(lateThrottle.quoteCooldown(), 0, 'A late throttling body cannot publish provider cooldown after deadline');
     assert.equal(lateThrottle.quoteCache().size, 0);
     assert.equal(lateThrottle.calls.filter(row => row.phase === 'quote').length, 4, 'A late throttling body cannot dispatch retry or single fallback work');
-  }
+}
+async function runTransport() {
   await verify500RowTransport();
+}
+const phases = { parity: runParity, observer: runObserver, guarded: runGuarded,
+  latency: runLatency, recovery: runRecovery, rollover: runRollover, transport: runTransport };
+async function main() {
+  const phaseIndex = process.argv.indexOf('--phase');
+  if (phaseIndex >= 0) {
+    const phase = process.argv[phaseIndex + 1];
+    assert.ok(phases[phase], 'Unknown test phase');
+    await phases[phase]();
+    console.log('PASS: Top5 isolated phase ' + phase);
+    return;
+  }
+  const { spawnSync } = require('node:child_process');
+  const diagnostic = process.argv.includes('--diagnostic-only');
+  for (const phase of Object.keys(phases)) {
+    if (diagnostic && ['recovery', 'rollover'].includes(phase)) continue;
+    const args = ['--max-old-space-size=384', '--expose-gc', __filename, '--phase', phase];
+    if (diagnostic) args.push('--diagnostic-only');
+    const child = spawnSync(process.execPath, args, { stdio: 'inherit', env: process.env });
+    if (child.error) throw child.error;
+    assert.equal(child.status, 0, 'Top5 isolated phase ' + phase + ' failed: ' + (child.signal || child.status));
+  }
   console.log('PASS: actual top5 route preserves full/compact ranked decisions, screen classifications, manual priority rotation, caching and fail-closed benchmark coverage with mocked I/O.');
 }
-
 if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = { createHarness, CURRENT };

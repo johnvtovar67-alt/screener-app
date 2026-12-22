@@ -40,3 +40,13 @@ The matching preview for candidate head `7dbbebc128d35c6f395ca0429980323cf5f7896
 Candidate runner fix `37276002ca5ef86acd20e95da3611897abfe6d34` directs each isolated child test's stdout and stderr to that test's existing log file rather than buffering the entire output in the parent process. Failure logs are emitted in 64 KiB chunks. The suite retains all 327 regression scripts, the same serial order, the trade simulation, the release-freeze check, and canonical integrity validation. The first exact-head run exceeded the configured job window while still active and is not counted as a pass.
 
 The new exact-head full suite and fresh Vercel preview build must pass before production promotion. If the focused stream-to-file correction does not resolve the constrained build memory, the release remains blocked for further targeted remediation.
+
+## Targeted recovery after failed exact-head validation
+
+CI run 51134560971 and preview dpl_8TRWid9rZR15EqPf2CdjingcPEtJ failed. The preview exceeded its memory limit. The GitHub jobs identified an exact-source historical test seam mismatch, an incorrect synthetic module export invocation, and a memory-heavy Top5 test. Browser lanes passed on that earlier head only.
+
+The historical source seam now restores the exact pre-package discovery blob only when both source hashes match. The FMP test invokes its actual synthetic export. Top5 test phases run in separate bounded Node processes, preserving their assertions. The transport fixture verifies all 500 requested rows and the observer compares full responses to full responses. Added synthetic partial-exit, lost-response retry, cash and closing-replay checks during an unavailable opening provider.
+
+Targeted provider-boundary, FMP bulk-memory and intraday regressions passed locally. The Top5 phase suite is being verified before exact-head hosted validation. Private brokerage reconciliation requires owner verification. No brokerage connection was initiated. No actual financial record or notification setting was changed.
+
+The production source remains unverified until a successful authoritative collection receipt exists. The FMP probe is diagnostic only. Public production readiness and private account readiness remain separate.
