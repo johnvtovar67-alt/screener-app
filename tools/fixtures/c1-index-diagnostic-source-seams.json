@@ -1,7 +1,7 @@
 {
   "pages/api/cron/c1-index.js": {
     "baselineBlob": "fec06b6ee56b7cf8852cebcfdbb98adfa8de927d",
-    "authorizedBlob": "dd3a83dd37b8f7f1f8694abe2767f9d921856f16",
+    "authorizedBlob": "62e6e22e2e4a68d71d39c4f5ee2eafbe9e1137a6",
     "chunks": [
       {
         "before": "",
@@ -34,7 +34,20 @@
       {
         "before": "",
         "after": "      recovery: recoveryDiagnostic(error),\n"
+      },
+      {
+        "before": "",
+        "after": "import {collectC1FmpMembershipDiagnostic} from '../../../lib/c1FmpMembershipDiagnostic';\n"
+      },
+      {
+        "before": "",
+        "after": "    const membershipDiagnostic = result.status === 'advanced'\n      ? await collectC1FmpMembershipDiagnostic({ now: new Date() }) : null;\n"
+      },
+      {
+        "before": "",
+        "after": "    if(membershipDiagnostic)console.info('[c1-fmp-membership]',JSON.stringify(membershipDiagnostic));\n"
       }
-    ]
+    ],
+    "afterHash": "62e6e22e2e4a68d71d39c4f5ee2eafbe9e1137a6"
   }
 }
