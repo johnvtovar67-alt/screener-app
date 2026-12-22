@@ -36,7 +36,7 @@ const response=rows=>({ok:true,status:200,json:async()=>rows});
  assert.equal(missing.failureCode,'NOT_CONFIGURED');
 
  const routeSource=fs.readFileSync('pages/api/cron/full-market-discovery.js','utf8')
-  .replace(/^import .*;\\n/gm,'').replace(/export default /g,'').replace(/export /g,'');
+  .replace(/^import .*;\n/gm,'').replace(/export default /g,'').replace(/export /g,'');
  const routeLogs=[], snapshot={builtAt:'2026-12-22T00:00:00Z',sourceUniverseSize:503,eligibleUniverseSize:500,candidateCount:500,maxProviderCalls:2,eligibleSymbols:[],candidates:[]};
  let diagnosticCalls=0, discoveryCalls=0;
  const box={Buffer,process:{env:{CRON_SECRET:'synthetic-cron-secret'}},timingSafeEqual:(a,b)=>a.equals(b),
