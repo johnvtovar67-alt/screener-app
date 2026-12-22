@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
 const fixture=require('./fixtures/c1-top5-response-compaction-source-seams.json');
-const blob=source=>createHash('sha1').update('blob '+Buffer.byteLength(source)+'\\0').update(source).digest('hex');
+const blob=source=>createHash('sha1').update('blob '+Buffer.byteLength(source)+'\0').update(source).digest('hex');
 function restore(file,source){
  const patch=fixture.files[file];
  if(!patch||blob(source)!==patch.afterHash)return source;
