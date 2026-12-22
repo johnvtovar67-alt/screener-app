@@ -29,9 +29,9 @@ const correlations=h=>{
 async function recovery(value,portfolio=false){
  const options={quoteOverrides:{}};
  const priorOptions={quoteOverrides:{},routeSource:original};
- const before=createHarness(CURRENT,priorOptions);
- const after=createHarness(CURRENT,options);
- const query={compact:'1',verificationPass:portfolio?'0':'1'};
+ const before=createHarness(CURRENT,{...priorOptions,discoveryCount:120});
+ const after=createHarness(CURRENT,{...options,discoveryCount:120});
+ const query={compact:'0',verificationPass:portfolio?'0':'1'};
  const a=await before.clock.settle(before.request(query)),b=await after.clock.settle(after.request(query));
  assert.deepEqual(withoutHeader(b),a,'Original successful full response preserved');
  assert.deepEqual(clone(after.calls),clone(before.calls),'Original successful provider/storage calls and timestamps preserved');
@@ -70,8 +70,8 @@ async function main(){
  // Healthy formatted prices retain the existing normalizer and cache contracts.
  for(const value of [100,'100','100.00','1,000.00','100%']){
   const options={quoteOverrides:{SPY:{price:value},QQQ:{price:value}}};
-  const before=createHarness(CURRENT,{...options,routeSource:original}),after=createHarness(CURRENT,options);
-  const a=await before.clock.settle(before.request()),b=await after.clock.settle(after.request());
+  const before=createHarness(CURRENT,{...options,routeSource:original,discoveryCount:120}),after=createHarness(CURRENT,{...options,discoveryCount:120});
+  const a=await before.clock.settle(before.request({compact:'0'})),b=await after.clock.settle(after.request({compact:'0'}));
   assert.deepEqual(withoutHeader(b),a);assert.deepEqual(clone(after.calls),clone(before.calls));
   assert.deepEqual(clone([...after.quoteCache()]),clone([...before.quoteCache()]));
   const {records,requests}=correlations(after);
@@ -83,8 +83,8 @@ async function main(){
  for(const value of [null,0,-1,'bad']){
   const seed={};for(const symbol of ['AAPL','MSFT','NVDA','AVGO','AMD','MU','ARM','SMCI','SPY','QQQ'])seed[symbol]={price:value};
   const options={batchStatus:403,quoteOverrides:new Proxy(seed,{get:(target,key)=>key in target?target[key]:{price:value}})};
-  const before=createHarness(CURRENT,{...options,routeSource:original}),after=createHarness(CURRENT,options);
-  const a=await before.clock.settle(before.request()),b=await after.clock.settle(after.request());
+  const before=createHarness(CURRENT,{...options,routeSource:original,discoveryCount:120}),after=createHarness(CURRENT,{...options,discoveryCount:120});
+  const a=await before.clock.settle(before.request({compact:'0'})),b=await after.clock.settle(after.request({compact:'0'}));
   assert.deepEqual(withoutHeader(b),a,'Emergency malformed response remains unchanged');assert.equal(b.code,503);
   assert.deepEqual(clone(after.calls),clone(before.calls),'No new automatic provider or ledger attempt');
   assert.equal(after.quoteCache().size,0,'Invalid emergency observations never become a fresh cache');
