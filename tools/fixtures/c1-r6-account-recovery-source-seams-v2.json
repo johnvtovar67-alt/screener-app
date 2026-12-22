@@ -167,7 +167,7 @@
     },
     "pages/api/cron/c1-index.js": {
       "beforeHash": "dd3a83dd37b8f7f1f8694abe2767f9d921856f16",
-      "afterHash": "62e6e22e2e4a68d71d39c4f5ee2eafbe9e1137a6",
+      "afterHash": "a76c2ca70f93987c83c05b13acf432517160db4b",
       "chunks": [
         {
           "before": "import { timingSafeEqual } from 'node:crypto';\nimport { refreshC1Index } from '../../../lib/c1IndexLifecycle';\nimport {observeC1ScheduledReadiness} from '../../../lib/c1ReadinessProbe';\nimport {safeC1ModelParityDiagnostic} from '../../../lib/c1ModelParityDiagnostic';\n\n// Only application-owned messages enter logs. Never log arbitrary SDK errors,\n// request headers, provider URLs/bodies, credentials, or portfolio data.\nfunction failureDetail(error) {\n  const message = String(error?.message || '');\n  const known = [\n",
@@ -188,6 +188,10 @@
         {
           "before": "",
           "after": "    if(membershipDiagnostic)console.info('[c1-fmp-membership]',JSON.stringify(membershipDiagnostic));\n"
+        },
+        {
+          "before": "    const membershipDiagnostic = result.status === 'advanced'\n      ? await collectC1FmpMembershipDiagnostic({ now: new Date() }) : null;\n",
+          "after": "    let membershipDiagnostic = null;\n    if (result.status === 'advanced' && typeof collectC1FmpMembershipDiagnostic === 'function') {\n      try {\n        membershipDiagnostic = await collectC1FmpMembershipDiagnostic({ now: new Date() });\n      } catch {\n        // Subscription diagnostics are observational and must never fail index collection.\n        membershipDiagnostic = {\n          contract: 'c1-fmp-membership-diagnostic-v1',\n          status: 'unavailable',\n          source: 'FMP',\n          failureCode: 'DIAGNOSTIC_UNAVAILABLE',\n          executable: false\n        };\n      }\n    }\n"
         }
       ],
       "authorizedBlob": "62e6e22e2e4a68d71d39c4f5ee2eafbe9e1137a6"
