@@ -11,8 +11,8 @@
     "research:preflight": "node tools/fmp-research-preflight.cjs"
   },
   "dependencies": {
-    "@vercel/blob": "2.8.0",
-    "next": "15.5.28",
+    "@vercel/blob": "3.0.1",
+    "next": "15.5.31",
     "react": "18.2.0",
     "react-dom": "18.2.0"
   },
