@@ -133,7 +133,7 @@
     "lib/c1AccountOperationalStatus.js": "ed6020c8ebda0c272ed56e10dc4a15721d9040d8",
     "lib/c1ApiErrors.js": "d7a1ffa6ea356e8c10692757e0073b25e47a2e17",
     "pages/api/catalysts.js": "cd43dbf13e263e39c511b438413f7c6d55d6c768",
-    "pages/api/cron/c1-index.js": "62e6e22e2e4a68d71d39c4f5ee2eafbe9e1137a6",
+    "pages/api/cron/c1-index.js": "a76c2ca70f93987c83c05b13acf432517160db4b",
     "pages/api/cron/fmp-research-backtest.js": "4ce2d0302bd451103c86f0412ee197ffb4d50f72",
     "pages/api/cron/full-market-discovery.js": "e1d76b2e808c03e964ea18e49a47d539fd69b40d",
     "pages/api/entry-timing.js": "b2cf1085b9cc02d339afebb0141eda089aeb6afe",
