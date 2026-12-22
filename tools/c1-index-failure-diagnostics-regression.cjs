@@ -29,7 +29,7 @@ box.refreshIndexNotices=async()=>{};box.collectC1FmpMembershipDiagnostic=async()
   recovered:[{sessionDate:'2026-11-03',observationHash:'a'.repeat(64),private:'PRIVATE_SENTINEL'},
    {sessionDate:'2026-11-04',observationHash:'b'.repeat(64)}]});
  await box.run({method:'GET',headers:{authorization:'Bearer synthetic-secret'}},res);
- const success=JSON.parse(logs.at(-1).slice('[c1-index] '.length));
+ const success=JSON.parse(logs.filter(entry=>entry.startsWith('[c1-index] ')).at(-1).slice('[c1-index] '.length));
  assert.equal(success.status,'succeeded');assert.equal(success.recovered.length,2);
  assert.equal(success.recovered[1].observationHash,'b'.repeat(64));assert(!logs.join('').includes('PRIVATE_SENTINEL'));
  assert.equal(box.recoveredDiagnostic({sourceSessionDate:'2026-11-04',recovered:[{sessionDate:'2026-11-03',observationHash:'a'.repeat(64)}]}),undefined);
