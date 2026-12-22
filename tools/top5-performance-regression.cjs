@@ -258,9 +258,25 @@ async function main() {
   assert.equal(createHash('sha1').update(Buffer.from('blob ' + baselineSource.length + '\0')).update(baselineSource).digest('hex'),
     provenance.gitBlobHash, 'The production route oracle must remain an exact unmodified Git blob');
   const baseline = createHarness(BASELINE), current = createHarness();
-  const oldFull = await baseline.clock.settle(baseline.request());
-  const newFull = await current.clock.settle(current.request());
+  const oldFull = await baseline.clock.settle(baseline.request({ compact: '0' }));
+  const newFull = await current.clock.settle(current.request({ compact: '0' }));
   assertHealthy(oldFull); assertHealthy(newFull); decisionParity(newFull, oldFull);
+  const boundedHarness = createHarness(CURRENT);
+  const boundedDefault = await boundedHarness.clock.settle(boundedHarness.request());
+  assertHealthy(boundedDefault);
+  const prioritySymbols = new Set(newFull.body.stocks.filter(row =>
+    row?.productionPolicy?.selected === true || row?.productionPolicy?.pilot === true ||
+    ['Buy', 'Strong Buy'].includes(row?.finalDecision?.action) ||
+    ['Buy', 'Strong Buy'].includes(row?.signalChange?.from)
+  ).map(row => normalizedSymbol(row?.symbol)).filter(Boolean));
+  assert.equal(boundedDefault.body.stocks.length,
+    Math.min(newFull.body.meta.universeSize, Math.max(80, prioritySymbols.size)),
+    'Default broad response is bounded unless required priority rows need more room');
+  const fullBySymbol = new Map(newFull.body.stocks.map(row => [normalizedSymbol(row.symbol), row]));
+  for (const row of boundedDefault.body.stocks)
+    assert.deepEqual(row, fullBySymbol.get(normalizedSymbol(row.symbol)), 'Bounded transport preserves each complete row and decision');
+  assert([...prioritySymbols].every(symbol => boundedDefault.body.stocks.some(row => normalizedSymbol(row.symbol) === symbol)),
+    'Every selected, pilot or Buy/Strong Buy row survives bounded transport');
   const diagnostics=current.logs.filter(row=>row[0]==='C1_SCREEN_OPERATIONAL');
   assert.equal(diagnostics.length,1);const diagnostic=JSON.parse(diagnostics[0][1]);
   assert.equal(diagnostic.code,'SCREEN_FEEDS_HEALTHY');assert.equal(diagnostic.accountOpening,'NOT_VERIFIED');
