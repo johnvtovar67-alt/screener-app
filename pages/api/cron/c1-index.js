@@ -151,7 +151,7 @@ export default async function handler(req, res) {
       console.info('[c1-index]', JSON.stringify({ status: 'running', stage }));
     } });
     let membershipDiagnostic = null;
-    if (result.status === 'advanced' && typeof collectC1FmpMembershipDiagnostic === 'function') {
+    if ((result.status === 'advanced' || (result.status === 'already-current' && new Date().getUTCMinutes()<15)) && typeof collectC1FmpMembershipDiagnostic === 'function') {
       try {
         membershipDiagnostic = await collectC1FmpMembershipDiagnostic({ now: new Date() });
       } catch {
