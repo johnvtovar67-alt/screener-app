@@ -97,7 +97,7 @@ async function run(){
   vm.runInNewContext(functionSource+String.fromCharCode(10)+'module.exports=fetchDiscoveryQuotesDiagnosticTask;',sandbox,{filename:'synthetic-full-market-discovery.js'});
   const retained=await sandbox.module.exports.fetchDiscoveryQuotesDiagnosticTask('synthetic-only',requested);
   assert.deepEqual(calls,exchanges,'NASDAQ, NYSE and AMEX are all refreshed');
-  assert.deepEqual(retained.map(row=>row.symbol).sort(),[...requested].sort(),'Only required coarse-universe quotes remain live');
+  assert.deepEqual(Array.from(retained,row=>row.symbol).sort(),[...requested].sort(),'Only required coarse-universe quotes remain live');
   for(const [exchange,row] of expected)assert(retained.includes(row),`The exact required quote for ${exchange} survives raw-array release`);
   assert(payloads.every(rows=>rows.length===0),'Every raw exchange-wide response array is cleared before return');
  }
