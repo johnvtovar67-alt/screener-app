@@ -11,7 +11,7 @@ for p in git('diff','--name-only',base,'--','lib','pages','components','styles')
  if p not in basefiles:added[p]=hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest();continue
  before=git('show',base+':'+p).decode();after=pathlib.Path(p).read_text();a=before.splitlines(keepends=True);b=after.splitlines(keepends=True);chunks=[]
  for g in difflib.SequenceMatcher(None,a,b,autojunk=False).get_grouped_opcodes(6):chunks.append({'before':''.join(a[g[0][1]:g[-1][2]]),'after':''.join(b[g[0][3]:g[-1][4]])})
- if any(not c['after'] or after.count(c['after'])!=1 for c in chunks):chunks=[{'before':before,'after':after}]
+ if p=='pages/api/cron/c1-index.js' or any(not c['after'] or after.count(c['after'])!=1 for c in chunks):chunks=[{'before':before,'after':after}]
  restored=after
  for c in reversed(chunks):assert restored.count(c['after'])==1;restored=restored.replace(c['after'],c['before'])
  assert restored==before,p
