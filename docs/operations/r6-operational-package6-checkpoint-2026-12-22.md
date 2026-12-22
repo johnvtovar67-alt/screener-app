@@ -31,3 +31,12 @@ The source freeze entry was updated only for `lib/fullMarketDiscovery.js` to mat
 - No actual account or financial records were changed.
 
 Final results and final disposition will be appended only after exact-head validation and production verification.
+
+
+## Vercel preview build-memory correction
+
+The matching preview for candidate head `7dbbebc128d35c6f395ca0429980323cf5f7896e` reached the `npm run build` prebuild regression step and failed with Vercel `out_of_memory`. Its runner listed three memory-heavy regression scripts as failed. Production remained on the baseline revision.
+
+Candidate runner fix `37276002ca5ef86acd20e95da3611897abfe6d34` directs each isolated child test's stdout and stderr to that test's existing log file rather than buffering the entire output in the parent process. Failure logs are emitted in 64 KiB chunks. The suite retains all 327 regression scripts, the same serial order, the trade simulation, the release-freeze check, and canonical integrity validation. The first exact-head run exceeded the configured job window while still active and is not counted as a pass.
+
+The new exact-head full suite and fresh Vercel preview build must pass before production promotion. If the focused stream-to-file correction does not resolve the constrained build memory, the release remains blocked for further targeted remediation.
