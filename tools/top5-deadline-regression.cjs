@@ -246,15 +246,15 @@ async function moduleDeadlineCases(budget) {
     return writeWork;
   }));
   await assert.rejects(write.clock.settle(writeRequest), error => write.helper.isTop5Deadline(error));
-  assert.deepEqual(write.blobCalls.map(call => call.operation), ['list', 'get', 'list', 'get', 'put'], 'The fixture must expire while the first write is already pending');
+  assert.deepEqual(write.blobCalls.map(call => call.operation), ['list', 'get', 'put'], 'The fixture must expire while the first write is already pending after one verified ledger read');
   const second = write.ledger.updatePerformanceLedger([], new write.clock.Date());
   await write.clock.flush();
-  assert.equal(write.blobCalls.length, 5, 'An outer deadline cannot release the ledger lock while its issued put remains pending');
+  assert.equal(write.blobCalls.length, 3, 'An outer deadline cannot release the ledger lock while its issued put remains pending');
   slowPut.resolve({ url: write.blobUrl });
   await assert.rejects(write.clock.settle(writeWork), error => write.helper.isTop5Deadline(error));
   const secondResult = await write.clock.settle(second);
   assert.equal(secondResult.ok, true, 'An outside-request ledger update may proceed after the expired writer settles');
-  assert.deepEqual(write.blobCalls.slice(5).map(call => call.operation), ['list', 'get', 'list', 'get', 'put', 'list', 'get'], 'The expired writer must skip verification; the next writer retains all reconciliation reads');
+  assert.deepEqual(write.blobCalls.slice(3).map(call => call.operation), ['list', 'get', 'put', 'list', 'get'], 'The expired writer must skip verification; the next writer retains its basis and post-write reconciliation reads');
   assert.equal(write.clock.pendingTimers(), 0);
   assertPrivateLogs(write);
 }
