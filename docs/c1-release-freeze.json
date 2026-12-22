@@ -93,7 +93,7 @@
     "lib/fmpQuotes.js": "4a435966640c03ecf7068440380aaead13e91077",
     "lib/fmpSymbols.js": "e8dcbfe6ee4450cf3c18f1197a75286a82bb3c39",
     "lib/fmpResearchBacktest.js": "d1dd96b73640c911d64aa4b9bc4eedb127e6458b",
-    "lib/fullMarketDiscovery.js": "a55dbf86551fcd65e3a10cbc866e436b6299bbaa",
+    "lib/fullMarketDiscovery.js": "9a7e4254df64dccc1002cc8b5db5902a90eecc75",
     "lib/historicalSignalEvaluator.js": "c0aa638b88e5259c8ba779622b0b82b7841af039",
     "lib/marketCycleUniverse.js": "acb812cd0f07f32b4073994fda7539a5d18e60a4",
     "lib/marketSession.js": "7050101394820e1d1b94694fab8375009b374a8c",
