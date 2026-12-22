@@ -5,6 +5,20 @@ import { refreshAllFmpFundamentalsBulk } from "../../../lib/fmpFundamentals";
 
 export const config = { maxDuration: 240 };
 
+function memorySnapshot() {
+  try {
+    const value = process.memoryUsage();
+    return {
+      rssBytes: Number.isFinite(value.rss) ? Math.round(value.rss) : null,
+      heapUsedBytes: Number.isFinite(value.heapUsed) ? Math.round(value.heapUsed) : null,
+      externalBytes: Number.isFinite(value.external) ? Math.round(value.external) : null,
+      arrayBuffersBytes: Number.isFinite(value.arrayBuffers) ? Math.round(value.arrayBuffers) : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function authorized(req) {
   const secret = process.env.CRON_SECRET;
   const supplied = String(req.headers.authorization || "");
@@ -26,6 +40,7 @@ export default async function handler(req, res) {
   if (!authorized(req))
     return res.status(401).json({ error: "Unauthorized" });
   try {
+    const memoryBefore = memorySnapshot();
     let membershipDiagnostic = null;
     try {
       membershipDiagnostic = await collectC1FmpMembershipDiagnostic({ now: new Date() });
@@ -40,7 +55,9 @@ export default async function handler(req, res) {
     }
     if (membershipDiagnostic)
       console.info("[c1-fmp-membership]", JSON.stringify(membershipDiagnostic));
+    const memoryAfterMembershipProbe = memorySnapshot();
     const snapshot = await refreshFullMarketDiscovery();
+    const memoryAfterDiscovery = memorySnapshot();
     let fundamentals = null;
     try {
       fundamentals = await refreshAllFmpFundamentalsBulk(
@@ -54,6 +71,18 @@ export default async function handler(req, res) {
         fallback: "bounded per-symbol cache refresh remains active",
       };
     }
+    const memoryAfterFundamentals = memorySnapshot();
+    console.info("[c1-full-market-discovery-memory]", JSON.stringify({
+      memorySamples: {
+        before: memoryBefore,
+        afterMembershipProbe: memoryAfterMembershipProbe,
+        afterDiscovery: memoryAfterDiscovery,
+        afterFundamentals: memoryAfterFundamentals,
+      },
+      sourceUniverseSize: snapshot.sourceUniverseSize,
+      eligibleUniverseSize: snapshot.eligibleUniverseSize,
+      candidateCount: snapshot.candidateCount,
+    }));
     res.setHeader("Cache-Control", "no-store");
     return res.status(200).json({
       ok: true,

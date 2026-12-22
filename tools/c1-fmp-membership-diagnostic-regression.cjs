@@ -39,7 +39,7 @@ const response=rows=>({ok:true,status:200,json:async()=>rows});
   .replace(/^import .*;\n/gm,'').replace(/export default /g,'').replace(/export /g,'');
  const routeLogs=[], snapshot={builtAt:'2026-12-22T00:00:00Z',sourceUniverseSize:503,eligibleUniverseSize:500,candidateCount:500,maxProviderCalls:2,eligibleSymbols:[],candidates:[]};
  let diagnosticCalls=0, discoveryCalls=0;
- const box={Buffer,process:{env:{CRON_SECRET:'synthetic-cron-secret'}},timingSafeEqual:(a,b)=>a.equals(b),
+ const box={Buffer,process:{env:{CRON_SECRET:'synthetic-cron-secret'},memoryUsage:()=>({rss:120,heapUsed:60,external:4,arrayBuffers:1})},timingSafeEqual:(a,b)=>a.equals(b),
   refreshFullMarketDiscovery:async()=>{discoveryCalls++;return snapshot;},
   refreshAllFmpFundamentalsBulk:async()=>({ok:true}),
   collectC1FmpMembershipDiagnostic:async()=>{diagnosticCalls++;throw Error('PRIVATE_PROBE_ERROR');},
@@ -52,6 +52,12 @@ const response=rows=>({ok:true,status:200,json:async()=>rows});
  assert.equal(diagnosticCalls,1);assert.equal(discoveryCalls,1);
  assert(!routeLogs.join(' ').includes('PRIVATE_PROBE_ERROR'));
  assert(routeLogs.some(line=>line.includes('[c1-fmp-membership]')&&line.includes('DIAGNOSTIC_UNAVAILABLE')));
+ const memoryLine=routeLogs.find(line=>line.startsWith('[c1-full-market-discovery-memory] '));
+ assert(memoryLine,'Daily full-market production run exposes process memory samples without portfolio or symbol rows');
+ const memoryPayload=JSON.parse(memoryLine.slice('[c1-full-market-discovery-memory] '.length));
+ assert.equal(memoryPayload.memorySamples.before.heapUsedBytes,60);
+ assert.equal(memoryPayload.memorySamples.afterDiscovery.rssBytes,120);
+ assert.equal(memoryPayload.candidateCount,500);
  box.collectC1FmpMembershipDiagnostic=async()=>({contract:'c1-fmp-membership-diagnostic-v1',status:'collected',source:'FMP',executable:false,current:{rows:500,sha256:'a'.repeat(64)},historical:{rows:9,sha256:'b'.repeat(64)}});
  routeRes=responseSink();
  await box.run({method:'GET',headers:{authorization:'Bearer synthetic-cron-secret'}},routeRes);
