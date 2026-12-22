@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require(
 const {createHarness,CURRENT}=require('./top5-performance-regression.cjs');
 const {readLegacyTop5Source}=require('./c1-screen-production-extraction.cjs');
 const original=readLegacyTop5Source();
-assert.equal(crypto.createHash('sha1').update('blob '+Buffer.byteLength(original)+'\0').update(original).digest('hex'),'a882b44c0e009828068ada3efb3af97fdf45e3d4','The entire original route is reconstructed, including all caches/deadlines/ranking/observation/serialization');
+assert.equal(crypto.createHash('sha1').update('blob '+Buffer.byteLength(original)+'\0').update(original).digest('hex'),'62d4e1b98de515ee417262dc76863667c574d4eb','The restored route includes the bounded response change and retains caches/deadlines/ranking/observation/serialization');
 const clone=value=>JSON.parse(JSON.stringify(value));
 const noIdentity=response=>{const result=clone(response);delete result.headers['X-C1-Request-Id'];return result;};
 class BlobPreconditionFailedError extends Error{}
