@@ -17,6 +17,7 @@ async function main(){
  const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://127.0.0.1');
   if(url.pathname==='/client.js'){res.writeHead(200,{'content-type':'application/javascript'});return res.end(fs.readFileSync(path.join(out,'client.js')));}
+  if(url.pathname==='/favicon.ico'){res.writeHead(204);return res.end();}
   if(url.pathname==='/api/c1-index-manual-review'){
    assert.equal(req.headers.authorization,'Bearer '+syncKey);
    if(req.method==='GET'){
