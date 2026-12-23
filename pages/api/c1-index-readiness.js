@@ -7,7 +7,7 @@ export function createC1IndexReadinessHandler({read=readIndexNoticeHealth,clock=
   res.setHeader('Cache-Control','no-store');
   if(req.method!=='GET'){res.setHeader('Allow','GET');return res.status(405).json({error:'Method not allowed'});}
   let health;try{health=await read({now:clock()});}catch{}
-  const codes=new Set(['TIMEOUT','NETWORK','HTTP_403','HTTP_429','HTTP_500','HTTP_502','HTTP_503',
+  const codes=new Set(['TIMEOUT','NETWORK','NOT_CONFIGURED','HTTP_403','HTTP_429','HTTP_500','HTTP_502','HTTP_503',
    'COVERAGE','ARCHIVE_FORMAT','SOURCE_FORMAT','PUBLIC_COLLECTION','STORAGE_READ','EVIDENCE_PUBLICATION']);
   const at=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))?new Date(x).toISOString():null;
   const status=['healthy','degraded','stale','unknown','unavailable'].includes(health?.status)?health.status:'unavailable';
