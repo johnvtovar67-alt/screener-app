@@ -10,6 +10,7 @@ const newInitial="const quoteRows=await quoteBatch(required),quotesAt=Date.now()
 const oldExtra="const extra=await quoteBatch(missing);\n   for(const row of extra){const symbol=canonicalSymbol(row.symbol);if(missing.includes(symbol))quotes.set(symbol,row);}";
 const newExtra="const extra=await quoteBatch(missing),extraQuotes=indexC1OpeningQuoteRows(extra,missing);\n   for(const [symbol,row]of extraQuotes){if(quotes.has(symbol))throw new Error('Duplicate opening quote for '+symbol);quotes.set(symbol,row);}";
 function restore(file,source){
+ source=require('./c1-fmp-index-source-inverse.cjs').restore(file,source);
  if(file!=='lib/c1AccountOpeningProvider.js'||blob(source)!==afterHash)return source;
  for(const [before,after]of [[oldHeader,newHeader],[oldInitial,newInitial],[oldExtra,newExtra]]){
   assert.equal(source.split(after).length,2,'Unique R6 quote-identity inverse');
