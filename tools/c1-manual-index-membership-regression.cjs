@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const crypto=require('node:crypto');
-const {createResearchModuleLoader}=require('./research-module-loader.cjs');
-const root=process.cwd(),load=createResearchModuleLoader(root).load;
+require('tsx/cjs');
+const load=file=>require('../'+file);
 const manualModule=load('lib/c1ManualIndexMembership.js'),evidenceApi=load('lib/c1FmpIndexEvidence.js');
 const hash=value=>crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const objects=new Map();let sequence=0,failWrite=false;

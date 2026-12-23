@@ -32,7 +32,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Reject critical production dependency advisories
         run: npm audit --omit=dev --audit-level=critical
-      - name: Build and run regression suite
+      - name: Mandatory static, production-path, workflow and regression gates
         run: npm run build
 
   browser-rehearsal:

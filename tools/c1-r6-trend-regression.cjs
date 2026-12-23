@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
-const {createResearchModuleLoader}=require('./research-module-loader.cjs');
+require('tsx/cjs');
 require('./c1-r6-trend-predicate.cjs');
-const load=createResearchModuleLoader(process.cwd());
+const load={load:file=>require('../'+file)};
 const {r6TrendFirstClose,validatedR6TrendFirstClose}=load.load('lib/c1R6TrendPolicy.js');
 const start='2026-12-16';
 assert.equal(r6TrendFirstClose(),start,'The production first close must be fixed');
@@ -16,9 +16,15 @@ const history=(day,weak=true)=>({
 });
 const sources=['2026-12-17',date,next].map(d=>history(d)).concat(history(last,false));
 const before=JSON.stringify(sources);
-const configured=day=>createResearchModuleLoader(process.cwd(),{
- 'lib/c1R6TrendPolicy.js':{r6TrendFirstClose:()=>day}
-}).load('lib/c1R6TrendReview.js').createR6TrendReview;
+const configured=day=>{
+ const policy=require.resolve('../lib/c1R6TrendPolicy.js'),review=require.resolve('../lib/c1R6TrendReview.js');
+ const oldPolicy=require.cache[policy],oldReview=require.cache[review];
+ try{
+  require.cache[policy]={...oldPolicy,exports:{...oldPolicy.exports,r6TrendFirstClose:()=>day}};
+  delete require.cache[review];
+  return require(review).createR6TrendReview;
+ }finally{require.cache[policy]=oldPolicy;require.cache[review]=oldReview;}
+};
 assert.equal(configured(null)(sources),null);
 for(const invalid of [null,'2026-12-15','2026-12-19','2026-12-25','2026-13-01','true']){
  assert.throws(()=>validatedR6TrendFirstClose(invalid),/prospective/);

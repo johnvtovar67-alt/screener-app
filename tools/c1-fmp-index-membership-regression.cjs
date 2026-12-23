@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
-const {createResearchModuleLoader}=require('./research-module-loader.cjs');
-const load=createResearchModuleLoader(process.cwd()).load;
+require('tsx/cjs');
+const load=file=>require('../'+file);
 const {normalizeFmpIndexChanges,reconcileFmpIndexMembership,c1RequiredIndexProfiles}=load('lib/c1FmpIndexMembership.js');
 const {collectFmpIndexEvidence,reconcileCollectedFmpIndex}=load('lib/c1FmpIndexEvidence.js');
 const baseline={date:'2026-12-18',universeSymbols:['AAA','ARE','MOS'],signals:[
