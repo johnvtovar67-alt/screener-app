@@ -25,7 +25,7 @@ pathlib.Path('tools/fixtures/c1-r6-account-recovery-source-seams-v2.json').write
  const r=spawnSync('python',['-c',script],{encoding:'utf8'});if(r.stderr)process.stderr.write(r.stderr);assert.equal(r.status,0);
 }else{
  const f=require('./fixtures/c1-r6-account-recovery-source-seams-v2.json'),{restore,blob}=require('./c1-r6-account-recovery-seams.cjs');
- for(const [file,row]of Object.entries(f.files)){let raw=fs.readFileSync(file,'utf8');
+ for(const [file,row]of Object.entries(f.files)){let raw=require('./c1-fmp-index-source-inverse.cjs').restore(file,fs.readFileSync(file,'utf8'));
  if(file==='pages/api/cron/c1-index.js'&&blob(raw)==='6a3ad9c239239e0f0a034a391501a277dae691c3'){
   const after="if ((result.status === 'advanced' || (result.status === 'already-current' && new Date().getUTCMinutes()<15)) && typeof collectC1FmpMembershipDiagnostic === 'function')";
   const before="if (result.status === 'advanced' && typeof collectC1FmpMembershipDiagnostic === 'function')";
