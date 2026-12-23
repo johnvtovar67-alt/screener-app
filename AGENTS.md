@@ -460,3 +460,16 @@ existing liquidation, ownership, funding and order safeguards. Never invent
 fills or modify account records. Require verified current membership and
 authoritative announcements, with safe blocking for conflicts and outages.
 See docs/operations/c1-index-management.md.
+
+## Owner-authorized R6 weekly-source preparation isolation — December 23, 2026
+The owner reports a production cron run where the current daily index had been
+prepared, but a later `prepare` exception marked `/api/c1-readiness` as
+`INDEX_UPDATE_FAILED`. Isolate supplementary weekly-source enrichment failures
+from successful daily-index preparation. Keep weekly evidence pending or
+unknown and retain every existing weekly purchase gate. A failure in primary
+daily preparation must continue to fail closed. Preserve membership checks,
+GT10, Q5, sealed selections, cooldowns, protective monitoring, actual-fill
+recording, all financial records and all other safeguards. Make no brokerage
+connection, trading-rule, investment-methodology or data-source changes.
+Document the defect and focused tests in
+`docs/operations/c1-weekly-preparation-isolation-20261223.md`.
