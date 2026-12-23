@@ -1,8 +1,8 @@
 'use strict';
 const assert = require('node:assert/strict');
 const {createHash} = require('node:crypto');
-const loader = require('./research-module-loader.cjs').createResearchModuleLoader();
-const load = name => loader.load('lib/' + name + '.js');
+require('tsx/cjs');
+const load = name => require('../lib/' + name + '.js');
 const dispatch = load('c1WeeklyDispatch'), scope = dispatch.registerC1WeeklyContext({research:true});
 dispatch.installC1WeeklyContextReader(() => scope);
 const consumers = load('c1R6NativeSimulator').researchFeasibleOriginalFConsumers();

@@ -3,12 +3,14 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "prebuild": "node tools/c1-release-freeze-check.cjs && node tools/canonical-integrity.cjs && node tools/run-regressions.cjs",
+    "prebuild": "npm run check:static && npm run check:r6-production && node tools/c1-release-freeze-check.cjs && node tools/canonical-integrity.cjs && node tools/run-regressions.cjs",
     "build": "next build",
     "start": "next start",
-    "verify": "node tools/c1-release-freeze-check.cjs && node tools/canonical-integrity.cjs && node tools/run-regressions.cjs",
+    "verify": "npm run check:static && npm run check:r6-production && node tools/c1-release-freeze-check.cjs && node tools/canonical-integrity.cjs && node tools/run-regressions.cjs",
     "research:backtest": "node tools/run-walk-forward-backtest.cjs",
-    "research:preflight": "node tools/fmp-research-preflight.cjs"
+    "research:preflight": "node tools/fmp-research-preflight.cjs",
+    "check:static": "eslint lib pages components src data/c1-index-announcements.js --no-error-on-unmatched-pattern && node tools/r6-static-mutations.cjs",
+    "check:r6-production": "node tools/r6-production-path.cjs && node --max-old-space-size=1536 tools/r6-production-workflow.cjs && node tools/r6-production-journeys.cjs"
   },
   "dependencies": {
     "@vercel/blob": "3.0.1",
@@ -18,5 +20,12 @@
   },
   "overrides": {
     "postcss": "8.5.28"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "espree": "^11.2.0",
+    "globals": "^17.15.1",
+    "tsx": "^4.23.16"
   }
 }

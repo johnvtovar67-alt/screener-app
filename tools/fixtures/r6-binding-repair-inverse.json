@@ -1,0 +1,26 @@
+{
+  "lib/c1DatedBookStore.js": {
+    "beforeHash": "b0f45da760c59371c87c4f475ad8e4aa1bbcd887",
+    "afterHash": "e7f3837fa89c933d163e169e4d6744709f897a32",
+    "chunks": [
+      {
+        "before": "import {c1WeeklySourceReadiness} from './c1WeeklySourceReadiness';\nimport {certifyC1WeeklySupplement} from './c1WeeklySource';\nimport {c1R6ScheduledF} from './c1WeeklyPolicy';\nimport {latestCompletedMarketSessionDay} from './marketSession';\nimport {createHash,randomUUID} from 'node:crypto';\nimport {registerC1PublicHistory} from './c1R6PublicHistory';\nimport {c1R6FirstSourcePath,c1R6FirstSourceWindow,acceptC1R6FirstSource,verifyC1R6FirstSource,C1_R6_FIRST_SOURCE_DATE,C1_R6_FIRST_APPROVED_AT} from './c1R6FirstSource';\n",
+        "after": "import {c1WeeklySourceReadiness} from './c1WeeklySourceReadiness';\nimport {certifyC1WeeklySupplement} from './c1WeeklySource';\nimport {c1R6ScheduledF} from './c1WeeklyPolicy';\nimport {latestCompletedMarketSessionDay,marketSessionDistance} from './marketSession';\nimport {verifyC1FormationMembership} from './c1IndexReconciliation';\nimport {createHash,randomUUID} from 'node:crypto';\nimport {registerC1PublicHistory} from './c1R6PublicHistory';\nimport {c1R6FirstSourcePath,c1R6FirstSourceWindow,acceptC1R6FirstSource,verifyC1R6FirstSource,C1_R6_FIRST_SOURCE_DATE,C1_R6_FIRST_APPROVED_AT} from './c1R6FirstSource';\n"
+      }
+    ]
+  },
+  "lib/fmpResearchBacktest.js": {
+    "beforeHash": "d1dd96b73640c911d64aa4b9bc4eedb127e6458b",
+    "afterHash": "58c034b946a18420fa0052ba400ebb2e4cccd1d6",
+    "chunks": [
+      {
+        "before": "      `The compiled research dataset ends at ${datasetThrough || \"an unknown date\"}; ${V11_FORWARD_EXTENSION_TARGET} is required`,\n    );\n  if (\n    !compileOnly &&\n    !force &&\n    existing?.status === \"complete\" &&\n    number(existing?.version, 0) >= ALPHA_CREATOR_REPORT_VERSION &&\n",
+        "after": "      `The compiled research dataset ends at ${datasetThrough || \"an unknown date\"}; ${V11_FORWARD_EXTENSION_TARGET} is required`,\n    );\n  if (\n    !force &&\n    existing?.status === \"complete\" &&\n    number(existing?.version, 0) >= ALPHA_CREATOR_REPORT_VERSION &&\n"
+      },
+      {
+        "before": "      `The compiled research dataset ends at ${datasetThrough || \"an unknown date\"}; ${V11_FORWARD_EXTENSION_TARGET} is required`,\n    );\n  if (\n    !compileOnly &&\n    !force &&\n    existing?.status === \"complete\" &&\n    number(existing?.version, 0) >= 2 &&\n",
+        "after": "      `The compiled research dataset ends at ${datasetThrough || \"an unknown date\"}; ${V11_FORWARD_EXTENSION_TARGET} is required`,\n    );\n  if (\n    !force &&\n    existing?.status === \"complete\" &&\n    number(existing?.version, 0) >= 2 &&\n"
+      }
+    ]
+  }
+}

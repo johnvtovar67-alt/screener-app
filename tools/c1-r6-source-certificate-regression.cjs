@@ -1,6 +1,6 @@
 // Existing accepted source -> new append-only certificate; invented prices only.
 const assert=require('node:assert/strict'),crypto=require('node:crypto');
-const {createResearchModuleLoader}=require('./research-module-loader.cjs'),loader=createResearchModuleLoader();
+const {createResearchModuleLoader}=require('./research-module-loader.cjs'),loader=process.env.R6_PRODUCTION_BINDINGS==='1'?(require('tsx/cjs'),{load:(file,from=require('node:path').join(process.cwd(),'__research__.js'))=>require(file.startsWith('node:')||(!file.startsWith('.')&&!file.startsWith('lib/')&&!file.startsWith('pages/')&&!file.startsWith('data/')&&!file.startsWith('tools/'))?file:require('node:path').resolve(file.startsWith('.')?require('node:path').dirname(from):process.cwd(),file))}):createResearchModuleLoader();
 const {compileC1LiveInput}=loader.load('lib/c1LiveInput.js'),{acceptC1DatedInput}=loader.load('lib/c1DatedBook.js'),source=loader.load('lib/c1WeeklySource.js');
 const clone=x=>JSON.parse(JSON.stringify(x)),hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const dates=require('./fixtures/c1-r6-formation-golden-v1.json').dates,date=dates.at(-1),observedAt='2026-11-27T19:30:00.000Z',now=new Date(observedAt);

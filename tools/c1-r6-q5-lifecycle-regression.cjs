@@ -2,8 +2,8 @@
 // Synthetic sealed assignments and allocation ledgers. No account, clock,
 // provider or external research artifact is required for this regression.
 const assert=require('node:assert/strict');
-const loader=require('./research-module-loader.cjs').createResearchModuleLoader();
-const mod=name=>loader.load('lib/'+name+'.js');
+require('tsx/cjs');
+const mod=name=>require('../lib/'+name+'.js');
 const {nextC1PolicySession:next,reconcileC1AccountInvestmentPeriods:reconcile}=mod('c1AccountStockCooldown');
 const dig=value=>JSON.stringify(value);
 const same=(a,b)=>assert.deepEqual(JSON.parse(dig(a)),JSON.parse(dig(b)));
