@@ -1,0 +1,15 @@
+{
+  "contract": "c1-weekly-preparation-isolation-inverse-v1",
+  "files": {
+    "lib/c1IndexLifecycle.js": {
+      "beforeHash": "627b7db4ab4f1b021665320366b8bc4da96fd7f1",
+      "afterHash": "6467df10e27b152ebfa56ca315c5b8a18e9c452c",
+      "chunks": [
+        {
+          "before": "  const weekly=async()=>{if(now.toISOString()<'2026-11-30')return {view:null,result:{status:'before-weekly-activation'}};\n    const result=await (enrichWeekly||enrichStoredC1WeeklySource)({now,collect,budgetMs:Math.max(0,240000-(Date.now()-producerStarted))});\n    const view=result.sourceDate?await prepare({now}):null;\n    return {view:view&&result.sourceReadiness?.contract==='c1-weekly-source-readiness-v1'&&result.sourceReadiness.discretionaryAuthority===false?{...view,weeklySourceDiagnostic:result.sourceReadiness}:view,result};};",
+          "after": "  const weekly=async()=>{if(now.toISOString()<'2026-11-30')return {view:null,result:{status:'before-weekly-activation'}};\n    // Weekly native-source work is supplementary to the independently prepared\n    // daily index. Keep its failure from changing a current daily index into an\n    // INDEX_UPDATE_FAILED state. The weekly evidence remains pending/unknown,\n    // so its own fail-closed purchase gates are unchanged.\n    onStage('weekly-source');\n    try {\n      const result=await (enrichWeekly||enrichStoredC1WeeklySource)({now,collect,budgetMs:Math.max(0,240000-(Date.now()-producerStarted))});\n      const view=result.sourceDate?await prepare({now}):null;\n      return {view:view&&result.sourceReadiness?.contract==='c1-weekly-source-readiness-v1'&&result.sourceReadiness.discretionaryAuthority===false?{...view,weeklySourceDiagnostic:result.sourceReadiness}:view,result};\n    } catch {\n      // Do not log provider or storage exception text. The normal preparation\n      // has already returned a verified `prior` book at every call site.\n      console.warn('[c1-index]',JSON.stringify({status:'pending',stage:'weekly-source',reason:'Preparation unavailable'}));\n      return {view:null,result:{status:'pending',sourceDate:prior.sourceSessionDate,\n        sourceReadiness:prior.weeklySourceDiagnostic}};\n    }\n  };"
+        }
+      ]
+    }
+  }
+}
