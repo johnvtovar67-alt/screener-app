@@ -1,0 +1,21 @@
+{
+  "contract": "c1-manual-index-fallback-exact-source-inverse-v1",
+  "baselineCommit": "2450941e2e26e57a0a177677a7ca7c0c0d7f7d10",
+  "files": {
+    "lib/c1AccountOpeningProvider.js": {
+      "beforeHash": "fa1a2ba500e5a810e891f93ace9e449fca1ec135",
+      "afterHash": "5ecc737ce273fad767f32efbf9a8724b4e5a3b6a",
+      "beforeFixture": "tools/fixtures/c1-manual-index-provider-before.js"
+    },
+    "lib/c1LiveInputProvider.js": {
+      "beforeHash": "f7d35c27ca1f6a59785d52636b8a8ded851b2fb6",
+      "afterHash": "6fcceaa22ec538cc1e678558a1d94ea1b150572c",
+      "beforeFixture": "tools/fixtures/c1-manual-index-live-provider-before.js"
+    },
+    "lib/c1WeeklySource.js": {
+      "beforeHash": "65b828c8551a9ec3517008306c45d63296fca405",
+      "afterHash": "c8af1a2fe5d3c8f96324182e1196f5e6ea8716e0",
+      "beforeFixture": "tools/fixtures/c1-manual-index-weekly-source-before.js"
+    }
+  }
+}

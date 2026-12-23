@@ -53,6 +53,9 @@ jobs:
       - name: Rehearse normal account and opening recovery
         if: matrix.journey == 'normal'
         run: node tools/c1-normal-refresh-browser.cjs
+      - name: Rehearse owner-assisted index verification
+        if: matrix.journey == 'normal'
+        run: node tools/c1-manual-index-browser.cjs
       - name: Rehearse actual screen provider and interrupted cash response
         if: matrix.journey == 'actual-screen'
         env:

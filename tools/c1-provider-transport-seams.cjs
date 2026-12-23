@@ -110,8 +110,8 @@ const changes={
         "import {fetchEventRiskMap} from './eventRisk';\nimport {normalizeHistoricalBars} from './fmpPriceBars';\n"
       ],
       [
-        "  receipt:{provider:'FMP',observedAt:now.toISOString(),membershipCheckedTwice:true,previousAdjustedClosesUnchanged:priceBasisRevisions.length===0,quoteMaximumAgeSeconds:120,symbolConvention:'explicit-BF.B-BRK.B-share-class-aliases'}};\n}\nexport async function collectC1AccountOpening({baseline,symbols,now=new Date(),allowPriceRevisionReview=false,fetcher=fetch,apiKey=fmpApiKey({allowLegacy:true}),collectEvents=fetchEventRiskMap}={}){\n if(!apiKey)throw new Error('Market data provider is not configured');\n if(!marketExecutionState(now).isOpen)return null;\n",
-        "  receipt:{provider:'FMP',observedAt:now.toISOString(),membershipCheckedTwice:true,previousAdjustedClosesUnchanged:priceBasisRevisions.length===0,quoteMaximumAgeSeconds:120,symbolConvention:'explicit-BF.B-BRK.B-share-class-aliases'}};\n}\nexport async function collectC1AccountOpening({baseline,symbols,now=new Date(),allowPriceRevisionReview=false,fetcher=fetch,apiKey=process.env.FMP_API_KEY||process.env.FMP_KEY,collectEvents=fetchEventRiskMap}={}){\n if(!apiKey)throw new Error('Market data provider is not configured');\n if(!marketExecutionState(now).isOpen)return null;\n"
+        "apiKey=fmpApiKey({allowLegacy:true}),collectEvents=fetchEventRiskMap}={}){",
+        "apiKey=process.env.FMP_API_KEY||process.env.FMP_KEY,collectEvents=fetchEventRiskMap}={}){"
       ],
       [
         " async function request(endpoint,params={}){\n  const query=new URLSearchParams({...params,apikey:apiKey});let r,body;\n  try{r=await fetchFmpResponse('https://financialmodelingprep.com/stable/'+endpoint+'?'+query,{cache:'no-store',signal:AbortSignal.timeout(Math.max(1,Math.min(10000,deadline-Date.now())))},{fetcher});if(!r.ok)throw new Error();body=await readFmpJsonResponse(r);}catch{throw new Error('Opening market-data request failed');}\n  const rows=Array.isArray(body)?body:body?.historical;if(!Array.isArray(rows)||!rows.length)throw new Error('Opening market-data response was empty');return rows;\n }\n",
@@ -218,6 +218,7 @@ const changes={
   }
 };
 function restoreProviderTransport(file,source){
+ source=require('./c1-manual-index-fallback-source-seams.cjs').restore(file,source);
  source=require('./c1-saved-weekly-sale-inverse.cjs').restoreHistoryRetry(file,source);
  if(file==='lib/fmpFundamentals.js'){
   // Reverse the scoped bulk-row memory compaction before checking the older
@@ -235,7 +236,7 @@ function restoreProviderTransport(file,source){
  }
  if(file==='lib/eventRisk.js')source=require('./c1-merger-recovery-seams.cjs').restore(source);
  const change=changes[file];assert(change,'Known provider source');
- for(const [after,before]of change.parts){assert.equal(source.split(after).length,2,'Unique complete transport inversion: '+file);source=source.replace(after,before);}
+ for(const [after,before]of change.parts){assert.equal(source.split(after).length,2,'Unique complete transport inversion: '+file+' '+after.slice(0,120).replace(/\s+/g,' '));source=source.replace(after,before);}
  const hash=createHash('sha1').update('blob '+Buffer.byteLength(source)+'\0').update(source).digest('hex');
  assert.equal(hash,change.hash,'Entire pre-extraction production source recovered: '+file);
  return source;
