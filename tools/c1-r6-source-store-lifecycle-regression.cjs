@@ -25,7 +25,12 @@ function stable(v){return Array.isArray(v)?v.map(stable):v&&typeof v==='object'?
 function memory(){let n=1;const db=new Map([[path,{record:clone(legacy),etag:'v1'}]]),writes=[];const s={conflict:false,async read(p){const v=db.get(p);return v?clone(v):null;},async write(p,r,etag){const old=db.get(p);if(old?(old.etag!==etag):Boolean(etag))throw Error('PRECONDITION');if(p===path&&s.conflict){s.conflict=false;const {recordHash,...b}=old.record;b.concurrentMarketObservation='winning-source-write';db.set(p,{record:{...b,recordHash:hash(stable(b))},etag:'v'+(++n)});throw Error('PRECONDITION');}const result={record:clone(r),etag:'v'+(++n)};db.set(p,result);writes.push({path:p,bytes:JSON.stringify(r).length});return {etag:result.etag};},db,writes};return s;}
 const archiveStore=new Map();const archiveIO={async write(p,r){if(archiveStore.has(p))throw Error('EXISTS');archiveStore.set(p,clone(r));},async read(p){return archiveStore.get(p)?clone(archiveStore.get(p)):null;}};
 const archive=(value,options)=>observations.archiveC1WeeklySourceObservation(value,{...options,store:archiveIO});
+const weeklyInverse=require('./c1-weekly-preparation-inverse.cjs'),liveLifecycle=fs.readFileSync(root+'/lib/c1IndexLifecycle.js','utf8'),baseLifecycle=weeklyInverse.restore('lib/c1IndexLifecycle.js',liveLifecycle);
+assert.equal(weeklyInverse.blob(baseLifecycle),'627b7db4ab4f1b021665320366b8bc4da96fd7f1');
+assert.equal(weeklyInverse.restore('lib/c1IndexLifecycle.js',baseLifecycle),baseLifecycle);
+assert.equal(weeklyInverse.restore('lib/c1IndexLifecycle.js',liveLifecycle+'\n/* unreviewed */\n'),liveLifecycle+'\n/* unreviewed */\n');
 const checks=[];let maxRecordBytes=0;
+checks.push({case:'exact-weekly-preparation-source-inverse-preserves-prior-oracle',passed:true,priorSourceBlob:weeklyInverse.blob(baseLifecycle),unknownSourceRejected:true});
 function preserved(r){assert.equal(JSON.stringify(r.captures),JSON.stringify(legacy.captures));assert.equal(JSON.stringify(r.model),JSON.stringify(legacy.model));maxRecordBytes=Math.max(maxRecordBytes,JSON.stringify(r).length);}
 (async()=>{
  const io=memory();let collectCalls=0,nativeCalls=0,t=now.getTime();
