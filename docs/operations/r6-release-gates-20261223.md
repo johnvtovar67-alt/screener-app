@@ -11,3 +11,5 @@ Every application build runs `npm run verify` through the npm prebuild hook. Git
 - Synthetic December 28 close and December 29 opening exercise actual weekly selection, checked opening recommendations, recording and reload. The next scheduled formation and conditional opening are January 5 and 6.
 - Synthetic cron tests cover a provider outage and immutable daily book. Existing safeguards and financial records are unchanged.
 - Next action at this checkpoint is final hosted CI, browser checks, deployment identity and read-only production verification. Production acceptance requires those receipts. Private brokerage parity remains owner verified.
+
+Hosted candidate initially passed the new production journeys but failed the existing release freeze because the authorized CI workflow changed. The CI workflow hash is now explicitly re-pinned with scoped authorization.
