@@ -1,0 +1,54 @@
+{
+  "contract": "r6-historical-performance-reference-v1",
+  "sourcePeriod": {
+    "from": "2023-01-10",
+    "through": "2026-12-15",
+    "source": "completed cached GT10 and approved Q5 portfolio simulations",
+    "transactionCosts": "included in cached episode profit",
+    "dividends": "included from separately recorded episode dividend amounts"
+  },
+  "provenance": [
+    {
+      "artifact": "R6_Mixed_Q5_Research.zip",
+      "libraryPath": "/C1 Screener/R6_Mixed_Q5_Research.zip",
+      "sha256": "4854f97113ee9d25e7323f205681a4c34be0e63664cdcab597ed6c66f2181327"
+    },
+    {
+      "artifact": "R6_Complete_Evidence_2026-12-16.zip",
+      "libraryPath": "/C1 Screener/R6_Complete_Evidence_2026-12-16.zip",
+      "sha256": "c96c20ebe7ea729cc8cf4141601cef3c0858618a4d3d6712e5f4f50e0468fb2d"
+    }
+  ],
+  "strategies": {
+    "GT10": {
+      "completed": 182,
+      "wins": 95,
+      "losses": 87,
+      "breakeven": 0,
+      "winRatePct": 52.198,
+      "averageReturnPct": 2.495,
+      "medianWinReturnPct": 5.938,
+      "medianLossReturnPct": -4.213,
+      "profitFactor": 1.958138468699527,
+      "maxDrawdownPct": -18.946,
+      "averageWinReturnPct": 9.567,
+      "averageLossReturnPct": -5.227,
+      "medianReturnPct": 0.48182800802552284
+    },
+    "Approved Q5": {
+      "completed": 186,
+      "wins": 98,
+      "losses": 88,
+      "breakeven": 0,
+      "winRatePct": 52.688,
+      "averageReturnPct": 2.486,
+      "medianWinReturnPct": 6.075,
+      "medianLossReturnPct": -4.341,
+      "profitFactor": 1.9716394445632937,
+      "maxDrawdownPct": -19.827,
+      "averageWinReturnPct": 9.463,
+      "averageLossReturnPct": -5.283,
+      "medianReturnPct": 0.6151630927312809
+    }
+  }
+}
