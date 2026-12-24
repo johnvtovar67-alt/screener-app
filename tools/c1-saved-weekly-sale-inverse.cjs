@@ -7,6 +7,7 @@ const {restore:restoreGT10}=require('./c1-r6-gt10-inverse.cjs');
 const blob=text=>createHash('sha1').update('blob '+Buffer.byteLength(text)+'\0').update(text).digest('hex');
 
 function undo(file,source,pin){
+ source=require('./c1-performance-page-inverse.cjs').restore(file,source);
  if(!pin||blob(source)!==pin.afterHash)return source;
  for(const {before,after} of [...pin.chunks].reverse()){
   assert.equal(source.split(after).length,2);
