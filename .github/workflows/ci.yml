@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        journey: [normal, actual-screen, lifecycle-client]
+        journey: [normal, actual-screen, lifecycle-client, performance]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -66,6 +66,11 @@ jobs:
           C1_NORMAL_BROWSER_RELIABILITY: '1'
           C1_NORMAL_BROWSER_CASES: none
           C1_NORMAL_BROWSER_ADVANCED: frame-publication,lifecycle-client
+        run: node tools/c1-normal-refresh-browser.cjs
+      - name: Rehearse isolated read-only Performance tab
+        if: matrix.journey == 'performance'
+        env:
+          C1_NORMAL_BROWSER_PERFORMANCE: '1'
         run: node tools/c1-normal-refresh-browser.cjs
       - name: Keep synthetic failure evidence
         if: failure()
