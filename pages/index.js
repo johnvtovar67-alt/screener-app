@@ -1,3 +1,4 @@
+import dynamic from 'next/dynamic';
 import C1PartialMarketReview from '../components/C1PartialMarketReview';
 import {c1PriorActivityRequired} from '../lib/c1PriorActivity';
 import {currentC1HoldingRows,sameC1HoldingPeriod} from '../lib/c1CurrentHoldingRows';
@@ -41,6 +42,7 @@ import {reunderwriteExistingPosition} from "../lib/positionReunderwrite";
 import {latestCompletedMarketSessionDay,marketExecutionState} from "../lib/marketSession";
 import {cloneProjectedRisk,applyProjectedBuy as projectBuy,applyProjectedSale as projectSale,releaseExitRisk,wholeShareExecution} from "../lib/capitalSimulation";
 
+const C1PerformanceTab=dynamic(()=>import('../components/C1PerformanceTab'),{ssr:false,loading:()=> <section className="card" aria-label="R6 investment performance"><p role="status">Opening Performance…</p></section>});
 const KEY="stock_screener_portfolio_v1";
 const SYNC_KEY="stock_screener_portfolio_sync_key_v1";
 const C1_DRAWDOWN_KEY="stock_screener_c1_drawdown_v1";
@@ -947,7 +949,7 @@ export default function Home(){
     catch(e){setErr(e.message);}
     finally{const remaining=650-(Date.now()-started);if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));setChecking(false);}
   }
-  async function openTab(nextTab){setTab(nextTab);setErr("");manualVerificationPass.current=0;if(openedTabs.current.has(nextTab))return;openedTabs.current.add(nextTab);if(nextTab==="portfolio"){
+  async function openTab(nextTab){setTab(nextTab);if(nextTab==="performance")return;setErr("");manualVerificationPass.current=0;if(openedTabs.current.has(nextTab))return;openedTabs.current.add(nextTab);if(nextTab==="portfolio"){
     // An initial R6 load builds both tabs. A tap while it is pending joins it.
     // Older policies retain their original dedicated portfolio input refresh.
     openedTabs.current.delete('portfolio');
@@ -1207,9 +1209,10 @@ export default function Home(){
   const busy=reloading||loading||checking||accountBusy;
   const publicationStatus=c1PublicationStatus({sourceSessionDate:accountView?.decision?.publicationStatus?.sourceSessionDate,analysisSessionDate:accountView?.decision?.sourceSessionDate,selectionEvidence:accountView?.decision?.selectionEvidence,weeklyStatus:accountView?.decision?.weeklyPolicy?.status,now:new Date()});
   return <main>
-    <header><div><h1>🧠 Investment Operating System</h1><p>Expert analysis underneath. Portfolio-level risk governance on top.</p>{lastUpdated&&<small className="updated">Screen data as of {lastUpdated.toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"})}</small>}</div><button disabled={busy} onClick={handleReload}>{busy?"Reloading...":"Reload"}</button></header>
+    <header><div><h1>🧠 Investment Operating System</h1><p>Expert analysis underneath. Portfolio-level risk governance on top.</p>{lastUpdated&&<small className="updated">Screen data as of {lastUpdated.toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"})}</small>}</div>{tab!=="performance"&&<button disabled={busy} onClick={handleReload}>{busy?"Reloading...":"Reload"}</button>}</header>
     {["opportunities","portfolio"].includes(tab)&&<div className="refreshEvidence" aria-label="Market data freshness"><p>Analysis source session: {accountView?.decision?.sourceSessionDate||availableMarketReview?.sourceSessionDate||"unavailable"} · Expected completed session: {publicationStatus.expectedSessionDate||"unavailable"} · Last application refresh: {applicationRefreshAt?applicationRefreshAt.toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit"}):"pending"}</p><p role="status" data-publication-state={availableMarketReview&&!accountView?"partial-market-review":publicationStatus.code}>{availableMarketReview&&!accountView?"Market closing prices are available. Account valuation is pending.":publicationStatus.message}</p>{sharedLoadSeconds!==null&&<p>Opportunities and My Portfolio loaded together in {sharedLoadSeconds} seconds.</p>}{quoteRefreshStatus&&<p role="status">{quoteRefreshStatus}</p>}</div>}
-    <nav>{["opportunities","portfolio","themes","single"].map(x=><button className={tab==x?"active":""} onClick={()=>openTab(x)} key={x}>{x==="portfolio"?"My Portfolio":x[0].toUpperCase()+x.slice(1)}</button>)}</nav>
+    <nav>{["opportunities","portfolio","themes","single","performance"].map(x=><button className={tab==x?"active":""} onClick={()=>openTab(x)} key={x}>{x==="portfolio"?"My Portfolio":x[0].toUpperCase()+x.slice(1)}</button>)}</nav>
+    {tab==="performance"&&<C1PerformanceTab accountKey={syncKey}/>}
     {["opportunities","portfolio"].includes(tab)&&portfolio.some(row=>row.role==='Swing'&&!CASH.includes(sym(row)))&&<section className="card" aria-label="C1 stop verification" hidden style={{display:"none"}}>
       <h2>Stop verification</h2><p className="sub">C1 gives manual sell instructions. It does not place or maintain a Schwab stop order.</p>
       <ul>{portfolio.filter(row=>row.role==='Swing'&&!CASH.includes(sym(row))).map(held=>{
