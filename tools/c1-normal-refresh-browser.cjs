@@ -223,6 +223,16 @@ async function main(){
   if(url.pathname==='/api')return json({stock:{...api.fixture.screenRows().find(row=>row.symbol===url.searchParams.get('symbol')),quoteVerification:{verifiedRegularSession:true,providerAttempted:true,newDataAccepted:true}}});
   if(url.pathname==='/api/version')return json(versionPayload());
   if(url.pathname==='/client.js'){res.setHeader('content-type','text/javascript');res.end(fs.readFileSync(path.join(out,'client.js')));return;}
+  // The Performance tab is intentionally a separate on-demand webpack chunk.
+  // Serve emitted browser chunks from the synthetic fixture so this rehearsal
+  // exercises the same lazy-load path instead of remaining on Next's fallback.
+  const emittedChunk=path.basename(url.pathname);
+  if(emittedChunk.endsWith('.client.js')){
+   const chunkPath=path.resolve(out,emittedChunk);
+   if(chunkPath.startsWith(path.resolve(out)+path.sep)&&fs.existsSync(chunkPath)){
+    res.setHeader('content-type','text/javascript');res.end(fs.readFileSync(chunkPath));return;
+   }
+  }
   if(url.pathname==='/'){
    state.documentLoads++;
    const staleLocal={symbol:'FORMER',role:'Swing',shares:27,avgCost:403.38,openedAt:'2026-09-22'};
