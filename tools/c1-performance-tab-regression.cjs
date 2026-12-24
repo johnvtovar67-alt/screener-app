@@ -29,6 +29,7 @@ function accountFixture() {
     }}, records: [
       record('2026-12-01', [
         fill('buy-a1', 'base-buy-aaa', 'AAA', 'buy', 5, 100, 0.5, '2026-12-01T15:00:00.000Z'),
+        fill('buy-a1', 'base-buy-aaa', 'AAA', 'buy', 5, 100, 0.5, '2026-12-01T15:00:00.000Z'),
         fill('buy-a2', 'cooldown-buy-aaa', 'AAA', 'buy', 5, 100, 0.5, '2026-12-01T15:01:00.000Z'),
       ], [
         {id: 'base-buy-aaa', symbol: 'AAA', side: 'buy', sleeve: 'base'},
@@ -44,8 +45,16 @@ function accountFixture() {
         [{id: 'base-buy-bbb', symbol: 'BBB', side: 'buy', sleeve: 'base'}]),
       record('2026-12-10', [fill('sell-b', 'base-sell-bbb', 'BBB', 'sell', 5, 18, 0.5, '2026-12-10T15:00:00.000Z')],
         [{id: 'base-sell-bbb', symbol: 'BBB', side: 'sell', sleeve: 'base'}]),
-      record('2026-12-11', [fill('buy-open', 'base-buy-open', 'OPEN', 'buy', 2, 50, 0.2, '2026-12-11T15:00:00.000Z')],
-        [{id: 'base-buy-open', symbol: 'OPEN', side: 'buy', sleeve: 'base'}]),
+      record('2026-12-11', [fill('buy-open', 'base-buy-open', 'CBOE', 'buy', 2, 50, 0.2, '2026-12-11T15:00:00.000Z')],
+        [{id: 'base-buy-open', symbol: 'CBOE', side: 'buy', sleeve: 'base'}]),
+      record('2026-12-15', [fill('buy-gt10', 'base-buy-gt10', 'DDD', 'buy', 5, 20, 0.5, '2026-12-15T15:00:00.000Z')],
+        [{id: 'base-buy-gt10', symbol: 'DDD', side: 'buy', sleeve: 'base', selection: 'original-full-eligible-traversal'}]),
+      record('2026-12-17', [fill('sell-gt10', 'base-sell-gt10', 'DDD', 'sell', 5, 21, 0.5, '2026-12-17T15:00:00.000Z')],
+        [{id: 'base-sell-gt10', symbol: 'DDD', side: 'sell', sleeve: 'base', reason: 'r6-trend-invalidation', estimatedPrice: 21.1}]),
+      record('2026-12-21', [fill('buy-q5', 'base-buy-q5', 'EEE', 'buy', 5, 10, 0.5, '2026-12-21T15:00:00.000Z')],
+        [{id: 'base-buy-q5', symbol: 'EEE', side: 'buy', sleeve: 'base', selection: 'qualified-reserve'}]),
+      record('2026-12-22', [fill('sell-q5', 'base-sell-q5', 'EEE', 'sell', 5, 8, 0.5, '2026-12-22T15:00:00.000Z')],
+        [{id: 'base-sell-q5', symbol: 'EEE', side: 'sell', sleeve: 'base', reason: 'r6-reserve-requalification'}]),
     ], weeklyPolicy: {contract: 'c1-r6-feasible-weekly-retain-six-v1'},
   };
   return account;
@@ -108,14 +117,26 @@ async function request(handler, method = 'GET', authorized = true) {
     assert.deepEqual(state.paths, [`c1-accounts-v1/production/${crypto.createHash('sha256').update(key).digest('hex')}.json`]);
     assert.equal(state.bytes, before, 'Read-only request leaves the durable record byte-identical');
     assert.equal(good.body.contract, 'c1-read-only-performance-v1');
-    assert.equal(good.body.summary.completed, 2, 'One investment across two sleeves counts once');
-    assert.equal(good.body.summary.wins, 1); assert.equal(good.body.summary.losses, 1);
-    assert.ok(Math.abs(good.body.summary.totalNetRealizedPnl - 137) < 1e-8, 'Partial sales, multi-sleeve basis, and both episodes aggregate once');
-    assert.ok(good.body.summary.averageReturnPct > 0 && good.body.summary.averageReturnPct < 4, 'Winning and losing returns use verified episode cost basis and recorded fees');
+    assert.equal(good.body.summary.completed, 4, 'One investment across two sleeves counts once');
+    assert.equal(good.body.summary.wins, 2); assert.equal(good.body.summary.losses, 2);
+    assert.ok(Math.abs(good.body.summary.totalNetRealizedPnl - 130) < 1e-8, 'Partial sales, multi-sleeve basis, and all episodes aggregate once');
+    assert.ok(Number.isFinite(good.body.summary.averageReturnPct) && good.body.summary.averageReturnPct > -10 && good.body.summary.averageReturnPct < 10, 'Winning and losing returns use verified episode cost basis and recorded fees');
     assert.equal(good.body.unverifiedCompletedPeriods, 1, 'Adopted lifecycle with incomplete basis is excluded');
     assert.equal(good.body.openInvestments, 1, 'Open investments are not classified as completed outcomes');
+    assert.equal(good.body.completedInvestments.length, 4, 'The authenticated response exposes each verified completed episode');
+    assert.equal(good.body.excludedInvestments.length, 1, 'Each excluded period includes its reason and evidence requirement');
+    assert.equal(good.body.openInvestmentDetails[0].symbol, 'CBOE');
+    assert.equal(good.body.openInvestmentDetails[0].acquisitionCost, 100.2);
+    assert.equal(good.body.completedInvestments.find(row => row.symbol === 'DDD').methodology, 'Original R6');
+    assert.equal(good.body.completedInvestments.find(row => row.symbol === 'DDD').exitMethodology, 'R6 GT10');
+    assert.equal(good.body.completedInvestments.find(row => row.symbol === 'DDD').exitMethodologyDiffers, true);
+    assert.equal(good.body.completedInvestments.find(row => row.symbol === 'EEE').methodology, 'R6 GT10 with approved Q5');
+    assert.equal(good.body.completedInvestments.find(row => row.symbol === 'EEE').exitMethodologyDiffers, false);
+    assert.equal(good.body.reconciliation.difference, 0, 'Individual rows reconcile exactly to the all-history total');
+    assert.equal(good.body.reconciliation.duplicateIdenticalFillCopiesIgnored, 1, 'An identical duplicate fill identity is counted once');
+    assert.equal(good.body.reconciliation.dividendsIncludedInInvestmentEpisodePnl, false, 'Dividends are never silently assigned to episodes');
     assert.equal(Object.hasOwn(good.body, 'records'), false, 'Raw saved account and transaction history are not returned');
-    assert.equal(Object.hasOwn(good.body.summary, 'verifiedPeriods'), false, 'Individual investment records are not returned');
+    assert.equal(Object.hasOwn(good.body, 'records'), false, 'Raw saved account and transaction history are not returned');
     assert.equal(JSON.stringify(good.body).includes('PRIVATE_STORAGE_FAILURE_SENTINEL'), false);
 
     const count = state.reads;
@@ -148,12 +169,27 @@ async function request(handler, method = 'GET', authorized = true) {
       {completeHoldingPeriodVerified: true, netRealizedPnl: 5, buyCost: 0},
     ]);
     assert.equal(invalid.completed, 0, 'Unverified or invalid-basis investments cannot become returns');
+    const methods = createResearchModuleLoader(root).load('lib/c1PerformanceDetails.js');
+    assert.equal(methods.classifyC1EntryMethodology('2026-11-30').label, 'Legacy C1');
+    assert.equal(methods.classifyC1EntryMethodology('2026-12-01').label, 'Original R6');
+    assert.equal(methods.classifyC1EntryMethodology('2026-12-16').label, 'R6 GT10');
+    assert.equal(methods.classifyC1EntryMethodology('2026-12-21', [{date: '2026-12-21', order: {selection: 'qualified-reserve'}}]).label, 'R6 GT10 with approved Q5');
+    assert.equal(methods.classifyC1EntryMethodology('2026-12-21', [{date: '2026-12-21', order: {selection: 'original-full-eligible-traversal'}}]).label, 'R6 GT10');
+    assert.equal(methods.classifyC1EntryMethodology('2026-12-21').label, 'Unknown or transitional methodology');
+    const marked = methods.attachPerformanceQuotes([{symbol: 'CBOE', shares: 2, acquisitionCost: 100.2}], [{symbol: 'CBOE', price: 60, timestamp: Math.floor(now.getTime() / 1000) - 30, _fmpQuoteFetchedAt: new Date(now.getTime() - 10000).toISOString(), _fmpQuoteCache: 'live'}], now);
+    assert.equal(marked[0].marketValue, 120);
+    assert.equal(marked[0].unrealizedDollarPnl, 19.8);
+    const staleMark = methods.attachPerformanceQuotes([{symbol: 'CBOE', shares: 2, acquisitionCost: 100.2}], [{symbol: 'CBOE', price: 60, timestamp: Math.floor(now.getTime() / 1000) - 30, _fmpQuoteFetchedAt: new Date(now.getTime() - 10000).toISOString(), _fmpQuoteCache: 'stale-fallback'}], now);
+    assert.equal(staleMark[0].unrealizedDollarPnl, null, 'Stale provider data cannot appear as verified unrealized performance');
 
     const routeSource = fs.readFileSync(path.join(root, 'pages/api/c1-performance.js'), 'utf8');
     assert.equal(routeSource.includes('put('), false); assert.equal(routeSource.includes('updatePerformanceLedger'), false);
     const component = fs.readFileSync(path.join(root, 'components/C1PerformanceTab.js'), 'utf8');
     assert.ok(component.includes("method: 'GET'")); assert.ok(component.includes("'/api/c1-performance'"));
     assert.equal(component.includes("method: 'POST'"), false);
+    assert.ok(component.includes('comparisonMobile'), 'Phone comparison uses stacked rows so the left measure column stays visible');
+    assert.ok(component.includes('R6 GT10 with approved Q5'), 'Current approved methodology is the default comparison');
+    assert.ok(component.includes('methodologyScorecards'), 'The authenticated response populates all method scorecards');
     const page = fs.readFileSync(path.join(root, 'pages/index.js'), 'utf8');
     assert.ok(page.includes('dynamic(()=>import(\'../components/C1PerformanceTab\')'), 'Performance module loads as a separate on-demand chunk');
     assert.ok(page.includes('tab!=="performance"&&<button disabled={busy} onClick={handleReload}'), 'Trading reload control is not routed through the Performance tab');

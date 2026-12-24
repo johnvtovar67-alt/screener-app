@@ -1,13 +1,28 @@
 import {useCallback, useEffect, useState} from 'react';
 import reference from '../data/r6-performance-reference.json';
 
-const money = value => Number.isFinite(value) ? value.toLocaleString('en-US', {style: 'currency', currency: 'USD', maximumFractionDigits: 0}) : '—';
+const CURRENT_METHOD = 'R6 GT10 with approved Q5';
+const money = value => Number.isFinite(value) ? value.toLocaleString('en-US', {style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2}) : '—';
 const percent = value => Number.isFinite(value) ? `${value >= 0 ? '+' : ''}${value.toFixed(2)}%` : '—';
 const integer = value => Number.isFinite(value) ? value.toLocaleString('en-US') : '—';
-const actualValue = (summary, key, format = integer) => summary ? format(summary[key]) : '—';
+const date = value => typeof value === 'string' ? value.slice(0, 10) : '—';
+const summaryValue = (summary, key, format = integer) => summary ? format(summary[key]) : '—';
+const metrics = [
+  ['Completed investments', 'completed', integer], ['Profitable', 'wins', integer], ['Unprofitable', 'losses', integer],
+  ['Breakeven', 'breakeven', integer], ['Win rate', 'winRatePct', percent], ['Average net return', 'averageReturnPct', percent],
+  ['Median net return', 'medianReturnPct', percent], ['Average winning return', 'averageWinReturnPct', percent],
+  ['Median winning return', 'medianWinReturnPct', percent], ['Average losing return', 'averageLossReturnPct', percent],
+  ['Median losing return', 'medianLossReturnPct', percent], ['Profit factor', 'profitFactor', value => Number.isFinite(value) ? value.toFixed(2) : '—'],
+  ['Realized net P&L', 'totalNetRealizedPnl', money],
+];
+const benchmarks = {
+  'R6 GT10': reference.strategies.GT10,
+  'R6 GT10 with approved Q5': reference.strategies['Approved Q5'],
+};
 
 export default function C1PerformanceTab({accountKey = ''}) {
   const [state, setState] = useState({status: 'idle', data: null, message: ''});
+  const [selectedMethod, setSelectedMethod] = useState(CURRENT_METHOD);
   const load = useCallback(async () => {
     if (!accountKey) {
       setState({status: 'needs-account', data: null, message: ''});
@@ -32,37 +47,105 @@ export default function C1PerformanceTab({accountKey = ''}) {
   }, [accountKey]);
 
   useEffect(() => { void load(); }, [load]);
-  const summary = state.data?.summary;
-  const rows = [
-    ['Completed investments', actualValue(summary, 'completed'), integer(reference.strategies.GT10.completed), integer(reference.strategies['Approved Q5'].completed)],
-    ['Profitable', actualValue(summary, 'wins'), integer(reference.strategies.GT10.wins), integer(reference.strategies['Approved Q5'].wins)],
-    ['Unprofitable', actualValue(summary, 'losses'), integer(reference.strategies.GT10.losses), integer(reference.strategies['Approved Q5'].losses)],
-    ['Breakeven', actualValue(summary, 'breakeven'), integer(reference.strategies.GT10.breakeven), integer(reference.strategies['Approved Q5'].breakeven)],
-    ['Win rate', actualValue(summary, 'winRatePct', percent), percent(reference.strategies.GT10.winRatePct), percent(reference.strategies['Approved Q5'].winRatePct)],
-    ['Average net return per investment', actualValue(summary, 'averageReturnPct', percent), percent(reference.strategies.GT10.averageReturnPct), percent(reference.strategies['Approved Q5'].averageReturnPct)],
-    ['Median net return per investment', actualValue(summary, 'medianReturnPct', percent), percent(reference.strategies.GT10.medianReturnPct), percent(reference.strategies['Approved Q5'].medianReturnPct)],
-    ['Average winning investment return', actualValue(summary, 'averageWinReturnPct', percent), percent(reference.strategies.GT10.averageWinReturnPct), percent(reference.strategies['Approved Q5'].averageWinReturnPct)],
-    ['Median winning investment return', actualValue(summary, 'medianWinReturnPct', percent), percent(reference.strategies.GT10.medianWinReturnPct), percent(reference.strategies['Approved Q5'].medianWinReturnPct)],
-    ['Average losing investment return', actualValue(summary, 'averageLossReturnPct', percent), percent(reference.strategies.GT10.averageLossReturnPct), percent(reference.strategies['Approved Q5'].averageLossReturnPct)],
-    ['Median losing investment return', actualValue(summary, 'medianLossReturnPct', percent), percent(reference.strategies.GT10.medianLossReturnPct), percent(reference.strategies['Approved Q5'].medianLossReturnPct)],
-    ['Profit factor', actualValue(summary, 'profitFactor', value => Number.isFinite(value) ? value.toFixed(2) : '—'), reference.strategies.GT10.profitFactor.toFixed(2), reference.strategies['Approved Q5'].profitFactor.toFixed(2)],
-    ['Total realized net P&L', actualValue(summary, 'totalNetRealizedPnl', money), 'Different simulated capital base', 'Different simulated capital base'],
-  ];
-  return <section className="card" aria-label="R6 investment performance" data-read-only="true" style={{display: 'grid', gap: 14, marginTop: 16}}>
-    <div className="section" style={{alignItems: 'center', gap: 14}}>
-      <div><h2>Performance</h2><p className="sub">Owner-recorded completed investments compared with the existing GT10 and approved Q5 historical simulations.</p></div>
+  const data = state.data;
+  const summary = data?.summary;
+  const comparisonActual = data?.methodologyScorecards?.[selectedMethod];
+  const comparisonBacktest = benchmarks[selectedMethod] || null;
+  const allMethods = Object.entries(data?.methodologyScorecards || {});
+
+  return <section className="card performance" aria-label="R6 investment performance" data-read-only="true">
+    <div className="performanceHead">
+      <div><h2>Performance</h2><p className="sub">Read-only reporting from the existing saved investment record. Historical episodes retain their original methodology attribution.</p></div>
       <button type="button" onClick={load} disabled={state.status === 'loading'}>{state.status === 'loading' ? 'Loading…' : 'Refresh performance'}</button>
     </div>
-    <p style={{margin: 0, padding: '10px 12px', borderLeft: '3px solid #3975ad', background: '#f1f6fb', color: '#24394d'}}>Read-only view. Opening this tab only reads saved C1 investment history. It does not place trades, record fills, or change account data.</p>
-    {!accountKey && <div className="card" role="status"><b>Connect your existing saved portfolio to view recorded investments.</b><p className="sub">This view uses the sync key already saved in this browser. It does not connect to a brokerage.</p></div>}
+    <p className="readOnlyNotice">This view only reads saved fills and cash evidence. It does not place trades, record fills, change account data, or connect to a brokerage.</p>
+    {!accountKey && <div className="card" role="status"><b>Connect your existing saved portfolio to view recorded investments.</b><p className="sub">The tab uses the sync key already saved in this browser. It does not connect to a brokerage.</p></div>}
     {state.status === 'loading' && <p role="status">Loading saved investment history…</p>}
     {state.status === 'error' && <div className="card" role="status"><b>Performance data unavailable</b><p>{state.message}</p></div>}
     {state.status === 'ready' && <>
-      <p className="sub">Saved account history as of {state.data.asOfSession}. Actual rows are based on owner-recorded fills and are not brokerage-reconciled.</p>
-      <div className="scroll"><table><thead><tr><th>Measure</th><th>Saved C1 account</th><th>GT10 backtest</th><th>Approved Q5 backtest</th></tr></thead><tbody>{rows.map(([label, actual, gt10, q5]) => <tr key={label}><th scope="row">{label}</th><td>{actual}</td><td>{gt10}</td><td>{q5}</td></tr>)}</tbody></table></div>
-      <p className="sub">Completed actual investments: {integer(summary?.completed)}. Open investments excluded: {integer(state.data.openInvestments)}. Completed periods with incomplete adopted cost basis excluded: {integer(state.data.unverifiedCompletedPeriods)}.</p>
-      <p className="sub">Historical reference period: {reference.sourcePeriod.from} through {reference.sourcePeriod.through}. It includes modeled transaction costs and recorded dividends. Actual trade returns include recorded fill fees and approved cash-history adjustments where available. Dividends not allocated to an individual investment episode are excluded. Actual results are a small owner-entered sample and may have different sizing, dates, fills, fees, or account restrictions. Historical outcomes do not predict future results.</p>
+      <p className="sub">Owner-recorded account history through {data.asOfSession}. Entries and fills are not brokerage-reconciled.</p>
+
+      <section aria-labelledby="performance-method-comparison">
+        <h3 id="performance-method-comparison">Methodology scorecards</h3>
+        <p className="sub">The initial comparison is the current approved GT10 methodology with its conditional Q5 reserve, against the corresponding cached approved-Q5 backtest.</p>
+        <label className="methodPicker">Default comparison
+          <select aria-label="Performance methodology comparison" value={selectedMethod} onChange={event => setSelectedMethod(event.target.value)}>
+            <option value={CURRENT_METHOD}>{CURRENT_METHOD}</option>
+            <option value="R6 GT10">R6 GT10</option>
+            <option value="All history">All history</option>
+            <option value="Legacy C1">Legacy C1</option>
+            <option value="Original R6">Original R6</option>
+            <option value="Unknown or transitional methodology">Unknown or transitional methodology</option>
+          </select>
+        </label>
+        <div className="comparisonDesktop">
+          <table className="comparisonTable"><thead><tr><th scope="col">Measure</th><th scope="col">Selected actual entries</th><th scope="col">Matching cached backtest</th></tr></thead><tbody>
+            {metrics.map(([label, key, format]) => <tr key={key}><th scope="row">{label}</th><td>{summaryValue(selectedMethod === 'All history' ? summary : comparisonActual, key, format)}</td><td>{comparisonBacktest ? summaryValue(comparisonBacktest, key, format) : selectedMethod === 'All history' ? 'Method-specific benchmark unavailable' : 'No like-for-like cached backtest'}</td></tr>)}
+          </tbody></table>
+        </div>
+        <div className="comparisonMobile" aria-label="Selected methodology comparison">
+          {metrics.map(([label, key, format]) => <div className="compareLine" key={key}><b>{label}</b><span>Actual: {summaryValue(selectedMethod === 'All history' ? summary : comparisonActual, key, format)}</span><span>Backtest: {comparisonBacktest ? summaryValue(comparisonBacktest, key, format) : selectedMethod === 'All history' ? 'Method-specific benchmark unavailable' : 'No like-for-like cached backtest'}</span></div>)}
+        </div>
+        <div className="scorecardGrid">
+          {allMethods.map(([method, result]) => <article className="scorecard" key={method}>
+            <h4>{method}</h4><p>{integer(result?.completed)} completed · {percent(result?.winRatePct)} profitable</p>
+            <b>{money(result?.totalNetRealizedPnl)}</b><small>realized net P&amp;L</small>
+            {benchmarks[method] && <small>Cached benchmark available</small>}
+          </article>)}
+          <article className="scorecard"><h4>All history</h4><p>{integer(summary?.completed)} completed · {percent(summary?.winRatePct)} profitable</p><b>{money(summary?.totalNetRealizedPnl)}</b><small>realized net P&amp;L</small></article>
+        </div>
+      </section>
+
+      <section aria-labelledby="completed-investments-heading">
+        <h3 id="completed-investments-heading">Completed investments ({integer(data.completedInvestments?.length)})</h3>
+        <p className="sub">One row per completed flat-to-flat security episode. Partial sales and participating allocations are aggregated once. Holding-period sessions include both entry and exit sessions.</p>
+        <div className="investmentTableWrap"><table className="investmentTable"><thead><tr><th>Security</th><th>Entry</th><th>Exit</th><th>Acquisition cost</th><th>Net proceeds</th><th>Fees</th><th>Realized P&amp;L</th><th>Return</th><th>Holding</th><th>Entry method</th><th>Documented exit reason</th><th>Exit method differs?</th></tr></thead><tbody>
+          {(data.completedInvestments || []).map((row, index) => <tr key={`${row.symbol}-${row.entryDate}-${row.exitDate}-${index}`}>
+            <th scope="row">{row.symbol}</th><td>{date(row.entryDate)}</td><td>{date(row.exitDate)}</td><td>{money(row.acquisitionCost)}</td><td>{money(row.proceeds)}</td><td>{money(row.fees)}</td><td className={row.realizedDollarPnl >= 0 ? 'positive' : 'negative'}>{money(row.realizedDollarPnl)}</td><td>{percent(row.returnPct)}</td><td>{integer(row.holdingPeriodSessions)} sessions</td><td>{row.methodology}</td><td>{row.exitReason}</td><td>{row.exitMethodologyDiffers === null ? 'Undetermined' : row.exitMethodologyDiffers ? `Yes · ${row.exitMethodology}` : 'No documented change'}</td>
+          </tr>)}
+        </tbody></table></div>
+        <div className="mobileEpisodes">
+          {(data.completedInvestments || []).map((row, index) => <article className="episodeCard" key={`${row.symbol}-${row.entryDate}-${row.exitDate}-${index}`}>
+            <div className="episodeHeader"><b>{row.symbol}</b><strong className={row.realizedDollarPnl >= 0 ? 'positive' : 'negative'}>{money(row.realizedDollarPnl)} · {percent(row.returnPct)}</strong></div>
+            <dl><dt>Entry / exit</dt><dd>{date(row.entryDate)} → {date(row.exitDate)}</dd><dt>Acquisition cost</dt><dd>{money(row.acquisitionCost)}</dd><dt>Net proceeds</dt><dd>{money(row.proceeds)}</dd><dt>Fees</dt><dd>{money(row.fees)}</dd><dt>Holding period</dt><dd>{integer(row.holdingPeriodSessions)} sessions</dd><dt>Entry method</dt><dd>{row.methodology}</dd><dt>Exit reason</dt><dd>{row.exitReason}</dd><dt>Exit method differs?</dt><dd>{row.exitMethodologyDiffers === null ? 'Undetermined' : row.exitMethodologyDiffers ? `Yes · ${row.exitMethodology}` : 'No documented change'}</dd></dl>
+          </article>)}
+        </div>
+      </section>
+
+      <section aria-labelledby="excluded-investments-heading">
+        <h3 id="excluded-investments-heading">Excluded completed periods ({integer(data.excludedInvestments?.length)})</h3>
+        {(data.excludedInvestments || []).length ? <div className="detailList">{data.excludedInvestments.map(period => <article className="detailCard" key={period.id}><h4>{period.symbol} · {date(period.entryDate)} to {date(period.exitDate)}</h4><p><b>Why excluded</b> {period.reason}</p><p><b>Evidence needed</b> {period.evidenceRequired}</p></article>)}</div> : <p>No completed periods are excluded for incomplete lifecycle accounting.</p>}
+      </section>
+
+      <section aria-labelledby="open-investments-heading">
+        <h3 id="open-investments-heading">Open investments ({integer(data.openInvestments)})</h3>
+        {(data.openInvestmentDetails || []).length ? <div className="openGrid">{data.openInvestmentDetails.map(position => <article className="detailCard" key={position.symbol}>
+          <h4>{position.symbol} · {integer(position.shares)} shares</h4><p>Entry date {date(position.entryDate)} · {position.methodology}</p>
+          <p>Verified acquisition cost {money(position.acquisitionCost)} · Recorded realized P&amp;L to date {money(position.realizedPnlToDate)}</p>
+          {position.markStatus === 'verified-provider-mark' ? <p>FMP mark {money(position.quote.price)} as of {position.quote.quoteAt?.replace('T', ' ').replace('Z', ' UTC')} · market value {money(position.marketValue)} · unrealized P&amp;L <b className={position.unrealizedDollarPnl >= 0 ? 'positive' : 'negative'}>{money(position.unrealizedDollarPnl)} ({percent(position.unrealizedReturnPct)})</b></p> : <p>Unrealized performance unavailable. The latest provider quote was missing, stale, or not identity-verified ({position.markStatus}).</p>}
+          <small>Allocations {position.participatingAllocations?.join(', ') || 'not available'}. A provider mark is for reporting only and does not verify an execution price.</small>
+        </article>)}</div> : <p>No open investments are in this saved account history.</p>}
+      </section>
+
+      <section aria-labelledby="methodology-activation-heading">
+        <h3 id="methodology-activation-heading">Verified methodology activation</h3>
+        <div className="detailList">{(data.methodologyActivation?.evidence || []).map(row => <article className="detailCard" key={row.date}><b>{row.date}</b><p>{row.event} · {row.effective}</p><small>Source {row.source}</small></article>)}</div>
+        <p className="sub">Entries before 2026-12-01 remain Legacy C1. Original R6 starts with the owner-approved November 30 close / December 1 formation. GT10 is prospectively effective from the December 16 close. Q5 first forms at the December 18 close for the December 21 opening. Q5 attribution requires saved qualified-reserve order evidence.</p>
+      </section>
+
+      <section aria-labelledby="investment-reconciliation-heading">
+        <h3 id="investment-reconciliation-heading">Investment reconciliation</h3>
+        <div className="detailCard"><p><b>Episode P&amp;L sum</b> {money(data.reconciliation?.verifiedPnlSum)} · <b>Dashboard total</b> {money(data.reconciliation?.summaryPnl)} · <b>Difference</b> {money(data.reconciliation?.difference)}</p>
+          <p>{integer(data.reconciliation?.uniqueFillCount)} unique fill identities; {integer(data.reconciliation?.duplicateIdenticalFillCopiesIgnored)} identical duplicate copies ignored. Recorded fees {money(data.reconciliation?.recordedFillFees)}. Approved transaction-cash adjustments {money(data.reconciliation?.approvedStatementTradeCashAdjustments)}.</p>
+          <p>Recorded dividend evidence {money(data.reconciliation?.recordedDividends)} ({data.reconciliation?.dividendEvidenceStatus}). Dividends are listed separately and are not assigned to investment episodes. This remains an owner-recorded ledger, not brokerage reconciliation.</p>
+          {(data.reconciliation?.notes || []).map(note => <small className="note" key={note}>{note}</small>)}
+        </div>
+      </section>
+      <p className="sub">Backtest references use cached completed simulations from {reference.sourcePeriod.from} through {reference.sourcePeriod.through}, including modeled transaction costs and recorded dividends. No simulations are run here. Entry selection quality, operational causation, or an exit’s contribution to a loss is not inferred from P&amp;L alone. Saved exit reasons and order-to-fill price differences are shown where their original evidence exists. No linked operational incident is assumed without a dated account-specific record.</p>
     </>}
-    <details><summary>Comparison definitions and limitations</summary><p>Actual investment episodes aggregate partial sales and allocations until a security is fully closed. Only periods with verified recorded lifecycle basis and finite net realized P&amp;L are included. Pre-adoption holdings without a complete verified lifecycle basis remain excluded. Backtest values reuse existing completed GT10 and Q5 simulation summaries. The display does not rerun simulations. Backtest P&amp;L dollars are not compared because simulated and actual account capital can differ. These records are not a brokerage statement or tax report.</p></details>
+    <details><summary>Comparison definitions and limitations</summary><p>Completed periods aggregate partial fills and participating allocations until the account is flat. Only verified flat-to-flat basis and proceeds enter scorecards. Pre-adoption history without full original basis and proceeds stays excluded. Actual filled prices and fees govern actual accounting. Cached backtest values are reported without rerunning simulations. Percentages describe this owner-entered sample and are not brokerage or tax results.</p></details>
+    <style jsx>{`
+      .performance{display:grid;gap:14px;margin-top:16px;min-width:0}.performanceHead{display:flex;align-items:center;justify-content:space-between;gap:14px}.performanceHead h2{margin:0}.performanceHead p{margin:5px 0 0}.readOnlyNotice{margin:0;padding:10px 12px;border-left:3px solid #3975ad;background:#f1f6fb;color:#24394d}.methodPicker{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 12px;font-weight:800}.methodPicker select{max-width:100%}.comparisonDesktop,.investmentTableWrap{max-width:100%;overflow:auto}.comparisonTable{min-width:580px}.comparisonTable th:first-child{min-width:185px;position:sticky;left:0;z-index:1;background:#fff;box-shadow:2px 0 3px #0f172a12}.comparisonTable thead th:first-child{z-index:2;background:#f8fafc}.comparisonMobile{display:none}.scorecardGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:10px;margin-top:12px}.scorecard,.detailCard,.episodeCard{min-width:0;border:1px solid #dbe3ee;border-radius:12px;background:#fff;padding:12px}.scorecard h4,.detailCard h4{margin:0 0 6px}.scorecard p{margin:0 0 7px;color:#53657f}.scorecard>b{display:block;font-size:18px}.scorecard small{display:block;margin-top:3px;color:#64748b}.investmentTable{min-width:1320px}.investmentTable th:first-child{position:sticky;left:0;z-index:1;background:#fff;box-shadow:2px 0 3px #0f172a12}.investmentTable thead th:first-child{z-index:2;background:#f8fafc}.investmentTable td,.investmentTable th{white-space:nowrap}.investmentTable td:nth-child(11),.investmentTable td:nth-child(12){white-space:normal;min-width:190px}.positive{color:#15803d;font-weight:800}.negative{color:#b91c1c;font-weight:800}.mobileEpisodes{display:none}.episodeHeader{display:flex;justify-content:space-between;gap:10px}.episodeCard dl{display:grid;grid-template-columns:minmax(110px,.8fr) minmax(0,1.2fr);gap:5px 10px;margin:12px 0 0}.episodeCard dt{color:#64748b;font-weight:800}.episodeCard dd{margin:0;overflow-wrap:anywhere}.detailList,.openGrid{display:grid;gap:9px}.detailCard p{margin:6px 0}.detailCard small,.note{display:block;color:#64748b;margin-top:5px}.note{margin-top:8px}.performance h3{margin:6px 0}.performance section{min-width:0}@media(max-width:700px){.performanceHead{align-items:flex-start;flex-direction:column}.performanceHead button{width:100%}.comparisonDesktop{display:none}.comparisonMobile{display:grid;gap:7px}.compareLine{display:grid;gap:3px;border:1px solid #dbe3ee;border-radius:9px;padding:9px 10px;overflow-wrap:anywhere}.compareLine>b{color:#111827}.compareLine span{color:#53657f}.investmentTableWrap{display:none}.mobileEpisodes{display:grid;gap:9px}.episodeCard{padding:11px}.episodeHeader{align-items:flex-start;flex-direction:column}.episodeCard dl{grid-template-columns:minmax(100px,.75fr) minmax(0,1.25fr)}.scorecardGrid{grid-template-columns:1fr}}
+    `}</style>
   </section>;
 }
