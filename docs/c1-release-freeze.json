@@ -356,7 +356,7 @@
     "pages/index-membership-review.js": "d98a0542a1bf7c97dbf4ee5650ce0bc61b562707",
     "components/C1PerformanceTab.js": "f02ff92a599b12b70a7d1c2a5a1f03369d4aa01d",
     "data/r6-performance-reference.json": "fcfa52577fd641af24c7eab94c0787a27d35e9ea",
-    "tools/c1-normal-refresh-browser.cjs": "0637fbc3820ad66db7879e8cd3e5b86e8f9491ff",
+    "tools/c1-normal-refresh-browser.cjs": "d01e8abf471d8034ead08ce8ec059644b5de28fb",
     "tools/c1-performance-page-inverse.cjs": "be2126a37543fe77e936408994237ceccb130a45",
     "tools/c1-performance-release-parity-regression.cjs": "77f45d49bb690cd46805ad9754916cb6b93135f5",
     "tools/c1-performance-tab-regression.cjs": "552307ce90acfef987549b6ed38d701d6cd5ad23",
