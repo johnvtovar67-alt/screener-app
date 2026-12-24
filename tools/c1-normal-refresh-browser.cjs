@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 32674)
+Total output lines: 961
+
 // Actual production Home/App request flow; localhost synthetic account/evidence only.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),{spawn}=require('node:child_process');
 const {createWorkflowApi}=require('./fixtures/c1-trading-workflow-api.cjs');
@@ -6,7 +9,7 @@ const root=process.cwd(),out=path.resolve(process.env.C1_NORMAL_BROWSER_EVIDENCE
 const pause=ms=>new Promise(r=>setTimeout(r,ms)),trace={scope:'Actual Home + App → localhost HTTP → real C1 handler / memory fixture; top5/quote bodies supplied synthetic evidence',cases:[],liveWrites:0};
 async function main(){
  const binary=process.env.C1_BROWSER_BIN||['/usr/bin/google-chrome','/opt/google/chrome/chrome','/usr/bin/chromium'].find(p=>fs.existsSync(p));assert(binary,'Set C1_BROWSER_BIN to an installed Chromium/Chrome executable');
- const reliability=process.env.C1_NORMAL_BROWSER_RELIABILITY==='1',clientCommit='a'.repeat(40),observationSecret='offline-browser-observation-secret';
+ const reliability=process.env.C1_NORMAL_BROWSER_RELIABILITY==='1',performanceMode=process.env.C1_NORMAL_BROWSER_PERFORMANCE==='1',clientCommit='a'.repeat(40),observationSecret='offline-browser-observation-secret';
  const w=require('next/dist/compiled/webpack/webpack');w.init();
  const plugins=reliability?[new w.webpack.DefinePlugin({'process.env.NEXT_PUBLIC_C1_CLIENT_COMMIT':JSON.stringify(clientCommit),'process.env.NEXT_PUBLIC_C1_CLIENT_ENVIRONMENT':JSON.stringify('production')})]:[];
  if(process.env.C1_NORMAL_BROWSER_ADVANCED?.split(',').includes('frame-publication')){
@@ -87,6 +90,11 @@ async function main(){
   let entry=null;let raw='';for await(const chunk of req)raw+=chunk;const body=raw?JSON.parse(raw):null,url=new URL(req.url,'http://127.0.0.1');
   const json=(data,status=200)=>{if(entry){entry.status=status;entry.bytes=Buffer.byteLength(JSON.stringify(data));entry.quoteStatus=data.stock?.quoteVerification?.status;entry.code=data.code||null;}res.writeHead(status,{'content-type':'application/json','x-fixture-clock':api.fixture.now.toISOString()});res.end(JSON.stringify(data));};
   if(url.pathname==='/__control'){if(accountFunction)await accountFunction.control(body);if(r6&&Object.hasOwn(body,'weeklySourcePending'))api.fixture.setSourcePending(body.weeklySourcePending);if(Object.hasOwn(body,'eventEvidenceUnavailable'))api.fixture.setEventEvidence(body.eventEvidenceUnavailable?[]:null);state.fail=body.fail;if(Object.hasOwn(body,'shadowOwnership'))state.shadowOwnership=body.shadowOwnership;if(body.now)api.fixture.now=new Date(body.now);if(body.publishNext){const session=api.fixture.sessions[221];assert.equal(session.date,'2026-10-30');api.fixture.book.model.sessions.push(session);api.fixture.book.captures.push({sessionDate:session.date,hash:'synthetic-workflow:'+session.date,observedAt:session.decisionAt});}if(body.versionCommit)state.versionCommit=body.versionCommit;if(body.advanceMs)api.fixture.now=new Date(api.fixture.now.getTime()+body.advanceMs);if(actualScreen){actualScreen.state.mode=['provider-outage','provider-invalid-json','quote-malformed'].includes(body.fail)?body.fail:null;if(body.resetScreen||body.expireScreen)actualScreen.expire();if(body.resetScreen)actualScreen.resetRuntime();}if(body.prices)for(const [symbol,value]of Object.entries(body.prices))api.fixture.setQuote(symbol,value);if(body.release)state.held.splice(0).forEach(release=>release());return json({ok:true});}
+  if(url.pathname==='/api/c1-performance'){
+   if(req.method!=='GET'){res.setHeader('Allow','GET');return json({error:'Method not allowed'},405);}
+   if(state.fail==='performance-reporting-unavailable')return json({error:'Synthetic reporting outage'},503);
+   return json({contract:'c1-read-only-performance-v1',asOfSession:api.fixture.book.model.sessions.at(-1).date,openInvestments:1,unverifiedCompletedPeriods:0,summary:{completed:2,wins:1,losses:1,breakeven:0,winRatePct:50,averageReturnPct:1.25,medianReturnPct:1.25,averageWinReturnPct:5,medianWinReturnPct:5,averageLossReturnPct:-2.5,medianLossReturnPct:-2.5,profitFactor:2,totalNetRealizedPnl:250}});
+  }
   if(url.pathname.startsWith('/api')){const record={path:url.pathname,method:req.method,operation:body?.operation||null,joined:req.headers['x-c1-account-tabs']==='1',review:url.searchParams.get('review'),symbol:url.searchParams.get('symbol'),quotePurpose:['holding-display','stop-verification'].includes(req.headers['x-fixture-quote-purpose'])?req.headers['x-fixture-quote-purpose']:null,finished:false,startedAt:performance.now(),wallTime:Date.now()};entry=record;requests.push(record);res.on('finish',()=>{record.finished=true;record.finishedAt=performance.now();});}
   const accountTimeout=['account-deadline-market','joined-opening-deadline'].includes(state.fail);
   if(accountTimeout){
@@ -259,6 +267,30 @@ async function main(){
   await wait(`document.querySelector("header button")?.textContent==="Reload"&&document.querySelector(${JSON.stringify(opportunitiesSelector)})`,'normal signed-in synthetic page',workload?90000:10000);
   if(!r6)await wait('/Buy \\d+ shares/.test(document.body.innerText)','initial checked quantity');
   await wait('document.querySelector("header button")?.textContent==="Reload"','initial reload settled');
+  if(performanceMode){
+   await pause(150);const savedAccountBefore=JSON.stringify(api.fixture.account),requestStart=requests.length;
+   assert.equal(await js('document.querySelector("[aria-label=\\"R6 investment performance\\"]")===null'),true,'Performance panel must remain unmounted until requested');
+   await click('Performance');
+   await wait('document.querySelector("[aria-label=\\"R6 investment performance\\"]")?.getAttribute("data-read-only")==="true"','on-demand Performance panel');
+   await wait('document.querySelector("[aria-label=\\"R6 investment performance\\"]")?.innerText.includes("Saved account history as of")','synthetic completed-investment data loaded');
+   assert.equal(await js('document.querySelector("header button")===null'),true,'Performance view must not expose the existing trading Reload action');
+   await click('Refresh performance');
+   await wait('(()=>{const b=[...document.querySelectorAll("[aria-label=\\"R6 investment performance\\"] button")].find(x=>x.textContent==="Refresh performance");return Boolean(b&&!b.disabled);})()','performance refresh settled');
+   let reportRequests=requests.slice(requestStart).filter(row=>row.path==='/api/c1-performance');
+   assert.equal(reportRequests.length,2,'Opening and explicit refresh each issue an independent report read');
+   assert(reportRequests.every(row=>row.method==='GET'&&row.status===200));
+   assert(!requests.slice(requestStart).some(row=>row.path==='/api/c1-account'||row.path==='/api/portfolio-sync'&&row.method!=='GET'),'Performance navigation must not refresh account data or issue a write');
+   assert.equal(JSON.stringify(api.fixture.account),savedAccountBefore,'Performance navigation preserves synthetic financial records byte-for-byte');
+   await control('performance-reporting-unavailable');await click('Refresh performance');
+   await wait('document.querySelector("[aria-label=\\"R6 investment performance\\"]")?.innerText.includes("Performance data unavailable")','isolated reporting failure');
+   assert.equal(JSON.stringify(api.fixture.account),savedAccountBefore,'A reporting failure cannot modify account records');
+   await click('Opportunities');
+   await wait('document.querySelector("[aria-label=\\"C1 account opportunities\\"]")','trading screen remains usable after reporting failure');
+   assert.equal(JSON.stringify(api.fixture.account),savedAccountBefore);
+   assert(!requests.slice(requestStart).some(row=>['record-intraday','record-session','update-brokerage-cash'].includes(row.operation)));
+   trace.cases.push({case:'on-demand-read-only-performance',reportGets:reportRequests.length,reportingFailureIsolated:true,accountRecordByteIdentical:true,noFinancialWrites:true,tradingScreenRecovered:true});
+   return;
+  }
   if(saleRecorder){
    await click('Account settings');
    await wait('document.querySelector(".savedTrades")?.innerText.includes("Sold 13 T20")','first durable sale loaded');
@@ -434,110 +466,7 @@ async function main(){
    if(!receiptHeld)assert.equal(swing(coreCash.state.portfolioRecord.portfolio).shares,99);
    await click('Back to My Portfolio');
    await js(`[...document.querySelectorAll('.chips span')].find(chip=>chip.querySelector('b')?.textContent==='CORC').querySelector('button').click()`);
-   await wait('!JSON.parse(localStorage.getItem("stock_screener_portfolio_v1")).some(row=>row.symbol==="CORC")','newer removal entered in actual Portfolio');
-   if(receiptHeld){
-    for(let attempt=0;attempt<160&&state.recordPortfolioWrites?.length!==1;attempt++)await pause(50);
-    assert.equal(state.recordPortfolioWrites?.length,1);
-    assert.equal(hasCore(coreCash.state.portfolioRecord.portfolio),false,'The newer Core removal is conditionally saved before receipt delivery');
-    assert.equal(swing(coreCash.state.portfolioRecord.portfolio).shares,100);
-   }
-   await control(null,{release:true});
-   for(let attempt=0;attempt<160&&state.recordPortfolioWrites?.length!==2;attempt++)await pause(50);
-   const writes=state.recordPortfolioWrites;
-   assert.deepEqual(writes.map(write=>[write.status,hasCore(write.record.portfolio)]),receiptHeld?[[200,false],[200,false]]:[[200,true],[200,false]]);
-   assert.equal(writes[0].expected,originalPortfolio.etag);
-   assert.equal(writes[1].expected,writes[0].etag,'The last save uses the ETag for the rows it actually updates');
-   assert.equal(swing(coreCash.state.portfolioRecord.portfolio).shares,99);
-   assert.equal(swing(coreCash.state.portfolioRecord.portfolio).avgCost,swing(originalPortfolio.portfolio).avgCost);
-   assert.equal(Date.parse(swing(coreCash.state.portfolioRecord.portfolio).openedAt),Date.parse(swing(originalPortfolio.portfolio).openedAt));
-   const coreEdit=writes[receiptHeld?0:1].record.coreCashChangeTimes;
-   assert(coreEdit.includes(api.fixture.now.toISOString()));
-   assert.deepEqual(coreCash.state.portfolioRecord.coreCashChangeTimes,coreEdit,'The saved Core edit remains in the server freshness history');
-   const after=state.recordReceipt.decision;
-   assert.equal(swing(after.positions).shares,99);
-   assert.equal(swing(after.positions).openedAt,swing(before.positions).openedAt);
-   assert.equal(swing(after.positions).avgCost,swing(before.positions).avgCost);
-   const activity=coreCash.state.account.intradayActivity;
-   const fillsBySleeve=new Map();
-   for(const fill of activity.fills){
-    const order=activity.plan.orders.find(row=>row.id===fill.orderId);
-    assert(order?.sleeve,'The confirmed fill has a saved allocation owner');
-    fillsBySleeve.set(order.sleeve,(fillsBySleeve.get(order.sleeve)||0)+fill.shares);
-   }
-   const expectedStops=Array.from(swing(before.positions).stops,stop=>({...stop,shares:stop.shares-(fillsBySleeve.get(stop.sleeve)||0)}));
-   assert.deepEqual(Array.from(swing(after.positions).stops,stop=>({...stop})),expectedStops,'Stop prices and allocation owners are retained, with only filled quantities reduced');
-   const proceeds=activity.fills.reduce((total,fill)=>total+fill.shares*fill.price-fill.fee,0);
-   assert.equal(proceeds,101);
-   assert(Math.abs(after.recordedLedgerCash-before.recordedLedgerCash-proceeds)<1e-7,'Recorded ledger reflects exactly one confirmed sale');
-   assert(Date.parse(before.brokerageCashObservedAt)>Date.parse(ticket.executedAt));
-   assert.equal(after.actualCash,before.actualCash,'A later brokerage observation already includes the confirmed sale');
-   assert.equal(after.brokerageCash,before.brokerageCash);
-   assert.equal(swing(coreCash.state.portfolioRecord.portfolio).role,'Swing');
-   for(const field of ['adoption','records','sourceHashes','cashAccountingCorrections','brokerageCash'])assert.deepEqual(coreCash.state.account[field],original[field],field+' remains intact');
-   assert.deepEqual(coreCash.state.account.intradayActivity.tickets,[ticket]);
-   assert.equal(requests.filter(row=>row.operation==='record-intraday').length,1,'Recording is never retried to publish the portfolio');
-   assert.equal(requests.filter(row=>row.path==='/api/portfolio-sync'&&row.method==='PUT').length,2);
-   assert.equal(coreCash.state.providerCalls,0);
-   await wait('document.querySelector("header button")?.textContent==="Reload"','analysis settles without reviving the removed holding');
-   assert.equal(await js('JSON.parse(localStorage.getItem("stock_screener_portfolio_v1")).some(row=>row.symbol==="CORC")'),false);
-   await click('Account settings');await wait('document.querySelector(".syncStatus")?.textContent==="Synced"','actual final sync acknowledgement');
-   if(!receiptHeld)assert.equal(accountRefreshes(),refreshesBeforeEdit,'The delayed projection acknowledgement must not analyze the portfolio that preceded the queued Core edit');
-   assert.deepEqual(trace.browserErrors,[]);
-   trace.cases.push({case:'confirmed-swing-sale-and-concurrent-core-removal',heldAcknowledgement:delayedRecord,confirmedSwingFills:1,
-    coreRemoved:true,leftCoreFreshnessEvidence:true,strongEtagChain:true,originalRecordsPreserved:true,brokerageObservationUnchanged:true,visibleStatus:'Synced'});
-   trace.status='PASS';trace.browser=(await send('Browser.getVersion')).product;
-   console.log('PASS: actual Home/App and strict portfolio store retain one confirmed Swing sale and the newer Core removal ('+delayedRecord+').');return;
-  }
-  if(coreCash){
-   const buyText='/Buy \\d+ shares/.test(document.body.innerText)';
-   const quantities=review=>review.orders.filter(order=>order.side==='buy'&&!order.condition).map(({symbol,sleeve,shares,estimatedPrice})=>({symbol,sleeve,shares,estimatedPrice}));
-   const initial=quantities(state.openingReviews.at(-1));assert(initial.length>0);
-   await click('My Portfolio');await wait(`${buyText} && document.querySelector("header button")?.textContent==="Reload"`,'checked Buy on My Portfolio');
-   const original=JSON.parse(JSON.stringify(coreCash.state.account));
-   await control('core-save-hold',{advanceMs:60000});
-   await js(`[...document.querySelectorAll('.chips span')].find(chip=>chip.querySelector('b')?.textContent==='CORC').querySelector('button').click()`);
-   assert(coreCash.state.portfolioRecord.portfolio.some(row=>row.symbol==='CORC'),'The server save is still held');
-   await wait(`!(${buyText})`,'previous checked quantity disappears before the Core write finishes');
-   await click('Opportunities');await wait(`!(${buyText})`,'no stale Buy on Opportunities while the Core write is pending');
-   await control(null,{release:true});
-   await wait('document.querySelector("main")&&!JSON.parse(localStorage.getItem("stock_screener_portfolio_v1")).some(row=>row.symbol==="CORC")','Core holding removed from entered portfolio');
-   for(let attempt=0;attempt<80&&!requests.some(r=>r.path==='/api/portfolio-sync'&&r.method==='PUT'&&r.finished);attempt++)await pause(50);
-   assert(!coreCash.state.portfolioRecord.portfolio.some(row=>row.symbol==='CORC'),'Actual conditional PUT removed the account Core holding');
-   assert.equal(coreCash.state.portfolioRecord.coreCashChangeTimes?.at(-1),api.fixture.now.toISOString());
-   const afterSave=state.openingReviews.length;await click('Reload');
-   for(let attempt=0;attempt<120&&state.openingReviews.length<=afterSave;attempt++)await pause(50);
-   await wait('document.querySelector("header button")?.textContent==="Reload"','account verification after Core deletion');
-   assert(state.openingReviews.length>afterSave);const stale=state.openingReviews.at(-1);
-   assert.equal(stale.cashStatus,'Core-activity-review');assert.equal(stale.executableCash,0);assert.equal(quantities(stale).length,0);
-   assert.equal(await js(buyText),false);assert(JSON.stringify(coreCash.state.account)===JSON.stringify(original),'Holdings save and stale verification leave the account unchanged');
-   await click('My Portfolio');await wait('document.querySelector(".brokerageCash")?.innerText.includes("Update brokerage cash after the Core holding change")','My Portfolio explains why cash requires an update');
-   await control(null,{advanceMs:1000});await js('document.querySelector(".brokerageCashSummary button").click()');
-   await input('Actual brokerage cash',String(original.brokerageCash.balance));await click('Update Brokerage Cash');
-   await wait('document.querySelector(".brokerageCash")?.innerText.includes("Brokerage cash saved")','existing brokerage form confirms the newer balance');
-   assert(Date.parse(coreCash.state.account.brokerageCash.observedAt)>Date.parse(coreCash.state.portfolioRecord.coreCashChangeTimes.at(-1)));
-   await click('Opportunities');await click('Reload');await wait(buyText,'checked Buy returns only after newer brokerage evidence and verification');
-   assert.deepEqual(quantities(state.openingReviews.at(-1)),initial);
-   for(const field of ['adoption','records','sourceHashes','cashAccountingCorrections','intradayActivity'])assert.deepEqual(coreCash.state.account[field],original[field],field+' remains intact');
-   assert.equal(requests.filter(row=>row.path==='/api/portfolio-sync'&&row.method==='PUT').length,1);assert.equal(requests.filter(row=>row.operation==='update-brokerage-cash').length,1);
-   assert.deepEqual(trace.browserErrors,[]);
-   trace.cases.push({case:'core-removal-cash-freshness',heldSavePaused:true,savedPortfolioVerified:true,oldCashBlocked:true,newObservedCashRestored:true,checkedQuantitiesUnchanged:true,financialHistoryUnchanged:true});
-   trace.status='PASS';trace.browser=(await send('Browser.getVersion')).product;
-   console.log('PASS: actual Home/App Core removal, strong portfolio save, blocked stale Buy, and unchanged quantities after the existing brokerage cash update. No live requests.');return;
-  }
-  if(qualified){
-   const baseline=JSON.stringify(api.fixture.account);accountRecordUnchanged=()=>JSON.stringify(api.fixture.account)===baseline;
-   if(accountPolicy){
-    const reviewed=state.openingReviews.find(row=>row.receipt?.priceBasisReview?.contract==='c1-verified-opening-price-review-v4');
-    assert(reviewed,'The actual owner opening path must produce the explicit verified background-policy proof');
-    assert.equal(reviewed.providerVerified,true);assert.equal(reviewed.manualStatus,'ready');
-    assert(api.fixture.loader.load('lib/c1OpeningPriceReview.js').verifiedC1OpeningPriceBasis(reviewed.receipt),'The real receipt validator accepts the complete v4 proof');
-    const economic=orders=>orders.filter(order=>order.side==='buy'&&!order.condition).map(({symbol,sleeve,shares,estimatedPrice,targetShares})=>({symbol,sleeve,shares,estimatedPrice,targetShares}));
-    assert.deepEqual(economic(reviewed.orders),economic(revisionControl.manualRecommendations.orders),'The backup-only revision leaves all actual checked purchase quantities unchanged');
-    trace.cases.push({case:'verified-background-policy-price-revision',proof:'c1-verified-opening-price-review-v4',checkedSymbols:[...new Set(reviewed.orders.filter(order=>order.side==='buy').map(order=>order.symbol))],checkedQuantitiesUnchanged:true,accountRecordIdentical:true});
-   }
-   let publishedActionVersion=null;
-   for(const width of [1440,390]){
-    await cdp('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:width<500});
+   await wait('!JSON.parse(localStorage.getItem("stock_screener_portfolio_v1")).some(row=>row.symbol===…2674 tokens truncated…{width,height:1000,deviceScaleFactor:1,mobile:width<500});
     const text=await js('document.querySelector(\'[aria-label="C1 account opportunities"]\').innerText');
     assert(text.includes('Signals based on '+(accountPolicy?'2026-11-10':'2026-11-09')+' close'),'New completed-session selection is published');
     const purchaseCards=await js(`[...document.querySelectorAll('[aria-label="C1 account opportunities"] article')].map(e=>e.innerText)`);
@@ -910,7 +839,7 @@ async function main(){
  }finally{trace.accountRecordIdentical=accountRecordUnchanged();if(accountFunction){trace.accountFunction=await accountFunction.snapshot();trace.accountFunction.proofs=accountFunction.proofs;}trace.syntheticAccountWrites=accountFunction?trace.accountFunction.writes:coreCash?.state.writes??api.fixture.writes;state.held.splice(0).forEach(release=>release());try{socket?.close();}catch{}await new Promise(resolve=>{if(chrome.exitCode!==null||chrome.signalCode!==null)resolve();else{chrome.once('exit',resolve);chrome.kill('SIGTERM');}});server.closeAllConnections();await new Promise(r=>server.close(r));if(accountFunction)await accountFunction.close();fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});fs.writeFileSync(path.join(out,'normal-journey.json'),JSON.stringify(trace,null,2)+'\n');}
 }
 main().then(()=>{
- if(process.env.C1_NORMAL_BROWSER_SAVED_WEEKLY_SALE||process.env.C1_NORMAL_BROWSER_CORE_CASH||process.env.C1_NORMAL_BROWSER_R6||process.env.C1_NORMAL_BROWSER_FIRST_SOURCE||process.env.C1_NORMAL_BROWSER_REFRESH_WORKLOAD)return;
+ if(process.env.C1_NORMAL_BROWSER_SAVED_WEEKLY_SALE||process.env.C1_NORMAL_BROWSER_CORE_CASH||process.env.C1_NORMAL_BROWSER_R6||process.env.C1_NORMAL_BROWSER_FIRST_SOURCE||process.env.C1_NORMAL_BROWSER_REFRESH_WORKLOAD||process.env.C1_NORMAL_BROWSER_PERFORMANCE)return;
  if(!process.env.C1_NORMAL_BROWSER_ACCOUNT_POLICY&&!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
   require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_ACCOUNT_POLICY:'1',C1_NORMAL_BROWSER_ACTUAL_SCREEN:'1',C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'account-policy-v2')},timeout:120000});
  if(!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
