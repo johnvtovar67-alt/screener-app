@@ -10,6 +10,8 @@ Authorized read-only Performance tab comparing owner-entered completed R6 invest
 
 The complete implementation is present at commit `51e8d1cccff7983466a95ede4955f5a7de22e7fd`. The isolated checkpoint branch is `codex/r6-performance-release-checkpoint-20261224`.
 
+GitHub comparison from prior production commit `a5b3b45ed5f13ab6095806c0362fb04a412573ed` to candidate `51e8d1cccff7983466a95ede4955f5a7de22e7fd` showed exactly two commits and only Performance UI/API/reference-data plus CI/test/documentation changes. No strategy, trading, account, execution, or scheduler implementation modules changed.
+
 Key implementation files include `pages/api/c1-performance.js`, `components/C1PerformanceTab.js`, `data/r6-performance-reference.json`, and focused regression/browser gates. The API is GET-only and owner-authenticated, reads existing scoped records, and has no financial write path. The UI loads on demand and isolates reporting errors from trading screens.
 
 ## Verified release gates
