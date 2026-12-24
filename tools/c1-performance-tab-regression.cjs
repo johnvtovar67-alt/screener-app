@@ -130,7 +130,10 @@ async function request(handler, method = 'GET', authorized = true) {
     assert.equal(good.body.completedInvestments.find(row => row.symbol === 'DDD').methodology, 'Original R6');
     assert.equal(good.body.completedInvestments.find(row => row.symbol === 'DDD').exitMethodology, 'R6 GT10');
     assert.equal(good.body.completedInvestments.find(row => row.symbol === 'DDD').exitMethodologyDiffers, true);
+    assert.equal(good.body.completedInvestments.find(row => row.symbol === 'DDD').estimatedExecutionAdverseDifference.matchedOrders, 1);
+    assert.equal(good.body.completedInvestments.find(row => row.symbol === 'DDD').estimatedExecutionAdverseDifference.adverseDollarDifference, -0.5);
     assert.equal(good.body.completedInvestments.find(row => row.symbol === 'EEE').methodology, 'R6 GT10 with approved Q5');
+    assert.equal(good.body.completedInvestments.find(row => row.symbol === 'EEE').entrySelectionEvidence.join(','), 'qualified-reserve');
     assert.equal(good.body.completedInvestments.find(row => row.symbol === 'EEE').exitMethodologyDiffers, false);
     assert.equal(good.body.reconciliation.difference, 0, 'Individual rows reconcile exactly to the all-history total');
     assert.equal(good.body.reconciliation.duplicateIdenticalFillCopiesIgnored, 1, 'An identical duplicate fill identity is counted once');
@@ -190,6 +193,8 @@ async function request(handler, method = 'GET', authorized = true) {
     assert.ok(component.includes('comparisonMobile'), 'Phone comparison uses stacked rows so the left measure column stays visible');
     assert.ok(component.includes('R6 GT10 with approved Q5'), 'Current approved methodology is the default comparison');
     assert.ok(component.includes('methodologyScorecards'), 'The authenticated response populates all method scorecards');
+    assert.ok(component.includes('Saved estimate variance'), 'The UI exposes recorded estimate-to-fill variance without treating it as causal proof');
+    assert.ok(component.includes('Operational incident evidence'), 'Unrecorded operational causation remains explicit');
     const page = fs.readFileSync(path.join(root, 'pages/index.js'), 'utf8');
     assert.ok(page.includes('dynamic(()=>import(\'../components/C1PerformanceTab\')'), 'Performance module loads as a separate on-demand chunk');
     assert.ok(page.includes('tab!=="performance"&&<button disabled={busy} onClick={handleReload}'), 'Trading reload control is not routed through the Performance tab');
