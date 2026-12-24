@@ -4,7 +4,11 @@ import {rejectUnauthorizedC1Owner} from '../../lib/c1OwnerAccess';
 import {c1CashAccountingForAccount} from '../../lib/c1BrokerCashJournal';
 import {reconcileC1AccountInvestmentPeriods} from '../../lib/c1AccountStockCooldown';
 import {latestCompletedMarketSessionDay} from '../../lib/marketSession';
+import {fetchFmpQuote} from '../../lib/fmpQuotes';
 import {summarizeCompletedC1Investments} from '../../lib/c1PerformanceRead';
+import {attachPerformanceQuotes, buildC1PerformanceDetails} from '../../lib/c1PerformanceDetails';
+
+const fromFmpSymbol = value => String(value || '').replace('-', '.').toUpperCase().trim();
 
 function decodeReadOnlyAccountEnvelope(record) {
   if (record?.contract !== 'c1-private-account-r6-reader-v1') return record;
@@ -52,19 +56,34 @@ export function createC1PerformanceHandler({
       }
       const nowValue = clock(), now = nowValue instanceof Date ? nowValue : new Date(nowValue);
       const asOfSession = latestCompletedMarketSessionDay(now) || account.records.at(-1)?.date || account.adoption.sourceSessionDate;
+      const cashAccounting = c1CashAccountingForAccount(account);
       const facts = reconcileC1AccountInvestmentPeriods(account, {
         date: asOfSession,
         now,
-        cashAccounting: c1CashAccountingForAccount(account),
+        cashAccounting,
       });
       const completed = summarizeCompletedC1Investments(facts.periods);
       const unverifiedCompletedPeriods = facts.periods.filter(period => period.completeHoldingPeriodVerified !== true).length;
+      const detail = buildC1PerformanceDetails({account, periods: facts.periods, openInvestments: facts.openInvestments, cashAccounting, asOfSession,
+        summarize: summarizeCompletedC1Investments});
+      const requestedSymbols = [...new Set(detail.openInvestments.map(position => position.symbol))];
+      const quoteResults = await Promise.all(requestedSymbols.map(async symbol => {
+        try {
+          const quote = await fetchFmpQuote(symbol, {timeoutMs: 6500});
+          return {...quote, symbol: fromFmpSymbol(quote.symbol)};
+        } catch { return null; }
+      }));
+      detail.openInvestments = attachPerformanceQuotes(detail.openInvestments, quoteResults.filter(Boolean), now);
+      const openInvestmentDetails = detail.openInvestments;
+      delete detail.openInvestments;
       return res.status(200).json({
         contract: 'c1-read-only-performance-v1',
         asOfSession,
         summary: completed,
         unverifiedCompletedPeriods,
         openInvestments: facts.openInvestments.length,
+        openInvestmentDetails,
+        ...detail,
         source: 'saved C1 account fills and reconciled investment periods',
         brokerageReconciled: false,
       });
