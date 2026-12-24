@@ -20,7 +20,8 @@ for(const fields of schedules){
  }
 }
 assert(text.includes('run: npm run build'));
-assert(text.includes('journey: [normal, actual-screen, lifecycle-client]'));
+assert(text.includes('journey: [normal, actual-screen, lifecycle-client, performance]'));
+assert(text.includes('Rehearse isolated read-only Performance tab'));
 assert(text.includes('contents: read'));
 assert(!text.includes('workflow_dispatch'),'No manual or research rerun is introduced');
 console.log('PASS: two distinct weekday pre-open schedules retain complete build/browser gates and finish before summer and winter opening.');
