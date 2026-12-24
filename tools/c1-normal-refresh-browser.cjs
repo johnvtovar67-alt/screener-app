@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 32674)
-Total output lines: 961
-
 // Actual production Home/App request flow; localhost synthetic account/evidence only.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),{spawn}=require('node:child_process');
 const {createWorkflowApi}=require('./fixtures/c1-trading-workflow-api.cjs');
@@ -466,7 +463,110 @@ async function main(){
    if(!receiptHeld)assert.equal(swing(coreCash.state.portfolioRecord.portfolio).shares,99);
    await click('Back to My Portfolio');
    await js(`[...document.querySelectorAll('.chips span')].find(chip=>chip.querySelector('b')?.textContent==='CORC').querySelector('button').click()`);
-   await wait('!JSON.parse(localStorage.getItem("stock_screener_portfolio_v1")).some(row=>row.symbol===…2674 tokens truncated…{width,height:1000,deviceScaleFactor:1,mobile:width<500});
+   await wait('!JSON.parse(localStorage.getItem("stock_screener_portfolio_v1")).some(row=>row.symbol==="CORC")','newer removal entered in actual Portfolio');
+   if(receiptHeld){
+    for(let attempt=0;attempt<160&&state.recordPortfolioWrites?.length!==1;attempt++)await pause(50);
+    assert.equal(state.recordPortfolioWrites?.length,1);
+    assert.equal(hasCore(coreCash.state.portfolioRecord.portfolio),false,'The newer Core removal is conditionally saved before receipt delivery');
+    assert.equal(swing(coreCash.state.portfolioRecord.portfolio).shares,100);
+   }
+   await control(null,{release:true});
+   for(let attempt=0;attempt<160&&state.recordPortfolioWrites?.length!==2;attempt++)await pause(50);
+   const writes=state.recordPortfolioWrites;
+   assert.deepEqual(writes.map(write=>[write.status,hasCore(write.record.portfolio)]),receiptHeld?[[200,false],[200,false]]:[[200,true],[200,false]]);
+   assert.equal(writes[0].expected,originalPortfolio.etag);
+   assert.equal(writes[1].expected,writes[0].etag,'The last save uses the ETag for the rows it actually updates');
+   assert.equal(swing(coreCash.state.portfolioRecord.portfolio).shares,99);
+   assert.equal(swing(coreCash.state.portfolioRecord.portfolio).avgCost,swing(originalPortfolio.portfolio).avgCost);
+   assert.equal(Date.parse(swing(coreCash.state.portfolioRecord.portfolio).openedAt),Date.parse(swing(originalPortfolio.portfolio).openedAt));
+   const coreEdit=writes[receiptHeld?0:1].record.coreCashChangeTimes;
+   assert(coreEdit.includes(api.fixture.now.toISOString()));
+   assert.deepEqual(coreCash.state.portfolioRecord.coreCashChangeTimes,coreEdit,'The saved Core edit remains in the server freshness history');
+   const after=state.recordReceipt.decision;
+   assert.equal(swing(after.positions).shares,99);
+   assert.equal(swing(after.positions).openedAt,swing(before.positions).openedAt);
+   assert.equal(swing(after.positions).avgCost,swing(before.positions).avgCost);
+   const activity=coreCash.state.account.intradayActivity;
+   const fillsBySleeve=new Map();
+   for(const fill of activity.fills){
+    const order=activity.plan.orders.find(row=>row.id===fill.orderId);
+    assert(order?.sleeve,'The confirmed fill has a saved allocation owner');
+    fillsBySleeve.set(order.sleeve,(fillsBySleeve.get(order.sleeve)||0)+fill.shares);
+   }
+   const expectedStops=Array.from(swing(before.positions).stops,stop=>({...stop,shares:stop.shares-(fillsBySleeve.get(stop.sleeve)||0)}));
+   assert.deepEqual(Array.from(swing(after.positions).stops,stop=>({...stop})),expectedStops,'Stop prices and allocation owners are retained, with only filled quantities reduced');
+   const proceeds=activity.fills.reduce((total,fill)=>total+fill.shares*fill.price-fill.fee,0);
+   assert.equal(proceeds,101);
+   assert(Math.abs(after.recordedLedgerCash-before.recordedLedgerCash-proceeds)<1e-7,'Recorded ledger reflects exactly one confirmed sale');
+   assert(Date.parse(before.brokerageCashObservedAt)>Date.parse(ticket.executedAt));
+   assert.equal(after.actualCash,before.actualCash,'A later brokerage observation already includes the confirmed sale');
+   assert.equal(after.brokerageCash,before.brokerageCash);
+   assert.equal(swing(coreCash.state.portfolioRecord.portfolio).role,'Swing');
+   for(const field of ['adoption','records','sourceHashes','cashAccountingCorrections','brokerageCash'])assert.deepEqual(coreCash.state.account[field],original[field],field+' remains intact');
+   assert.deepEqual(coreCash.state.account.intradayActivity.tickets,[ticket]);
+   assert.equal(requests.filter(row=>row.operation==='record-intraday').length,1,'Recording is never retried to publish the portfolio');
+   assert.equal(requests.filter(row=>row.path==='/api/portfolio-sync'&&row.method==='PUT').length,2);
+   assert.equal(coreCash.state.providerCalls,0);
+   await wait('document.querySelector("header button")?.textContent==="Reload"','analysis settles without reviving the removed holding');
+   assert.equal(await js('JSON.parse(localStorage.getItem("stock_screener_portfolio_v1")).some(row=>row.symbol==="CORC")'),false);
+   await click('Account settings');await wait('document.querySelector(".syncStatus")?.textContent==="Synced"','actual final sync acknowledgement');
+   if(!receiptHeld)assert.equal(accountRefreshes(),refreshesBeforeEdit,'The delayed projection acknowledgement must not analyze the portfolio that preceded the queued Core edit');
+   assert.deepEqual(trace.browserErrors,[]);
+   trace.cases.push({case:'confirmed-swing-sale-and-concurrent-core-removal',heldAcknowledgement:delayedRecord,confirmedSwingFills:1,
+    coreRemoved:true,leftCoreFreshnessEvidence:true,strongEtagChain:true,originalRecordsPreserved:true,brokerageObservationUnchanged:true,visibleStatus:'Synced'});
+   trace.status='PASS';trace.browser=(await send('Browser.getVersion')).product;
+   console.log('PASS: actual Home/App and strict portfolio store retain one confirmed Swing sale and the newer Core removal ('+delayedRecord+').');return;
+  }
+  if(coreCash){
+   const buyText='/Buy \\d+ shares/.test(document.body.innerText)';
+   const quantities=review=>review.orders.filter(order=>order.side==='buy'&&!order.condition).map(({symbol,sleeve,shares,estimatedPrice})=>({symbol,sleeve,shares,estimatedPrice}));
+   const initial=quantities(state.openingReviews.at(-1));assert(initial.length>0);
+   await click('My Portfolio');await wait(`${buyText} && document.querySelector("header button")?.textContent==="Reload"`,'checked Buy on My Portfolio');
+   const original=JSON.parse(JSON.stringify(coreCash.state.account));
+   await control('core-save-hold',{advanceMs:60000});
+   await js(`[...document.querySelectorAll('.chips span')].find(chip=>chip.querySelector('b')?.textContent==='CORC').querySelector('button').click()`);
+   assert(coreCash.state.portfolioRecord.portfolio.some(row=>row.symbol==='CORC'),'The server save is still held');
+   await wait(`!(${buyText})`,'previous checked quantity disappears before the Core write finishes');
+   await click('Opportunities');await wait(`!(${buyText})`,'no stale Buy on Opportunities while the Core write is pending');
+   await control(null,{release:true});
+   await wait('document.querySelector("main")&&!JSON.parse(localStorage.getItem("stock_screener_portfolio_v1")).some(row=>row.symbol==="CORC")','Core holding removed from entered portfolio');
+   for(let attempt=0;attempt<80&&!requests.some(r=>r.path==='/api/portfolio-sync'&&r.method==='PUT'&&r.finished);attempt++)await pause(50);
+   assert(!coreCash.state.portfolioRecord.portfolio.some(row=>row.symbol==='CORC'),'Actual conditional PUT removed the account Core holding');
+   assert.equal(coreCash.state.portfolioRecord.coreCashChangeTimes?.at(-1),api.fixture.now.toISOString());
+   const afterSave=state.openingReviews.length;await click('Reload');
+   for(let attempt=0;attempt<120&&state.openingReviews.length<=afterSave;attempt++)await pause(50);
+   await wait('document.querySelector("header button")?.textContent==="Reload"','account verification after Core deletion');
+   assert(state.openingReviews.length>afterSave);const stale=state.openingReviews.at(-1);
+   assert.equal(stale.cashStatus,'Core-activity-review');assert.equal(stale.executableCash,0);assert.equal(quantities(stale).length,0);
+   assert.equal(await js(buyText),false);assert(JSON.stringify(coreCash.state.account)===JSON.stringify(original),'Holdings save and stale verification leave the account unchanged');
+   await click('My Portfolio');await wait('document.querySelector(".brokerageCash")?.innerText.includes("Update brokerage cash after the Core holding change")','My Portfolio explains why cash requires an update');
+   await control(null,{advanceMs:1000});await js('document.querySelector(".brokerageCashSummary button").click()');
+   await input('Actual brokerage cash',String(original.brokerageCash.balance));await click('Update Brokerage Cash');
+   await wait('document.querySelector(".brokerageCash")?.innerText.includes("Brokerage cash saved")','existing brokerage form confirms the newer balance');
+   assert(Date.parse(coreCash.state.account.brokerageCash.observedAt)>Date.parse(coreCash.state.portfolioRecord.coreCashChangeTimes.at(-1)));
+   await click('Opportunities');await click('Reload');await wait(buyText,'checked Buy returns only after newer brokerage evidence and verification');
+   assert.deepEqual(quantities(state.openingReviews.at(-1)),initial);
+   for(const field of ['adoption','records','sourceHashes','cashAccountingCorrections','intradayActivity'])assert.deepEqual(coreCash.state.account[field],original[field],field+' remains intact');
+   assert.equal(requests.filter(row=>row.path==='/api/portfolio-sync'&&row.method==='PUT').length,1);assert.equal(requests.filter(row=>row.operation==='update-brokerage-cash').length,1);
+   assert.deepEqual(trace.browserErrors,[]);
+   trace.cases.push({case:'core-removal-cash-freshness',heldSavePaused:true,savedPortfolioVerified:true,oldCashBlocked:true,newObservedCashRestored:true,checkedQuantitiesUnchanged:true,financialHistoryUnchanged:true});
+   trace.status='PASS';trace.browser=(await send('Browser.getVersion')).product;
+   console.log('PASS: actual Home/App Core removal, strong portfolio save, blocked stale Buy, and unchanged quantities after the existing brokerage cash update. No live requests.');return;
+  }
+  if(qualified){
+   const baseline=JSON.stringify(api.fixture.account);accountRecordUnchanged=()=>JSON.stringify(api.fixture.account)===baseline;
+   if(accountPolicy){
+    const reviewed=state.openingReviews.find(row=>row.receipt?.priceBasisReview?.contract==='c1-verified-opening-price-review-v4');
+    assert(reviewed,'The actual owner opening path must produce the explicit verified background-policy proof');
+    assert.equal(reviewed.providerVerified,true);assert.equal(reviewed.manualStatus,'ready');
+    assert(api.fixture.loader.load('lib/c1OpeningPriceReview.js').verifiedC1OpeningPriceBasis(reviewed.receipt),'The real receipt validator accepts the complete v4 proof');
+    const economic=orders=>orders.filter(order=>order.side==='buy'&&!order.condition).map(({symbol,sleeve,shares,estimatedPrice,targetShares})=>({symbol,sleeve,shares,estimatedPrice,targetShares}));
+    assert.deepEqual(economic(reviewed.orders),economic(revisionControl.manualRecommendations.orders),'The backup-only revision leaves all actual checked purchase quantities unchanged');
+    trace.cases.push({case:'verified-background-policy-price-revision',proof:'c1-verified-opening-price-review-v4',checkedSymbols:[...new Set(reviewed.orders.filter(order=>order.side==='buy').map(order=>order.symbol))],checkedQuantitiesUnchanged:true,accountRecordIdentical:true});
+   }
+   let publishedActionVersion=null;
+   for(const width of [1440,390]){
+    await cdp('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:width<500});
     const text=await js('document.querySelector(\'[aria-label="C1 account opportunities"]\').innerText');
     assert(text.includes('Signals based on '+(accountPolicy?'2026-11-10':'2026-11-09')+' close'),'New completed-session selection is published');
     const purchaseCards=await js(`[...document.querySelectorAll('[aria-label="C1 account opportunities"] article')].map(e=>e.innerText)`);
