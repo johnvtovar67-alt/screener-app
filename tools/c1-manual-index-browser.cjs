@@ -53,6 +53,7 @@ async function main(){
   async function wait(expression,description){const deadline=Date.now()+12000;while(Date.now()<deadline){if(await evaluate('Boolean('+expression+')'))return;await pause(50);}throw Error('Browser wait failed: '+description+'; '+await evaluate('document.body.innerText'));}
   async function click(label){const target=JSON.stringify(label);await evaluate('(()=>{const button=[...document.querySelectorAll("button")].find(item=>item.textContent.trim()==='+target+'&&!item.disabled);if(!button)throw Error("Missing enabled "+'+target+');button.click();})()');}
   await cdp('Page.navigate',{url:base+'/'});await wait('document.querySelector("h1")?.textContent==="Index membership verification"','manual review page');
+  await wait('document.body.innerText.includes("HTTP_403")','automation failure reason visible');
   assert((await evaluate('document.body.innerText')).includes('HTTP_403'),'The automation failure reason is visible.');
   assert((await evaluate('document.body.innerText')).includes('2026-12-21'),'The last verified membership date is visible.');
   const snapshot=JSON.stringify({asOfDate:'2026-12-22',sourceUrl:'https://www.spglobal.com/spdji/en/indices/equity/sp-500/',members:Array.from({length:500},(_,i)=>({symbol:'S'+i,name:'Security '+i,sector:'Industrials',cik:String(i+1).padStart(10,'0')}))});
