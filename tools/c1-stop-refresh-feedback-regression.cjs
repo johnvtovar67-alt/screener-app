@@ -28,7 +28,7 @@ const {createWorkflowApi}=require(path.join(root,'tools/fixtures/c1-trading-work
  fetcher=(url,opts)=>new Promise(resolve=>pending.push({url,opts,resolve}));
  const request=button.props.onClick();render();
  pending[0].resolve({ok:true,json:async()=>({contract:'c1-stop-quote-v1',stock:api.fixture.screenRows().find(r=>r.symbol==='LLL')})});await request;tree=render();
- assert.equal(states[15].LLL.binding,refs[3].current.binding);assert.match(states[15].LLL.message,/Price \$100.00/);assert.match(states[15].LLL.message,/above the recorded stops/);
+ assert.equal(states[14].LLL.binding,refs[3].current.binding);assert.match(states[14].LLL.message,/Price \$100.00/);assert.match(states[14].LLL.message,/above the recorded stops/);
  // A normal account/cloud read changes request generations without changing any holding.
  refs[0].current++;refs[8].current++;tree=render();
  const section=find(tree,n=>n.props?.['aria-label']==='C1 stop verification');
@@ -43,9 +43,9 @@ const {createWorkflowApi}=require(path.join(root,'tools/fixtures/c1-trading-work
  assert.equal(pending.length,cursor+2,'Same reconciled account/portfolio permits one new quote after a superseded response');
  pending[cursor+1].resolve({ok:true,json:async()=>({contract:'c1-stop-quote-v1',stock:api.fixture.screenRows().find(r=>r.symbol==='LLL')})});
  await check;tree=render();
- assert.equal(states[15].LLL.binding,refs[3].current.binding,'Success feedback uses the new request binding');
- assert.match(states[15].LLL.message,/above the recorded stops/);
- assert.equal(states[14].LLL,false,'The actual Home button releases its busy state');
+ assert.equal(states[14].LLL.binding,refs[3].current.binding,'Success feedback uses the new request binding');
+ assert.match(states[14].LLL.message,/above the recorded stops/);
+ assert.equal(states[13].LLL,false,'The actual Home button releases its busy state');
  const failedCursor=pending.length;
  const failed=find(tree,n=>n.props?.['aria-label']==='Verify stop now for LLL').props.onClick();render();
  refs[0].current++;refs[8].current++;render();
@@ -53,7 +53,7 @@ const {createWorkflowApi}=require(path.join(root,'tools/fixtures/c1-trading-work
  for(let i=0;i<20&&pending.length<failedCursor+2;i++)await new Promise(r=>setTimeout(r,0));
  assert.equal(pending.length,failedCursor+2);
  pending[failedCursor+1].resolve({ok:false});await failed;render();
- assert.match(states[15].LLL.message,/New quote check failed/,'A failed second request has a visible result');
- assert.equal(states[15].LLL.binding,refs[3].current.binding);assert.equal(states[14].LLL,false);
+ assert.match(states[14].LLL.message,/New quote check failed/,'A failed second request has a visible result');
+ assert.equal(states[14].LLL.binding,refs[3].current.binding);assert.equal(states[13].LLL,false);
  console.log('PASS: actual Home shows price/stop completion, never falsely reports changed holdings on ordinary refresh, and completes one safe quote recheck under the shared deadline.');
 })().catch(e=>{console.error(e);process.exitCode=1});
