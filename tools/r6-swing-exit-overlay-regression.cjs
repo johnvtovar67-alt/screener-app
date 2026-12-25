@@ -60,17 +60,51 @@ for(const [symbol,day,shares] of [['SN','2026-12-09',44],['MRNA','2026-12-10',47
 {
  const dates=sessionsBetween('2026-11-20','2026-12-28'),source='2026-12-28';
  const sessions=dayCloses({dates,symbol:'CCC',overrides:{[source]:95}});
+ const splitBar=sessions.at(-1).prices.find(row=>row.symbol==='CCC');splitBar.nativeClose=190;splitBar.splitRatio=2;
  const row=run(sessions,'CCC','2026-12-01',source,{effectiveSessionDate:'2026-12-28'});
  assert.equal(row.exitReason,'r6-first-close-exit');
  assert.equal(row.swingExitEvidence.firstClose.benchmark,'SPY');
  assert.equal(row.swingExitEvidence.firstClose.sameTwentySessions,true);
  assert.equal(row.swingExitEvidence.firstClose.close,95);
+ assert.equal(row.swingExitEvidence.firstClose.adjusted,true,'Adjusted close is used even when native units differ across a split');
  const equality=dayCloses({dates,symbol:'CCC'});
  const noSignal=run(equality,'CCC','2026-12-01',source,{effectiveSessionDate:'2026-12-28'});
  assert.equal(noSignal.confirmed,false,'Equal close/SMA and equal stock/SPY return fail strict comparisons');
  const stale=dayCloses({dates,symbol:'CCC',overrides:{[source]:95}});stale.at(-1).prices.find(row=>row.symbol==='CCC').stale=true;
  assert.equal(run(stale,'CCC','2026-12-01',source,{effectiveSessionDate:'2026-12-28'}).confirmed,false,'Stale adjusted evidence cannot trigger an exit');
+ const missingSpy=dayCloses({dates,symbol:'CCC',overrides:{[source]:95}});missingSpy.at(-1).prices=missingSpy.at(-1).prices.filter(row=>row.symbol!=='SPY');
+ assert.equal(run(missingSpy,'CCC','2026-12-01',source,{effectiveSessionDate:'2026-12-28'}).swingExitEvidence.firstClose.status,'unverified','Missing SPY blocks only the unverified first-close decision');
+ const equalRelative=Object.fromEntries(dates.slice(-20).map((date,index)=>[date,index===0||index===19?100:102]));
+ const relativeBoundary=run(dayCloses({dates,symbol:'CCC',overrides:equalRelative}),'CCC','2026-12-01',source,{effectiveSessionDate:'2026-12-28'});
+ assert.equal(relativeBoundary.swingExitEvidence.firstClose.close<relativeBoundary.swingExitEvidence.firstClose.sma20,true,'Boundary fixture independently satisfies close below SMA20');
+ assert.equal(relativeBoundary.swingExitEvidence.firstClose.stockReturn20,relativeBoundary.swingExitEvidence.firstClose.spyReturn20,'Boundary fixture has equal stock and SPY returns');
+ assert.equal(relativeBoundary.confirmed,false,'Equal relative return does not pass the strict SPY comparison');
+ const equalSmaOverrides=Object.fromEntries(dates.slice(-20).map(date=>[date,100]));equalSmaOverrides[dates.at(-21)]=110;
+ const smaBoundary=run(dayCloses({dates,symbol:'CCC',overrides:equalSmaOverrides}),'CCC','2026-12-01',source,{effectiveSessionDate:'2026-12-28'});
+ assert.equal(smaBoundary.swingExitEvidence.firstClose.close,smaBoundary.swingExitEvidence.firstClose.sma20,'Boundary fixture has exact close/SMA20 equality');
+ assert.equal(smaBoundary.confirmed,false,'Exact SMA20 equality does not qualify');
  assert.throws(()=>run([...sessions,sessions.at(-1)],'CCC','2026-12-01',source,{effectiveSessionDate:'2026-12-28'}),/Unique chronological/);
+}
+
+// Both new reasons can qualify on one close. The production order adapter
+// consolidates them into one full remaining-share instruction and preserves a
+// more protective standing stop if one already exists.
+{
+ const source='2026-12-11',dates=sessionsBetween('2026-10-20',source),overrides={};
+ dates.forEach((date,index)=>{overrides[date]=index<dates.length-10?110:index===dates.length-10?110:100;});
+ overrides[source]=90;
+ const sessions=dayCloses({dates,symbol:'MIX',overrides});
+ const row=run(sessions,'MIX','2026-12-07',source,{effectiveSessionDate:'2026-12-07',shares:17});
+ assert.deepEqual(new Set(row.swingExitEvidence.triggerReasons),new Set(['r6-first-close-exit','r6-first-week-reversal']));
+ assert.equal(row.swingExitEvidence.remainingShares,17);
+ const {applyC1StockMomentumOrders}=require('../lib/c1R6StockMomentumExit');
+ const stop={id:'standing-stop',symbol:'MIX',sleeve:'base',side:'sell',shares:4,reason:'initial-stop'};
+ const result=applyC1StockMomentumOrders({orders:[stop,{id:'buy',symbol:'MIX',sleeve:'base',side:'buy',shares:2}],
+  books:{base:{positions:{MIX:{shares:17}}}},reviews:{MIX:row},prices:{MIX:{open:91}},date:'2026-12-14'});
+ assert.equal(result.orders.filter(order=>order.side==='sell'&&order.symbol==='MIX').length,1,'Overlapping triggers yield one sell order');
+ assert.equal(result.orders.find(order=>order.side==='sell').shares,17,'Order covers exact remaining Swing shares');
+ assert.equal(result.orders.find(order=>order.side==='sell').reason,'initial-stop','The existing stronger protective stop remains authoritative');
+ assert.equal(result.orders.some(order=>order.side==='buy'&&order.symbol==='MIX'),false,'No same-session repurchase is allowed');
 }
 
 assert.equal(R6_SWING_EXIT_OVERLAY.effectiveSessionDate,'2026-12-28');

@@ -60,6 +60,7 @@ export default function C1PerformanceTab({accountKey = ''}) {
   const [state, setState] = useState({status: 'idle', data: null, message: ''});
   const [selectedMethod, setSelectedMethod] = useState(CURRENT_METHOD);
   const [forwardRefresh, setForwardRefresh] = useState(0);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const load = useCallback(async () => {
     if (!accountKey) {
       setState({status: 'needs-account', data: null, message: ''});
@@ -138,8 +139,8 @@ export default function C1PerformanceTab({accountKey = ''}) {
         </details>)}</div>:<p>No completed or open R6 investment episodes are present in this saved record.</p>}
       </section>
 
-      <details className="performanceDetails"><summary>Show details</summary>
-      {accountKey&&<R6ForwardReport accountKey={accountKey} refresh={forwardRefresh}/>}
+      <details className="performanceDetails" onToggle={event=>setDetailsOpen(event.currentTarget.open)}><summary>Show details</summary>
+      {detailsOpen&&accountKey&&<R6ForwardReport accountKey={accountKey} refresh={forwardRefresh}/>}
 
       <section aria-labelledby="performance-method-comparison">
         <h3 id="performance-method-comparison">Methodology scorecards</h3>
