@@ -25,6 +25,7 @@ const benchmarks = {
 };
 const comparisonValue = (result, key, format, benchmark = false) => {
   if (!result) return '—';
+  if (result.completed === 0 && key !== 'completed') return 'No completed investments';
   if (key === 'winnerToLoserRatio' && result.winnerToLoserRatio === undefined)
     return Number.isFinite(result.averageWinReturnPct) && Number.isFinite(result.averageLossReturnPct) && result.averageLossReturnPct < 0
       ? ratio(result.averageWinReturnPct / Math.abs(result.averageLossReturnPct)) : '—';

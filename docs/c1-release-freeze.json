@@ -354,7 +354,7 @@
     "lib/c1ManualIndexMembership.js": "eb2dda6933ebbb42dc4599bcc80a9342451cf486",
     "pages/api/c1-index-manual-review.js": "fca3335ddab3fe6351f55e62aa94d58cfaf15caa",
     "pages/index-membership-review.js": "d98a0542a1bf7c97dbf4ee5650ce0bc61b562707",
-    "components/C1PerformanceTab.js": "4ae0bbf9dcc9a7b829e818f4521417942643fa31",
+    "components/C1PerformanceTab.js": "4e461bfc4518dd517607bac42175c1338d115596",
     "data/r6-performance-reference.json": "fcfa52577fd641af24c7eab94c0787a27d35e9ea",
     "tools/c1-normal-refresh-browser.cjs": "540af56e146ca1719ccb6facf6f4b079340e6701",
     "tools/c1-performance-page-inverse.cjs": "be2126a37543fe77e936408994237ceccb130a45",
