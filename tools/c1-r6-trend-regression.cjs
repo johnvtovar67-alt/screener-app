@@ -118,6 +118,7 @@ console.log('PASS: R6 two-close authorization, episode continuity, precedence, s
  }
  assert.equal(deployed([pair[1],history(dayC)]).block('ABC',dayC),'r6-trend-unverified');
  const firstCloseOnly=configured('2026-12-28')([history('2026-12-28')]);
- assert.equal(firstCloseOnly.block('ABC','2026-12-28'),'r6-first-close-exit','The new one-close buy veto begins only on its authorized effective date');
+ assert.equal(firstCloseOnly.block('ABC','2026-12-28'),'r6-trend-invalidation','The new one-close buy veto reuses the existing fail-closed purchase reason');
+ assert.equal(firstCloseOnly.firstCloseBlocked('ABC','2026-12-28'),true,'The new one-close purchase veto begins only on its authorized effective date');
  console.log('PASS: compact evidence, missing/inconsistent observations, prior restrictions, recording and ownership clocks.');
 }

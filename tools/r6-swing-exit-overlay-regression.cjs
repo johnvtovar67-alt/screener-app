@@ -123,7 +123,8 @@ assert.equal(R6_SWING_EXIT_OVERLAY.effectiveSessionDate,'2026-12-28');
    books:{base:{positions:{SN:{shares:44}}}},reviews:review,prices:{SN:{open:96}},date:'2026-12-29'});
  assert.equal(decision.orders.filter(row=>row.side==='sell'&&row.symbol==='SN').length,1);
  assert.equal(decision.orders.find(row=>row.side==='sell').shares,44);
- assert.equal(decision.orders.find(row=>row.side==='sell').reason,'r6-first-close-exit');
+ assert.equal(decision.orders.find(row=>row.side==='sell').reason,'r6-trend-invalidation');
+ assert.equal(decision.orders.find(row=>row.side==='sell').stockMomentumExit.signalReason,'r6-first-close-exit');
  assert.equal(decision.orders.some(row=>row.side==='buy'&&row.symbol==='SN'),false);
  assert.equal(review.SN.swingExitEvidence.nextRegularOpenDate,'2026-12-29');
 }
