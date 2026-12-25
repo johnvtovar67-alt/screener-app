@@ -4,6 +4,8 @@
 
 - Verified production base: `584451957fc41dbf0792f911055b80708390e7b8`.
 - Isolated branch: `codex/r6-performance-methodology-attribution-20261224`.
+- Pull request: `#461`.
+- Candidate checkpoint before this status-only documentation update: `96bc26fae227e2b43423946f6ff53673df16e892`.
 - No production promotion has been performed.
 - Changed application files are limited to `lib/c1PerformanceRead.js`, `lib/c1PerformanceDetails.js`, and `components/C1PerformanceTab.js`, plus the reporting-only regression test. The `/api/c1-performance` production entry point is unchanged, and trading, market-data, weekly-selection, scheduled-job, execution, protection, account-write, and brokerage files are unchanged.
 
@@ -23,11 +25,14 @@
 - Its isolated account fixture exercises Dec 16 exceptional recovery, Dec 16 GT10 protection, Dec 18/Dec 21 combined methodology formation and purchases, an ordinary GT10/Q5 entry with no reserve trigger, qualified reserve exit, later ordinary retention without reclassification, altered and conflicting seal evidence, open CBOE reporting, unknown evidence, legacy position exit under later GT10 protection, partial purchases and sales, multiple allocation participants, duplicate handling, liquidation followed by repurchase, breakeven, empty-cohort metrics, and exact scorecard reconciliation.
 - The GET route fixture confirms zero storage writes and byte-identical stored account data. Existing no-auth, mutation, owner-mismatch, tamper, and storage outage assertions pass.
 - Exact synthetic totals in this fixture are 8 completed episodes, 1 excluded legacy period, 1 open CBOE investment, and $133.60 realized P&L. Methodology counts and entry-type counts reconcile exactly. These are test values only, not owner-account claims.
+- `tools/c1-performance-release-parity-regression.cjs` passes, proving 16 trading/formation/execution modules remain byte-identical to production.
+- `tools/c1-r6-scheduler-market-resilience-regression.cjs` passes its synthetic holiday-adjusted December 28 formation / December 29 conditional-opening schedule, market-price identity, cooldown, earnings restriction and stale/duplicate quote checks.
+- The local release-freeze and canonical-integrity checks pass after aligning local source files to the verified production revision. No unrelated file is included in the candidate diff.
 
 ## Remaining release work
 
-- The implementation and focused regression are ready to checkpoint on the isolated GitHub branch. Finish static/build validation and focused UI rendering checks after checkpointing.
-- Run the required exact-candidate hosted CI and four browser suites. Reuse existing evidence only where code and fixture inputs are unchanged.
+- The implementation, focused regression and targeted schedule/parity checks are saved on the isolated GitHub branch.
+- The hosted run for `96bc26fae227e2b43423946f6ff53673df16e892` is in progress and must be superseded by the final checkpoint commit from this status update. Require its full static/build/regression job and all four browser suites on that final commit.
 - Verify pre/post December 28 formation and December 29 opening decision parity, read-only reporting failure isolation and no material trading-path performance degradation.
 - Check current readiness and scheduled receipt windows before promotion. A missing first receipt for a new commit must follow the established isolated readiness sequence, never a fabricated receipt or an uncontrolled rollback.
 - Keep production at `584451957fc41dbf0792f911055b80708390e7b8` unless all conditional release requirements pass.
