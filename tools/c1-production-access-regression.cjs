@@ -71,11 +71,18 @@ async function main(){
  let writes=0,bookReads=0;
  const handler=dependencies.factory({environment:'production',store:{read:async()=>null,write:async()=>{writes++;}},readBook:async()=>{bookReads++;throw Error('Inputs must not be read');}});
  const rejection=response();await handler({method:'POST',headers:request('PUT').headers,body:{operation:'adopt'}},rejection);assert.equal(rejection.statusCode,403);assert.equal(writes,0);assert.equal(bookReads,0);
- const configText=fs.readFileSync('vercel.json','utf8'),config=JSON.parse(configText),configurationHash=text=>hash(JSON.stringify(JSON.parse(text)));
- assert.equal(configurationHash(configText),hashes['vercel.json:canonical'],'Every deployment configuration value, including cron paths/schedules, remains unchanged');
+ const configText=fs.readFileSync('vercel.json','utf8'),config=JSON.parse(configText),configurationHash=text=>{
+  const baseline=JSON.parse(text);
+  assert.equal(baseline.crons.length,3,'Only one additional cron is allowed');
+  assert.deepEqual(baseline.crons.pop(),{path:'/api/cron/r6-forward',schedule:'25 7,22,23 * * 1-5'},'Exact isolated forward schedule');
+  return hash(JSON.stringify(baseline));
+ };
+ assert.equal(configurationHash(configText),hashes['vercel.json:canonical'],'Every earlier deployment setting, cron path and schedule remains unchanged');
  assert.equal(configurationHash(JSON.stringify(config)+'\n'),hashes['vercel.json:canonical'],'Vercel compact formatting preserves the exact full configuration contract');
  const changedConfig=structuredClone(config);changedConfig.crons[0].schedule='0 0 * * *';
  assert.notEqual(configurationHash(JSON.stringify(changedConfig)),hashes['vercel.json:canonical'],'A real cron-policy change must still fail');
+ const changedForward=structuredClone(config);changedForward.crons[2].schedule='0 0 * * *';
+ assert.throws(()=>configurationHash(JSON.stringify(changedForward)),/Exact isolated forward schedule/);
  for(const f of ['pages/api/cron/c1-index.js','pages/api/cron/full-market-discovery.js','pages/api/cron/fmp-research-backtest.js'])assert.equal(hash(require('./c1-reliability-source-seams.cjs').restore(f,fs.readFileSync(f,'utf8'))),hashes[f],f+' unchanged after exact diagnostic seam reversal');
  console.log('PASS: all53 research routes deny public production requests before handler work; existing server authorization/nonproduction retained; new production portfolio/account creation zero-write denied; existing portfolio output/storage parity and cron hashes unchanged.');
 }

@@ -87,6 +87,34 @@ async function main(){
   let entry=null;let raw='';for await(const chunk of req)raw+=chunk;const body=raw?JSON.parse(raw):null,url=new URL(req.url,'http://127.0.0.1');
   const json=(data,status=200)=>{if(entry){entry.status=status;entry.bytes=Buffer.byteLength(JSON.stringify(data));entry.quoteStatus=data.stock?.quoteVerification?.status;entry.code=data.code||null;}res.writeHead(status,{'content-type':'application/json','x-fixture-clock':api.fixture.now.toISOString()});res.end(JSON.stringify(data));};
   if(url.pathname==='/__control'){if(accountFunction)await accountFunction.control(body);if(r6&&Object.hasOwn(body,'weeklySourcePending'))api.fixture.setSourcePending(body.weeklySourcePending);if(Object.hasOwn(body,'eventEvidenceUnavailable'))api.fixture.setEventEvidence(body.eventEvidenceUnavailable?[]:null);state.fail=body.fail;if(Object.hasOwn(body,'shadowOwnership'))state.shadowOwnership=body.shadowOwnership;if(body.now)api.fixture.now=new Date(body.now);if(body.publishNext){const session=api.fixture.sessions[221];assert.equal(session.date,'2026-10-30');api.fixture.book.model.sessions.push(session);api.fixture.book.captures.push({sessionDate:session.date,hash:'synthetic-workflow:'+session.date,observedAt:session.decisionAt});}if(body.versionCommit)state.versionCommit=body.versionCommit;if(body.advanceMs)api.fixture.now=new Date(api.fixture.now.getTime()+body.advanceMs);if(actualScreen){actualScreen.state.mode=['provider-outage','provider-invalid-json','quote-malformed'].includes(body.fail)?body.fail:null;if(body.resetScreen||body.expireScreen)actualScreen.expire();if(body.resetScreen)actualScreen.resetRuntime();}if(body.prices)for(const [symbol,value]of Object.entries(body.prices))api.fixture.setQuote(symbol,value);if(body.release)state.held.splice(0).forEach(release=>release());return json({ok:true});}
+  if(performanceMode&&url.pathname==='/api/r6-forward'){
+   entry={path:url.pathname,method:req.method,authorized:req.headers.authorization==='Bearer '+syncKey};
+   requests.push(entry);
+   if(req.method!=='GET')return json({error:'Method not allowed'},405);
+   if(!entry.authorized)return json({error:'Unauthorized'},401);
+   if(state.fail==='forward-waiting')return json({error:'Awaiting first collection'},404);
+   if(state.fail==='forward-unavailable')return json({error:'Synthetic outage'},503);
+   const recovered=[
+    {date:'2026-12-16',symbol:'HIST',kind:'buy',status:'issued',retrospective:{status:'measured',from:'2026-12-16',through:'2026-12-24',returnPct:-1.25,spyPct:0.5,qqqPct:-0.5,excessSpyPct:-1.75,excessQqqPct:-0.75}},
+    {date:'2026-12-17',symbol:'OLD',kind:'sell',status:'issued',retrospective:null},
+   ];
+   const base={contract:'r6-forward-report-v1',updatedAt:'2026-12-25T09:00:00Z',asOf:'2026-12-24',trackingSince:'2026-12-28',
+    recovered,historicalGaps:[{date:'2026-12-17',symbol:'OLD'}],issues:[],problems:[],pending:false,
+    observedSessions:[],missingSessions:[],unobservedSessions:[],events:[],rows:[],gaps:[],portfolio:null};
+   if(state.fail==='forward-holiday')return json(base);
+   const events=[
+    {id:'private-fixture-id',date:'2026-12-21',symbol:'PAPR',kind:'buy',role:'ordinary',status:'issued'},
+    {date:'2026-12-23',symbol:'RSV',kind:'target',role:'reserve',status:'superseded'},
+    {date:'2026-12-23',symbol:'COND',kind:'conditional',role:'ordinary',status:'no-longer-listed'},
+   ];
+   return json({...base,trackingSince:'2026-12-21',observedSessions:['2026-12-21','2026-12-23','2026-12-24'],
+    unobservedSessions:['2026-12-22'],gaps:[{symbol:'RSV',date:'2026-12-23'}],events,
+    rows:events.map(e=>({...e,signalStatus:e.status,...(e.kind==='buy'
+     ?{status:'measured',from:e.date,through:'2026-12-24',modelAction:'enter',returnPct:6.25,spyPct:1.25,qqqPct:1.5,excessSpyPct:5,excessQqqPct:4.75}
+     :{status:e.kind==='target'?'missing-bars':'pending',modelAction:'observation-only'})})),
+    portfolio:{from:'2026-12-21',through:'2026-12-24',returnPct:1.02,spyPct:1.25,qqqPct:1.5,excessSpyPct:-0.23,excessQqqPct:-0.48,
+     drawdownPct:-0.5,spyDrawdownPct:-0.3,qqqDrawdownPct:-0.8,cashPct:82.49,open:['PAPR'],completed:0}});
+  }
   if(url.pathname==='/api/c1-performance'){
    entry={path:url.pathname,method:req.method,operation:null,finished:false,startedAt:performance.now(),wallTime:Date.now(),authorized:req.headers.authorization==='Bearer '+syncKey};
    requests.push(entry);res.on('finish',()=>{entry.finished=true;entry.finishedAt=performance.now();});
@@ -279,31 +307,63 @@ async function main(){
   await wait('document.querySelector("header button")?.textContent==="Reload"','initial reload settled');
   if(performanceMode){
    await pause(150);const savedAccountBefore=JSON.stringify(api.fixture.account),requestStart=requests.length;
+   const forwardRoot='document.querySelector("[aria-label=\\"R6 forward tracking\\"]")';
+   const forwardGets=()=>requests.filter(r=>r.path==='/api/r6-forward');
+   const waitForward=text=>wait(forwardRoot+'?.innerText.includes('+JSON.stringify(text)+')','Forward report renders '+text);
+   assert.equal(forwardGets().length,0,'No benchmark request before opening Performance');
    assert.equal(await js('document.querySelector("[aria-label=\\"R6 investment performance\\"]")===null'),true,'Performance panel must remain unmounted until requested');
    await click('Performance');
    await wait('document.querySelector("[aria-label=\\"R6 investment performance\\"]")?.getAttribute("data-read-only")==="true"','on-demand Performance panel');
    await wait('document.querySelector("[aria-label=\\"R6 investment performance\\"]")?.innerText.includes("Owner-recorded account history through")','synthetic completed-investment data loaded');
+   await waitForward('1 of 3 signals measured');
    const performanceText=await js('document.querySelector("[aria-label=\\"R6 investment performance\\"]").innerText');
+   for(const text of ['1 unobserved','Coverage is incomplete','+1.02%','SPY -0.23 pp','QQQ -0.48 pp','0.12% per side'])assert(performanceText.includes(text),'Benchmark panel shows '+text);
+   assert.equal(forwardGets().length,1,'One authenticated benchmark read on open');
+   assert(!performanceText.includes(syncKey),'No account key rendered');
    assert(performanceText.includes('Completed investments (1)'),'The synthetic completed episode renders');assert(performanceText.includes('SYN'),'The synthetic episode symbol renders');assert(performanceText.includes('CBOE'),'The open holding renders independently');assert(performanceText.includes('Synthetic incomplete lifecycle evidence'),'The exclusion reason renders');
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await pause(80);
    const mobileLayout=await js('(()=>{const root=document.querySelector("[aria-label=\\"R6 investment performance\\"]"),mobile=root.querySelector(".comparisonMobile"),line=mobile.querySelector(".compareLine"),label=line.querySelector("b"),episode=root.querySelector(".episodeCard"),a=mobile.getBoundingClientRect(),b=line.getBoundingClientRect(),c=label.getBoundingClientRect();return{mobileDisplay:getComputedStyle(mobile).display,desktopDisplay:getComputedStyle(root.querySelector(".comparisonDesktop")).display,episodeDisplay:getComputedStyle(root.querySelector(".mobileEpisodes")).display,firstLabel:label.textContent,containerWidth:a.width,containerClientWidth:mobile.clientWidth,lineLeft:b.left,lineRight:b.right,labelLeft:c.left,labelRight:c.right,episodeSymbol:episode.querySelector(".episodeHeader b")?.textContent};})()');
    assert.equal(mobileLayout.mobileDisplay,'grid');assert.equal(mobileLayout.desktopDisplay,'none');assert.equal(mobileLayout.episodeDisplay,'grid');assert.equal(mobileLayout.firstLabel,'Completed investments');assert.equal(mobileLayout.episodeSymbol,'SYN');assert(mobileLayout.lineLeft>=0&&mobileLayout.lineRight<=390,'First comparison column is fully inside the iPhone viewport');assert(mobileLayout.labelLeft>=mobileLayout.lineLeft&&mobileLayout.labelRight<=mobileLayout.lineRight,'First-column text is not obscured');
+   await js('for(const item of '+forwardRoot+'.querySelectorAll("details"))item.open=true');
+   await waitForward('Retrospective comparisons');
+   const forwardText=await js(forwardRoot+'.innerText');
+   for(const text of ['RSV 2026-12-23','2026-12-22','PAPR','+6.25%','+5.00 pp','+4.75 pp','superseded','no longer listed','reserve selection',
+    'Historical missing prices (1)','OLD 2026-12-17','HIST','-1.25%','SPY +0.50%','QQQ -0.50%','-1.75 pp','-0.75 pp','Retrospective comparison unavailable'])
+     assert(forwardText.includes(text),'Mobile report shows '+text);
+   assert(!forwardText.includes('private-fixture-id'),'No raw event identifiers rendered');
+   const width=await js('(()=>{const root='+forwardRoot+', box=root.getBoundingClientRect();return {left:box.left,right:box.right,overflow:root.scrollWidth-root.clientWidth}})()');
+   assert(width.left>=0&&width.right<=390&&width.overflow<=1,'Expanded benchmark comparisons fit the mobile viewport');
    await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
    assert.equal(await js('document.querySelector("header button")===null'),true,'Performance view must not expose the existing trading Reload action');
    await click('Refresh performance');
    await wait('(()=>{const b=[...document.querySelectorAll("[aria-label=\\"R6 investment performance\\"] button")].find(x=>x.textContent==="Refresh performance");return Boolean(b&&!b.disabled);})()','performance refresh settled');
    let reportRequests=requests.slice(requestStart).filter(row=>row.path==='/api/c1-performance');
    assert.equal(reportRequests.length,2,'Opening and explicit refresh each issue an independent report read');
+   await waitForward('1 of 3 signals measured');
+   assert.deepEqual(forwardGets().map(r=>r.status),[200,200],'Opening and explicit refresh read the benchmark independently');
    assert(reportRequests.every(row=>row.method==='GET'&&row.status===200&&row.authorized));
    assert(!requests.slice(requestStart).some(row=>row.path==='/api/c1-account'||row.path==='/api/portfolio-sync'&&row.method!=='GET'),'Performance navigation must not refresh account data or issue a write');
    assert.equal(JSON.stringify(api.fixture.account),savedAccountBefore,'Performance navigation preserves synthetic financial records byte-for-byte');
+   for(const [mode,expected] of [['forward-unavailable','Benchmark report unavailable'],['forward-waiting','Awaiting the first benchmark report'],['forward-holiday','First tracking close expected 2026-12-28']]){
+    await control(mode);await click('Refresh performance');await waitForward(expected);
+    await wait('document.querySelector("[aria-label=\\"R6 investment performance\\"]")?.innerText.includes("Owner-recorded account history through")','Saved history stays available independently of forward report state');
+    const text=await js(forwardRoot+'.innerText');
+    assert(!text.includes('Tracking from 2026-12-28 through 2026-12-24')&&!text.includes('1 of 3 signals measured'),'No inverted date range or stale benchmark on refresh');
+   }
    await control('performance-reporting-unavailable');await click('Refresh performance');
    await wait('document.querySelector("[aria-label=\\"R6 investment performance\\"]")?.innerText.includes("Performance data unavailable")','isolated reporting failure');
    assert.equal(JSON.stringify(api.fixture.account),savedAccountBefore,'A reporting failure cannot modify account records');
+   await waitForward('1 of 3 signals measured');
+   assert.deepEqual(forwardGets().map(r=>r.status),[200,200,503,404,200,200],'Independent forward report failure, first collection, and pre-session views exercised');
+   assert(forwardGets().every(r=>r.method==='GET'&&r.authorized),'Every forward benchmark request is an authenticated GET');
+   assert(!requests.slice(requestStart).some(r=>r.path==='/api/c1-account'||r.path==='/api/portfolio-sync'&&r.method!=='GET'),'Benchmark states never refresh or mutate the saved account');
+   trace.cases.push({case:'r6-forward-benchmarks',forwardGets:forwardGets().length,isolatedOutages:true,holiday:true,mobileCoverage:true,retrospectiveSeparated:true});
    await click('Opportunities');
    await wait('document.querySelector("[aria-label=\\"C1 account opportunities\\"]")','trading screen remains usable after reporting failure');
    assert.equal(JSON.stringify(api.fixture.account),savedAccountBefore);
    assert(!requests.slice(requestStart).some(row=>['record-intraday','record-session','update-brokerage-cash'].includes(row.operation)));
+   assert.deepEqual(trace.browserErrors,[],'Performance renders and recovers without browser exceptions');
+   trace.status='PASS';trace.browser=(await send('Browser.getVersion')).product;
    trace.cases.push({case:'on-demand-read-only-performance',reportGets:reportRequests.length,reportingFailureIsolated:true,accountRecordByteIdentical:true,noFinancialWrites:true,tradingScreenRecovered:true});
    return;
   }
