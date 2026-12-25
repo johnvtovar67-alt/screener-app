@@ -53,7 +53,7 @@ function BenchmarkSummary({report}) {
       <p>Cash {fmt(p.cashPct,'%',false)} · {Array.isArray(p.open) ? p.open.length : '—'} open · {Number.isInteger(p.completed) ? p.completed : '—'} closed</p>
       <p>Win rate {fmt(p.winRatePct,'%',false)} · Mean closed return {fmt(p.expectancyPct)} · Profit factor {fmt(p.profitFactor,'',false)}</p>
     </> : <p>Model return unavailable. A comparison needs eligible issued signals and complete prices.</p>}
-    <p>Paper results are separate from your actual investments. The model assumes 0.12% per side and simplified sizing. A dash means evidence is unavailable.</p>
+    <p>Only captured instructions enter the model. A missed review can change its results. This model is separate from the three original shadow experiments and your actual investments. The model assumes 0.12% per side and simplified sizing. A dash means evidence is unavailable.</p>
     {!!signals.length && <details><summary>Signal comparisons ({signals.length})</summary>
       <p>Gross returns use the same dates for each security and both benchmarks. A sell tracks the stock after the signal.</p>
       {signals.slice().reverse().map((r,i) => <article key={i}>

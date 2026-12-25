@@ -36,7 +36,7 @@ Module._load=function(request,...rest) {
 const NativeDate = Date;
 let time='2026-12-25T07:05:00.000Z';
 global.Date=class extends NativeDate {constructor(...args){super(...(args.length?args:[time]));} static now(){return NativeDate.parse(time);}};
-const {firstClose,calendar,adjustedBars,digest} = require('../lib/r6ForwardTrack.js');
+const {firstClose,calendar,adjustedBars,digest,consolidate,capture} = require('../lib/r6ForwardTrack.js');
 const {captureIssuedView,collectForward} = require('../lib/r6ForwardStore.js');
 const {encodeC1WeeklyAccount} = require('../lib/c1WeeklyAccountBoundary.js');
 const cron = require('../pages/api/cron/r6-forward.js').default;
@@ -76,14 +76,32 @@ const send = (date,orders)=>captureIssuedView({path,observedAt:time,view:view(da
  }
  assert.equal((await hit(read,'Z'.repeat(45))).code,403);
  assert.equal((await hit(read,key)).code,404); assert.equal(writes.length,0);
+ const barDay='2026-12-28';
+ assert.deepEqual(await adjustedBars('AAA',barDay,barDay,'test',async()=>Response.json({
+  symbol:'AAA',historical:[{date:barDay,adjustedClose:123}]})),{[barDay]:123});
+ const snapshot=capture(view(barDay,[buy]),barDay+'T15:00:00.000Z');
+ const old={trackingSince:barDay};
+ const archiveOnly=consolidate(old,[],snapshot.events,barDay+'T22:05:00.000Z');
+ assert.equal(archiveOnly.recovered.length,1); assert.equal(archiveOnly.events.length,0);
+ assert(archiveOnly.problems.includes('ISSUED_ONLY_IN_LEDGER'));
+ const late=consolidate(archiveOnly,[snapshot],snapshot.events,'2026-12-29T07:05:00.000Z');
+ assert.deepEqual(late.problems,[]);assert.equal(late.recovered.length,0);
+ assert.equal(late.events.length,1);assert.equal(late.events[0].observedAt,snapshot.observedAt);
+ assert.equal(late.events[0].benchmarkDate,barDay);
+ const mismatch=consolidate(archiveOnly,[{...snapshot,events:[{...snapshot.events[0],symbol:'OTHER'}]}],[],barDay+'T23:00:00.000Z');
+ assert(mismatch.problems.includes('CONFLICTING_RECORD'));assert.equal(mismatch.events.length,0);
  const initial=await hit(cron,'synthetic-cron');
+ assert.equal(initial.body.coverage,'pending-first-close');
  assert.equal(initial.code,200); assert.equal(initial.body.historicalEvidence,true);
  const first=(await hit(read,key)).body;
  assert.equal(first.trackingSince,'2026-12-28');assert.equal(first.asOf,'2026-12-24');
  assert.equal(first.recovered[0].symbol,'OLD');assert.equal(first.recovered[0].retrospective.status,'measured');
  assert.deepEqual(first.events,[]);assert.deepEqual(first.missingSessions,[]);assert.equal(first.portfolio,null);
  time='2026-12-28T22:05:00.000Z';
- const monday=await collectForward(); assert.deepEqual(monday.unobservedSessions,['2026-12-28']);
+ const collection=await hit(cron,'synthetic-cron');
+ assert.equal(collection.body.saved,true);assert.equal(collection.body.coverage,'gaps');
+ assert.equal(collection.body.missingReviews,true);
+ const monday=(await hit(read,key)).body; assert.deepEqual(monday.unobservedSessions,['2026-12-28']);
  time='2026-12-29T15:00:00.000Z';
  await send('2026-12-29',[buy]);await send('2026-12-29',[buy]);
  assert.equal((await hit(read,key)).body.pending,true);
