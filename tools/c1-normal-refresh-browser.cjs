@@ -97,7 +97,14 @@ async function main(){
    if(state.fail==='forward-waiting')return json({error:'Awaiting first collection'},404);
    if(state.fail==='forward-unavailable')return json({error:'Synthetic outage'},503);
    const recovered=[
-    {date:'2026-12-16',symbol:'HIST',kind:'buy',status:'issued',retrospective:{status:'measured',from:'2026-12-16',through:'2026-12-24',returnPct:-1.25,spyPct:0.5,qqqPct:-0.5,excessSpyPct:-1.75,excessQqqPct:-0.75}},
+    {date:'2026-12-16',symbol:'HIST',kind:'buy',side:'buy',shares:2,status:'issued',retrospective:{status:'measured',from:'2026-12-16',through:'2026-12-24',returnPct:-1.25,spyPct:0.5,qqqPct:-0.5,excessSpyPct:-1.75,excessQqqPct:-0.75}},
+    {date:'2026-12-16',symbol:'HIST',kind:'buy',side:'buy',shares:1,status:'issued',sleeve:'sector40'},
+    {date:'2026-12-16',symbol:'HIST',kind:'fill',side:'buy',shares:1,status:'recorded'},
+    {date:'2026-12-21',symbol:'OLD',kind:'fill',side:'sell',shares:3,status:'recorded'},
+    {date:'2026-12-21',symbol:'PAPR',kind:'buy',side:'buy',shares:4,status:'issued'},
+    {date:'2026-12-22',symbol:'PAPR',kind:'fill',side:'buy',shares:4,status:'recorded'},
+    {date:'2026-12-22',symbol:'HIST',kind:'buy',side:'buy',shares:2,status:'projected'},
+    {date:'2026-12-28',symbol:'LATER',kind:'buy',side:'buy',shares:2,status:'issued'},
     {date:'2026-12-17',symbol:'OLD',kind:'sell',status:'issued',retrospective:null},
    ];
    const base={contract:'r6-forward-report-v1',updatedAt:'2026-12-25T09:00:00Z',asOf:'2026-12-24',trackingSince:'2026-12-28',
@@ -105,7 +112,7 @@ async function main(){
     observedSessions:[],missingSessions:[],unobservedSessions:[],events:[],rows:[],gaps:[],portfolio:null};
    if(state.fail==='forward-holiday')return json(base);
    const events=[
-    {id:'private-fixture-id',date:'2026-12-21',symbol:'PAPR',kind:'buy',role:'ordinary',status:'issued'},
+    {id:'private-fixture-id',date:'2026-12-21',symbol:'PAPR',kind:'buy',side:'buy',shares:4,role:'ordinary',status:'issued'},
     {date:'2026-12-23',symbol:'RSV',kind:'target',role:'reserve',status:'superseded'},
     {date:'2026-12-23',symbol:'COND',kind:'conditional',role:'ordinary',status:'no-longer-listed'},
    ];
@@ -332,6 +339,12 @@ async function main(){
    for(const text of ['RSV 2026-12-23','2026-12-22','PAPR','+6.25%','+5.00 pp','+4.75 pp','superseded','no longer listed','reserve selection',
     'Historical missing prices (1)','OLD 2026-12-17','HIST','-1.25%','SPY +0.50%','QQQ -0.50%','-1.75 pp','-0.75 pp','Retrospective comparison unavailable'])
      assert(forwardText.includes(text),'Mobile report shows '+text);
+   const matches=await js(`document.querySelector('[aria-label="Issued buys and recorded fills"]').innerText`);
+   for(const fragment of ['With a same-day purchase · 1','Without a recorded purchase · 1','1 issued, 1 without a recorded purchase',
+     '2026-12-21 · PAPR · No purchase recorded · Sale or trim that day','2026-12-16 · HIST · Purchase recorded'])
+     assert(matches.includes(fragment),'Private per-stock session comparison shows '+fragment);
+   assert.equal(matches.split(' · PAPR · ').length,2,'Cross-source, repeated and allocation rows count once per stock and day');
+   assert(!matches.includes('LATER')&&!matches.includes('2026-12-22'),'Future and projected buys are not issued opportunities');
    assert(!forwardText.includes('private-fixture-id'),'No raw event identifiers rendered');
    const width=await js('(()=>{const root='+forwardRoot+', box=root.getBoundingClientRect();return {left:box.left,right:box.right,overflow:root.scrollWidth-root.clientWidth}})()');
    assert(width.left>=0&&width.right<=390&&width.overflow<=1,'Expanded benchmark comparisons fit the mobile viewport');
