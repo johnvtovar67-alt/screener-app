@@ -74,7 +74,7 @@ async function main(){
  const configText=fs.readFileSync('vercel.json','utf8'),config=JSON.parse(configText),configurationHash=text=>{
   const baseline=JSON.parse(text);
   assert.equal(baseline.crons.length,3,'Only one additional cron is allowed');
-  assert.deepEqual(baseline.crons.pop(),{path:'/api/cron/r6-forward',schedule:'5 7,22,23 * * 1-5'},'Exact isolated forward schedule');
+  assert.deepEqual(baseline.crons.pop(),{path:'/api/cron/r6-forward',schedule:'25 7,22,23 * * 1-5'},'Exact isolated forward schedule');
   return hash(JSON.stringify(baseline));
  };
  assert.equal(configurationHash(configText),hashes['vercel.json:canonical'],'Every earlier deployment setting, cron path and schedule remains unchanged');

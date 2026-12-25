@@ -12,11 +12,25 @@ const weeklyProvider=createResearchModuleLoader(process.cwd(),{
  'lib/c1WeeklyDispatch.js':{currentC1WeeklyContext:()=>({})}
 }).load('lib/c1AccountOpeningProvider.js');
 
-// The deployed Vercel cron list contains market-data collection, not an
-// automatic R6 account-review or brokerage-execution job.
+// Keep the two existing data jobs and the separately approved private
+// report. No scheduled account review, order generation or execution.
 const cron=JSON.parse(fs.readFileSync('vercel.json','utf8')).crons;
-assert.deepEqual(cron.map(row=>row.path).sort(),['/api/cron/c1-index','/api/cron/full-market-discovery']);
-assert(cron.every(row=>!/(r6|account.*purchase|execution)/i.test(row.path)));
+assert.deepEqual(cron,[
+ {path:'/api/cron/c1-index',schedule:'*/15 12-23 * * 1-5'},
+ {path:'/api/cron/full-market-discovery',schedule:'15 1 * * 2-6'},
+ {path:'/api/cron/r6-forward',schedule:'25 7,22,23 * * 1-5'}
+]);
+assert(cron.slice(0,2).every(row=>!/(r6|account.*purchase|execution)/i.test(row.path)));
+const reportRoute=fs.readFileSync('pages/api/cron/r6-forward.js','utf8');
+assert.equal(reportRoute.trim(),[
+ "import {makeForwardCron} from '../../../lib/r6ForwardStore.js';",
+ 'export const config = {maxDuration: 180};',
+ 'export default makeForwardCron();',
+].join('\n'));
+for(const source of ['lib/r6ForwardStore.js','lib/r6ForwardTrack.js','lib/r6ForwardEvidence.js','lib/r6ForwardReturns.js']){
+ const code=fs.readFileSync(source,'utf8');
+ assert.doesNotMatch(code,/createC1AccountHandler|prepareC1AccountExecution|recordC1|encodeC1WeeklyAccount|\/api\/c1-account|updateBrokerageCash|createC1WeeklyContext/);
+}
 
 // December 24 is a regular shortened session. Christmas and New Year's Day
 // are closed, so the five-session phase reaches the December 28 close.

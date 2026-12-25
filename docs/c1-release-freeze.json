@@ -375,10 +375,11 @@
     "pages/api/r6-forward.js": "053fd8a8f9c8a9413cab8f02d2f26b181ccd3242",
     "pages/api/cron/r6-forward.js": "5c2fed17ed43d1267ec7293374b5617a613cee91",
     "components/R6ForwardReport.js": "43eb61192ee95c2a0e40c152a4a240ac66782481",
-    "tools/c1-production-access-regression.cjs": "4dd822ebc90ed6ca7d33bb9adefdaf13974f2f9a",
+    "tools/c1-production-access-regression.cjs": "9c62ce706847c53add04e54bb89ce86c059032fe",
     "tools/r6-forward-evidence-test.mjs": "ef2156130d5e322eb70db4a7c175b0c8d1a34f4e",
     "tools/r6-forward-returns-test.mjs": "6da79ce5f81947472ae3bceaa98b07f010dfea79",
-    "tools/r6-forward-regression.cjs": "9d29c790f8c05f7347a2b468b34dffa8d235aa08"
+    "tools/r6-forward-regression.cjs": "9d29c790f8c05f7347a2b468b34dffa8d235aa08",
+    "tools/c1-r6-scheduler-market-resilience-regression.cjs": "41c439e1c19cd6e39599eba683d54794e857fcd5"
   },
   "buyAuthorityAuthorization": "Owner identified a live-capital inconsistency on September 30: Portfolio Actions authorized a replacement buy that the verified Opportunities screen did not classify as Buy/Strong Buy. Fail closed by requiring the same current verified C1 opportunity classification before any Portfolio Actions replacement buy is displayed. No exit, ranking, sizing, cash, stop, fill, or execution rule is changed.",
   "entryRecheckAuthorization": "Owner reported the September 30 post-NTRA-sale opening review failing with 'Entry recheck does not establish a failed price gate'. Preserve the 3% gate and server-generated evidence; validate the recorded reference against the accepted source close with bounded numeric identity rather than brittle exact floating-point equality. No gap threshold, rank, sizing, cash, stop, fill, or execution rule changes.",
