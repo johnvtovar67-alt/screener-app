@@ -2,6 +2,7 @@ import dynamic from 'next/dynamic';
 import C1PartialMarketReview from '../components/C1PartialMarketReview';
 import {c1PriorActivityRequired} from '../lib/c1PriorActivity';
 import {currentC1HoldingRows,sameC1HoldingPeriod} from '../lib/c1CurrentHoldingRows';
+import {reviewAfterR6Sale} from '../lib/c1PostSaleReview';
 import {readC1OpeningReview} from '../lib/c1OpeningReviewRead';
 import {continueC1ReadOnlyScan} from '../lib/c1ScanContinuation';
 import {c1HoldPillLabel,c1HoldPillStyle} from '../lib/c1HoldPill';
@@ -213,6 +214,7 @@ export default function Home(){
   const[accountResponseVerified,setAccountResponseVerified]=useState(false);
   const accountRequestId=useRef(0);
   const screenRequestId=useRef(0);
+  const [saleReview,setSaleReview]=useState(null);
   const[stopVerification,setStopVerification]=useState({}),[stopVerifying,setStopVerifying]=useState({});
   const[stopVerificationStatus,setStopVerificationStatus]=useState({});
   const stopRequests=useRef(new Set());
@@ -422,6 +424,28 @@ export default function Home(){
     }catch(e){setErr(e.message);}finally{setAccountBusy(false);}
   }
 
+  function startSaleReview(view,ticket,key,owner){
+    const screen=screenRequestId.current,revision=syncRevision.current,pull=syncPullId.current,write=syncWriteId.current;
+    const isCurrent=()=>accountRequestId.current===owner&&screenRequestId.current===screen&&
+      syncPullId.current===pull&&syncWriteId.current===write&&syncRevision.current===revision&&!syncDirty.current&&
+      revision.key===key&&localStorage.getItem(SYNC_KEY)===key&&localStorage.getItem(KEY)===revision.portfolioSignature;
+    if(!isCurrent())return;
+    // Preserve the receipt and recorder. Never carry a former buy plan
+    // across the save while the new decision is pending or unavailable.
+    const decision=view.completedDecision||view.decision;
+    observeStopOwnership(decision);
+    publishC1AccountState({view:{...view,decision,openingPlan:null,manualRecommendations:null,
+      executionDecision:null,purchaseDiagnostics:null,actionVersion:null,openingError:null}});
+    void reviewAfterR6Sale({view,ticket,key,isCurrent,
+      notice:(state,message)=>setSaleReview({owner,screen,pull,write,state,message}),
+      accept:(execution,response)=>{
+        bindC1JourneyReceipt(execution,response);
+        observeStopOwnership(execution.decision);
+        publishC1AccountState({view:execution,verified:true});
+      }
+    }).catch(()=>{}); // A lost browser context cannot turn a receipt into a failed save.
+  }
+
   async function saveC1Intraday(ticket,expectedRevision){
     setAccountBusy(true);setErr('');
     try{
@@ -448,6 +472,10 @@ export default function Home(){
         if(!await syncC1RecordedPortfolio(d.decision,input,accountOwner,!d.decision.weeklyPolicy))warning='The trade is saved. Portfolio sync needs a retry; do not enter this trade again.';
       }catch(error){warning='The trade is saved. Account analysis needs a refresh; do not enter this trade again.';}
       if(warning)setErr(warning);
+      else if(ticket.side==='sell'&&d.decision?.weeklyPolicy?.contract==='c1-r6-feasible-weekly-retain-six-v1'){
+        try{startSaleReview(d,savedTicket,input.key,accountOwner);}
+        catch{setErr('Sale saved. Reload to retry the review without recording the sale again.');}
+      }
       return {view:d,ticket:savedTicket,warning};
     }finally{setAccountBusy(false);}
   }
@@ -1225,6 +1253,10 @@ export default function Home(){
       {!stopBinding&&<p role="status">STOP STATUS UNVERIFIED — reconcile the recorded holdings before using a sell quantity.</p>}
     </section>}
     {marketRadar.length>0&&<div className="marketRadarBar"><b>MARKET LEADERSHIP</b><div className="marketRadarItems">{marketRadar.map((r,i)=>{const nm=r.name||r.theme||"Theme",st=r.state||r.status||"",sc=Number(r.score);return <span key={`${nm}-${i}`}><strong>{nm}</strong>{st&&<em>{st}</em>}{Number.isFinite(sc)&&<small>{Math.round(sc)}</small>}</span>;})}</div></div>}
+    {saleReview&&accountView&&saleReview.owner===accountRequestId.current&&saleReview.screen===screenRequestId.current&&
+      saleReview.pull===syncPullId.current&&saleReview.write===syncWriteId.current&&
+      ['account-tools','portfolio','opportunities'].includes(tab)&&
+      <p data-r6-sale-review="" data-state={saleReview.state} role="status">{saleReview.message}</p>}
     {accountError&&<p className="error" role="alert"><b>Saved account:</b> {accountError}</p>}
     {err&&!accountError&&<p className="error">{err}</p>}
     <div hidden={tab!=="account-tools"} aria-label="Account settings">

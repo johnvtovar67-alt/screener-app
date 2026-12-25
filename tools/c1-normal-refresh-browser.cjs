@@ -44,6 +44,8 @@ async function main(){
  const firstApi=firstFixture?.createApi();
  if(firstApi)firstApi.fixture.setSourcePending=value=>{firstFixture.selection.value=value?null:firstFixture.data.get(firstFixture.firstPath).record;};
  const saleApi=saleRecorder?(await require('./c1-saved-weekly-sale-regression.cjs').fixture()).api:null;
+ // The synthetic broker already includes the first, partial T20 fill.
+ if(saleApi)saleApi.fixture.setCash(15000);
  const api=saleApi||firstApi||(workload?require('./fixtures/c1-r6-refresh-workload.cjs').createR6RefreshWorkload({heldQuoteCount:6}):r6?require('./fixtures/c1-r6-live-workflow-api.cjs').createR6WorkflowApi():null)||coreApi||createWorkflowApi('buy',qualified?{baselineDate:accountPolicy?'2026-11-10':'2026-11-09',portfolio:[{symbol:'CASH',role:'Swing',shares:100000,avgCost:1}],...(accountPolicy?{collectOpening:async()=>{
   const opening=api.fixture.opening();
   if(!accountPolicyRevisionInjected){
@@ -373,7 +375,7 @@ async function main(){
    assert(!/\bC1\b/.test(await js('document.querySelector(".c1TradeRecorder form").innerText')),'The active R6 recorder uses its current policy');
    const cursor=requests.length;
    await control(null,{advanceMs:3000});
-   for(const [symbol,shares,price] of [['T35',24,196.41],['T85',5,1709.68]]){
+   async function saveSale(symbol,shares,price){
     await wait('!document.querySelector(".c1TradeRecorder select").disabled','recorder available');
     await input('Completed trade','planned:sell:'+symbol);
     await input('Shares filled',String(shares));
@@ -384,10 +386,14 @@ async function main(){
     await click('Save completed trade');
     await wait('[...document.querySelectorAll(".c1TradeRecorder [role=status]")].some(row=>row.textContent.includes("Trade saved: Sold '+shares+' '+symbol+'"))','saved receipt for '+symbol,45000);
    }
+   await saveSale('T35',24,196.41);
+   await saveSale('T85',5,1709.68);
    assert.equal(requests.slice(cursor).filter(r=>r.operation==='record-intraday').length,2,'A lost reply never repeats a financial POST');
    assert(requests.slice(cursor).some(r=>r.method==='GET'&&r.path==='/api/c1-account'),'Lost reply recovered from the durable account');
    const secondPost=requests.findIndex((r,i)=>i>=cursor&&r.operation==='record-intraday'),lastPost=requests.findLastIndex(r=>r.operation==='record-intraday');
    assert.equal(requests.slice(secondPost+1,lastPost).filter(r=>r.operation==='prepare-execution').length,0,'No opening review interrupts the next sale after a recovered receipt');
+   await wait('document.querySelector("[data-r6-sale-review]")?.dataset.state==="waiting"','remaining T20 sale keeps purchases on hold');
+   assert(!requests.slice(cursor).some(r=>r.operation==='prepare-execution'),'No automatic opening review while T20 is outstanding');
    assert.deepEqual(JSON.parse(JSON.stringify(api.fixture.account.intradayActivity.tickets.map(t=>[t.symbol,t.shares]))),[['T20',13],['T35',24],['T85',5]]);
    const beforeReview=state.openingReviews.length,opening=api.fixture.opening.bind(api.fixture);
    api.fixture.opening=()=>{
@@ -408,6 +414,32 @@ async function main(){
    assert(!await js('document.body.innerText.includes("Opening checks unavailable")'));
    assert.equal(requests.slice(cursor).filter(r=>r.operation==='record-intraday').length,2);
    console.log('PASS: Home Reload completed the verified opening review after corrections to both sold names.');
+   const pending=state.openingReviews.at(-1).orders.filter(o=>o.side==='sell'&&!o.condition);
+   assert(pending.length&&pending.every(o=>o.symbol==='T20'));
+   assert.equal(pending.reduce((n,o)=>n+o.shares,0),45,'Only the unfilled part of the 58-share sale remains');
+   const finalCursor=requests.length,priorReviews=state.openingReviews.length;
+   await control(null,{advanceMs:3000});
+   await saveSale('T20',45,120.11);
+   await wait('document.querySelector("[data-r6-sale-review]")?.dataset.state==="complete"','final confirmed sale triggers a current opening review without Reload',45000);
+   const afterSale=requests.slice(finalCursor),review=state.openingReviews.at(-1);
+   assert.equal(afterSale.filter(r=>r.operation==='record-intraday').length,1,'Only the final sale was submitted');
+   assert.equal(afterSale.filter(r=>r.operation==='prepare-execution').length,1,'One automatic opening review');
+   assert.equal(state.openingReviews.length,priorReviews+1);
+   const sync=afterSale.findIndex(r=>r.path==='/api/portfolio-sync'&&r.method==='PUT'&&r.finished);
+   assert(sync>=0&&sync<afterSale.findIndex(r=>r.operation==='prepare-execution'),'Portfolio sync precedes the automatic review');
+   assert.equal(review.manualStatus,'ready');
+   assert.equal(review.providerVerified,true);
+   assert(!review.orders.some(o=>o.side==='sell'&&!o.condition));
+   const approved=review.orders.filter(o=>o.side==='buy'&&!o.condition);
+   assert(approved.length&&approved.every(o=>o.symbol==='T496'),'Only the eligible retained target can be increased');
+   assert.equal(approved.reduce((n,o)=>n+o.shares,0),19,'The real handler offered the remaining allocation across three sleeves');
+   assert(await js('document.querySelector(".savedTrades")?.innerText.includes("Sold 45 T20")'),'The sale stays visible in Account settings');
+   assert(await js('document.querySelector(".c1TradeRecorder form")?.innerText.includes("Trade saved: Sold 45 T20")'),'The automatic review preserves the receipt');
+   assert.deepEqual(JSON.parse(JSON.stringify(api.fixture.account.intradayActivity.tickets.map(t=>[t.symbol,t.shares]))),[['T20',13],['T35',24],['T85',5],['T20',45]]);
+   await click('Opportunities');
+   await wait('[...document.querySelectorAll(".buyGrid article")].some(card=>card.querySelector("h3")?.textContent==="T496"&&card.querySelector(".plan")?.innerText.includes("Add 19 shares"))','Opportunities displays the 19-share T496 Add without Reload');
+   assert.equal(state.openingReviews.length,priorReviews+1,'Opening Opportunities displays the automatic review without requesting another one');
+   trace.cases.push({case:'final-weekly-sale-auto-review',recordingPosts:1,automaticReviews:1,proposedAddShares:19});
    assert.deepEqual(trace.browserErrors,[]);
    trace.status='PASS';trace.cases.push({case:'two-saved-weekly-sales-with-lost-first-receipt',recordingPosts:2});
    console.log('PASS: actual Home recorder saved two sales, recovered a lost reply, and displayed both receipts without reposting.');

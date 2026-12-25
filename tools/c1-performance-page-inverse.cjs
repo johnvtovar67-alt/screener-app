@@ -16,7 +16,18 @@ const forwardCapture=`   }catch{}
      .then(()=>sent,()=>{try{console.error('R6_FORWARD_CAPTURE_FAILED');}catch{}return sent;});
    }
    return sent;`;
+// Preserve the older immutable page oracle. Only the exact reviewed page can
+// lose these five additions (status, save hook, callback, state and import).
+function restoreSaleReview(source){
+ if(blob(source)!=='09a4e3d9728a82b46419310a9d195c94d41487b6')return source;
+ const rows=source.split('\n');
+ for(const [line,count] of [[1256,4],[475,4],[427,22],[217,1],[5,1]])rows.splice(line-1,count);
+ const original=rows.join('\n');
+ assert.equal(blob(original),afterHash,'Exact pre-review page');
+ return original;
+}
 function restore(file,source){
+ if(file==='pages/index.js')source=restoreSaleReview(source);
  if(file==='pages/api/c1-account.js'&&blob(source)==='e8400665c8f0a2ce57e11af9a5e55e7fece3b9ca'){
   const retain='   const view=value;\n';
   assert.equal(source.split(retain).length,2,'One original view retention');
@@ -40,4 +51,4 @@ function restore(file,source){
  assert.equal(blob(source),beforeHash,'Exact prior production Home page is reconstructed');
  return source;
 }
-module.exports={restore,blob,afterHash,beforeHash};
+module.exports={restore,restoreSaleReview,blob,afterHash,beforeHash};
