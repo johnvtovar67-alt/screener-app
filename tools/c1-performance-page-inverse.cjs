@@ -28,6 +28,14 @@ function restoreSaleReview(source){
 }
 function restore(file,source){
  if(file==='pages/index.js')source=restoreSaleReview(source);
+ // Reconstruct the older receipt wording for archived recorder comparisons.
+ if(file==='components/C1IntradayActivity.js'&&blob(source)==='c6f7f4ab3e7be986b4529f4b350c9f70baa2a9e9'){
+  const seam="policy==='R6'&&receipt.side!=='sell'&&<> Reload when";
+  assert.equal(source.split(seam).length,2);
+  source=source.replace(seam,"policy==='R6'&&<> Reload when");
+  assert.equal(blob(source),'6356498269d9a5849aa98d09befcbe4b44c25864','Exact pre-review receipt');
+  return source;
+ }
  if(file==='pages/api/c1-account.js'&&blob(source)==='e8400665c8f0a2ce57e11af9a5e55e7fece3b9ca'){
   const retain='   const view=value;\n';
   assert.equal(source.split(retain).length,2,'One original view retention');

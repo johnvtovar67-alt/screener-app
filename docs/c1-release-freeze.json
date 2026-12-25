@@ -359,7 +359,7 @@
     "components/C1PerformanceTab.js": "7ec2b0e638166d9c406dde37ae2c5e4208f614b6",
     "data/r6-performance-reference.json": "fcfa52577fd641af24c7eab94c0787a27d35e9ea",
     "tools/c1-normal-refresh-browser.cjs": "6ddaf67385a323404fc8aeed5531189d340d921e",
-    "tools/c1-performance-page-inverse.cjs": "b77d53213ecfa93dbe7f8ea474ee95599e60ab1e",
+    "tools/c1-performance-page-inverse.cjs": "6f791e14ddafc912194610ca600fa793542d1ce7",
     "tools/c1-performance-release-parity-regression.cjs": "ca3953744f696064a9e45a69102ba7b1bfcda4f9",
     "tools/c1-performance-tab-regression.cjs": "daa56b72cf38e16138a2b251de03f295742ec169",
     "tools/c1-preopen-schedule-regression.cjs": "2266e5cbe9dc8cadbace543db6e51a9267a9c15f",
