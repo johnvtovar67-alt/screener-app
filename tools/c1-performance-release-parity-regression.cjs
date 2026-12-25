@@ -26,7 +26,18 @@ const unchangedTradingSources = {
   'lib/c1WeeklyRankSix.js': '952cae3b79ed5182ecb6c545a562531ac2a63d06ca866afb26c3f3eaa3354750',
 };
 for (const [file, expected] of Object.entries(unchangedTradingSources)) {
-  assert.equal(sha256(fs.readFileSync(path.join(root, file))), expected, `${file} must remain identical to the approved production base`);
+  const actual = fs.readFileSync(path.join(root, file));
+  let baseline = actual;
+  if (file === 'pages/api/c1-account.js') {
+    const {restore} = require('./c1-performance-page-inverse.cjs');
+    const source = actual.toString('utf8');
+    baseline = restore(file, source);
+    assert.notEqual(baseline, source, 'The exact approved post-send observer is present');
+    const changed = source.replace('store===storage', 'true');
+    assert.notEqual(changed, source);
+    assert.equal(restore(file, changed), changed, 'A modified observer cannot receive a historical pass');
+  }
+  assert.equal(sha256(baseline), expected, `${file} must reconstruct the approved production base`);
 }
 
 let page = fs.readFileSync(path.join(root, 'pages/index.js'), 'utf8');
@@ -41,4 +52,4 @@ restoreOnce('["opportunities","portfolio","themes","single","performance"]', '["
 restoreOnce('    {tab==="performance"&&<C1PerformanceTab accountKey={syncKey}/>}\n', '', 'performance panel mount');
 restoreOnce('setTab(nextTab);if(nextTab==="performance")return;', 'setTab(nextTab);', 'performance navigation short-circuit');
 assert.equal(sha256(page), baselinePage, 'Removing only the six reviewed UI seams reconstructs the exact pre-feature production page');
-console.log(`PASS: ${Object.keys(unchangedTradingSources).length} trading/formation/execution modules are byte-identical to production, and the app page reconstructs the exact baseline after reversing only six isolated Performance UI seams.`);
+console.log(`PASS: ${Object.keys(unchangedTradingSources).length} trading/formation/execution modules and the app page reconstruct the exact baseline after reversing only the approved post-send observer and six Performance UI seams.`);

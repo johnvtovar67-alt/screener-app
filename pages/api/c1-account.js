@@ -259,6 +259,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     const receipt=signC1JourneyObservation(c1AccountOperationalStatus(value,context),{now:completedAt});
     if(receipt)res.setHeader('X-C1-Operational-Receipt',receipt);
    }catch{}
+   const view=value;
    if(operation==='prepare-execution'&&req.headers['x-c1-opening-copies']==='1')
     value=compactC1OpeningResponse(value);
    if(environment==='production')try{phase('response');const context=currentC1WeeklyContext(),entryMemo=context?.entryQualificationMemo,memo=entryMemo?.counts;
@@ -268,7 +269,17 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     console.info('C1_ACCOUNT_WORKLOAD',JSON.stringify({requestId,commit:/^[a-f0-9]{7,40}$/.test(commit)?commit:'local',operation:["adopt","confirm-broker-cash-history","confirm-mrna-adoption","correct-sale-attribution","prepare-execution","record-intraday","refresh-account-inputs","refresh-analysis","retain-issued-entries","review-broker-cash-history","review-mrna-adoption","update-brokerage-cash"].includes(operation)?operation:'UNKNOWN',
      sourceSessionDate,weeklyEngine,weeklyStatus,weeklyFSourceDate:weeklyEngine&&/^\d{4}-\d{2}-\d{2}$/.test(fDate||'')?fDate:null,totalMs:Math.round(Date.now()-began),phaseMs:Object.fromEntries(Object.entries(phaseTimes).map(([key,n])=>[key,Math.round(n)])),
      openingProviderMs:Math.round(openingProviderMs),responseBytes:Buffer.byteLength(JSON.stringify(value)),...(memo?{pureEntryChecks:{...memo}}:{}),...(entryMemo?.rankCounts?{pureRankChecks:{...entryMemo.rankCounts},sourceRankChecks:{...entryMemo.sourceRankCounts}}:{}),...(context?{weeklySource:c1WeeklySourceReadiness(context.book,weekly?.sourceDate,context.firstAdmission?.basis==='OWNER_APPROVED_FIRST_SOURCE'?context.firstSelectionSource:undefined)}:{})}));
-   }catch{}return json(value);
+   }catch{}
+   // Send the winning response first. Only then persist the uncompressed R6
+   // observation, keeping this invocation alive without retrying account work.
+   const sent=json(value);
+   if(environment==='production'&&store===storage&&res.statusCode>=200&&res.statusCode<300&&
+      operation!=='read-trade-session'&&(view?.weeklyPolicy||view?.decision?.weeklyPolicy)?.contract==='c1-r6-feasible-weekly-retain-six-v1'){
+    const observedAt=new Date().toISOString();
+    return import('../../lib/r6ForwardStore.js').then(m=>m.captureIssuedView({path,view,observedAt}))
+     .then(()=>sent,()=>{try{console.error('R6_FORWARD_CAPTURE_FAILED');}catch{}return sent;});
+   }
+   return sent;
   };
   res.setHeader('X-C1-Request-Id',requestId);
   try{

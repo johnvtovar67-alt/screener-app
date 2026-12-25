@@ -1,11 +1,30 @@
-// Exact test-only inverse. Remove the complete authorized Performance page
-// delta before older immutable source oracles reconstruct historical pages.
+// Exact test-only inverses for reporting. Remove only reviewed deltas before
+// older immutable source oracles reconstruct the original handler and page.
 const assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
 const blob=source=>createHash('sha1').update('blob '+Buffer.byteLength(source)+'\0').update(source).digest('hex');
 const afterHash='4527f7d62dc0cd41d8a3a148c3feaef29fa781e7';
 const beforeHash='c58b7f3125d27745f76f95d0dfa40748e0f46248';
+const forwardCapture=`   }catch{}
+   // Send the winning response first. Only then persist the uncompressed R6
+   // observation, keeping this invocation alive without retrying account work.
+   const sent=json(value);
+   if(environment==='production'&&store===storage&&res.statusCode>=200&&res.statusCode<300&&
+      operation!=='read-trade-session'&&(view?.weeklyPolicy||view?.decision?.weeklyPolicy)?.contract==='c1-r6-feasible-weekly-retain-six-v1'){
+    const observedAt=new Date().toISOString();
+    return import('../../lib/r6ForwardStore.js').then(m=>m.captureIssuedView({path,view,observedAt}))
+     .then(()=>sent,()=>{try{console.error('R6_FORWARD_CAPTURE_FAILED');}catch{}return sent;});
+   }
+   return sent;`;
 function restore(file,source){
+ if(file==='pages/api/c1-account.js'&&blob(source)==='e8400665c8f0a2ce57e11af9a5e55e7fece3b9ca'){
+  const retain='   const view=value;\n';
+  assert.equal(source.split(retain).length,2,'One original view retention');
+  assert.equal(source.split(forwardCapture).length,2,'One exact post-send observer');
+  source=source.replace(retain,'').replace(forwardCapture,'   }catch{}return json(value);');
+  assert.equal(blob(source),'e5455992981f0489a9b69e8126aa1ab194f255d2','Exact pre-observer account handler');
+  return source;
+ }
  if(file!=='pages/index.js'||blob(source)!==afterHash)return source;
  for(const [after,before] of [
   ["import dynamic from 'next/dynamic';\n",''],

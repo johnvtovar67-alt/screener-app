@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useState} from 'react';
 import reference from '../data/r6-performance-reference.json';
+import R6ForwardReport from './R6ForwardReport';
 
 const CURRENT_METHOD = 'R6 GT10 with approved Q5';
 const money = value => Number.isFinite(value) ? value.toLocaleString('en-US', {style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2}) : '—';
@@ -23,6 +24,7 @@ const benchmarks = {
 export default function C1PerformanceTab({accountKey = ''}) {
   const [state, setState] = useState({status: 'idle', data: null, message: ''});
   const [selectedMethod, setSelectedMethod] = useState(CURRENT_METHOD);
+  const [forwardRefresh, setForwardRefresh] = useState(0);
   const load = useCallback(async () => {
     if (!accountKey) {
       setState({status: 'needs-account', data: null, message: ''});
@@ -56,9 +58,10 @@ export default function C1PerformanceTab({accountKey = ''}) {
   return <section className="card performance" aria-label="R6 investment performance" data-read-only="true">
     <div className="performanceHead">
       <div><h2>Performance</h2><p className="sub">Read-only reporting from the existing saved investment record. Historical episodes retain their original methodology attribution.</p></div>
-      <button type="button" onClick={load} disabled={state.status === 'loading'}>{state.status === 'loading' ? 'Loading…' : 'Refresh performance'}</button>
+      <button type="button" onClick={() => { setForwardRefresh(n => n + 1); void load(); }} disabled={state.status === 'loading'}>{state.status === 'loading' ? 'Loading…' : 'Refresh performance'}</button>
     </div>
-    <p className="readOnlyNotice">This view only reads saved fills and cash evidence. It does not place trades, record fills, change account data, or connect to a brokerage.</p>
+    <p className="readOnlyNotice">This view reads saved investments and benchmark reports. It does not place trades, record fills, change account data, or connect to a brokerage.</p>
+    {accountKey && <R6ForwardReport accountKey={accountKey} refresh={forwardRefresh}/>}
     {!accountKey && <div className="card" role="status"><b>Connect your existing saved portfolio to view recorded investments.</b><p className="sub">The tab uses the sync key already saved in this browser. It does not connect to a brokerage.</p></div>}
     {state.status === 'loading' && <p role="status">Loading saved investment history…</p>}
     {state.status === 'error' && <div className="card" role="status"><b>Performance data unavailable</b><p>{state.message}</p></div>}
