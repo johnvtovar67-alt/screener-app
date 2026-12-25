@@ -40,7 +40,13 @@ for (const [file, expected] of Object.entries(unchangedTradingSources)) {
   assert.equal(sha256(baseline), expected, `${file} must reconstruct the approved production base`);
 }
 
-let page = fs.readFileSync(path.join(root, 'pages/index.js'), 'utf8');
+const pageSource = fs.readFileSync(path.join(root, 'pages/index.js'), 'utf8');
+const {restoreSaleReview} = require('./c1-performance-page-inverse.cjs');
+let page = restoreSaleReview(pageSource);
+assert.notEqual(page, pageSource);
+const altered = pageSource.replace('startSaleReview(', 'changedReview(');
+assert.notEqual(altered, pageSource);
+assert.equal(restoreSaleReview(altered), altered, 'A modified page cannot receive a historical pass');
 function restoreOnce(current, original, description) {
   assert.equal(page.split(current).length, 2, `One exact ${description} UI seam is present`);
   page = page.replace(current, original);

@@ -21,6 +21,40 @@ function SignalReturns({row}) {
   </>;
 }
 
+// Compare only records already available to this signed-in browser. A repeated
+// instruction, another allocation or a change in size is one symbol/day.
+// The report does not establish event order within a historical session.
+function BuyFillReview({report}){
+  const cutoff=date(report.asOf);
+  if(cutoff==='Unknown'||report.problems.includes('CONFLICTING_RECORD'))
+    return <p>Buy comparison unavailable. The report date or records could not be verified.</p>;
+  const issued=new Map(),bought=new Set(),saleDates=new Set();
+  for(const row of [...report.recovered,...report.events]){
+    const day=date(row?.date),symbol=ticker(row?.symbol);
+    if(day==='Unknown'||day<'2026-12-01'||day>cutoff||symbol==='Unknown')continue;
+    const key=day+'/'+symbol;
+    if(row.kind==='buy'&&row.status==='issued'&&row.side==='buy'&&Number.isSafeInteger(row.shares)&&row.shares>0)
+      issued.set(key,{day,symbol,key});
+    if(row.kind!=='fill'||row.status!=='recorded'||!Number.isSafeInteger(row.shares)||row.shares<=0)continue;
+    if(row.side==='buy')bought.add(key);
+    if(row.side==='sell')saleDates.add(day);
+  }
+  const all=[...issued.values()].sort((a,b)=>b.day.localeCompare(a.day)||a.symbol.localeCompare(b.symbol));
+  const unmatched=all.filter(row=>!bought.has(row.key));
+  const saleDays=all.filter(row=>saleDates.has(row.day));
+  return <section aria-label="Issued buys and recorded fills">
+    <h4>Buy recommendations and recorded fills</h4>
+    {all.length?<><p>Distinct buy recommendations · {all.length} (December 1, 2026 through {cutoff})</p>
+      <p>With a same-day purchase · {all.length-unmatched.length}<br/>Without a recorded purchase · {unmatched.length}</p>
+      <p>On days with a recorded sale or trim · {saleDays.length} issued, {unmatched.filter(row=>saleDates.has(row.day)).length} without a recorded purchase</p>
+      <details><summary>Check dates and symbols</summary>
+        {all.map(row=><p key={row.key}>{row.day} · {row.symbol} · {bought.has(row.key)?'Purchase recorded':'No purchase recorded'}{saleDates.has(row.day)?' · Sale or trim that day':''}</p>)}
+      </details></>:<p>No issued buys found in the available records. Missing reviews cannot be counted.</p>}
+    <p>Each stock counts once per day across allocations and repeated reviews. A partial purchase counts as a purchase. A same-day sale may have occurred before or after it.</p>
+    <p>These saved records can be incomplete. A missing fill does not prove a missed trade. A failed review cannot tell us what would have been offered.</p>
+  </section>;
+}
+
 function BenchmarkSummary({report}) {
   const {portfolio:p, observedSessions, missingSessions, unobservedSessions, gaps, issues, problems, recovered} = report;
   const signals = report.rows.filter(r => r?.kind !== 'fill');
@@ -34,6 +68,7 @@ function BenchmarkSummary({report}) {
     <p>{upcoming ? 'First tracking close expected ' + date(report.trackingSince) + ' · Latest completed close ' + date(report.asOf)
       : 'Tracking from ' + date(report.trackingSince) + ' through ' + date(report.asOf)} · Updated {updated}</p>
     {report.pending && <p className="warning">New observations are awaiting comparison. These results cover the last completed report.</p>}
+    <BuyFillReview report={report}/>
     <p><strong>{compared} of {signals.length} signals measured</strong> · {report.rows.length - signals.length} recorded fills kept separate</p>
     <p>{observedSessions.length} sessions observed · {missingSessions.length} missing · {unobservedSessions.length} unobserved · {gaps.length} missing prices</p>
     {((!upcoming && !observedSessions.length) || detail > 0 || issues.length + problems.length > 0) &&
