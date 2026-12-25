@@ -19,9 +19,9 @@ const forwardCapture=`   }catch{}
 // Preserve the older immutable page oracle. Only the exact reviewed page can
 // lose these five additions (status, save hook, callback, state and import).
 function restoreSaleReview(source){
- if(blob(source)!=='09a4e3d9728a82b46419310a9d195c94d41487b6')return source;
+ if(blob(source)!=='25cc0797557285c49dfdda3edcc7b93695533dff')return source;
  const rows=source.split('\n');
- for(const [line,count] of [[1256,4],[475,4],[427,22],[217,1],[5,1]])rows.splice(line-1,count);
+ for(const [line,count] of [[1256,4],[581,1],[474,4],[426,22],[5,1]])rows.splice(line-1,count);
  const original=rows.join('\n');
  assert.equal(blob(original),afterHash,'Exact pre-review page');
  return original;

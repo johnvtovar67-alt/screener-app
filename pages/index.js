@@ -214,7 +214,6 @@ export default function Home(){
   const[accountResponseVerified,setAccountResponseVerified]=useState(false);
   const accountRequestId=useRef(0);
   const screenRequestId=useRef(0);
-  const [saleReview,setSaleReview]=useState(null);
   const[stopVerification,setStopVerification]=useState({}),[stopVerifying,setStopVerifying]=useState({});
   const[stopVerificationStatus,setStopVerificationStatus]=useState({});
   const stopRequests=useRef(new Set());
@@ -579,6 +578,7 @@ export default function Home(){
   const sharedHomeLoad=useRef(null);
   const [sharedLoadSeconds,setSharedLoadSeconds]=useState(null);
   const[marketPreview,setMarketPreview]=useState(null);
+  const [saleReview,setSaleReview]=useState(null);
   const datedPreview=!accountView&&!accountAbsent&&syncKey&&marketPreview?.key===syncKey&&
     marketPreview.owner===screenRequestId.current&&marketPreview.review.sourceSessionDate===latestCompletedMarketSessionDay(new Date())?marketPreview.review:null;
   const availableMarketReview=partialReview&&partialReview.key===syncKey&&partialReview.partialMarketReview.sourceSessionDate===latestCompletedMarketSessionDay(new Date())?partialReview.partialMarketReview:datedPreview;
