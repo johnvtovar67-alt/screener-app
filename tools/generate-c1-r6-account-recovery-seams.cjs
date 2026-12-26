@@ -33,6 +33,7 @@ pathlib.Path('tools/fixtures/c1-r6-account-recovery-source-seams-v2.json').write
   assert.equal(raw.split(after).length,2);raw=raw.replace(after,before);
  }
  const s=require('./c1-r6-first-source-seams.cjs').restore(file,raw);assert.equal(blob(s),row.afterHash);assert.equal(blob(restore(file,s)),row.beforeHash);assert.equal(restore(file,s+'\n// unknown'),s+'\n// unknown');}
+ const restoreTemporaryQqq=require('./c1-r6-temporary-qqq-inverse.cjs').restore;
  const {createHash}=require('node:crypto');for(const [file,hash]of Object.entries(f.addedFiles))assert.equal(createHash('sha256').update(require('./c1-r6-first-source-seams.cjs').restore(file,fs.readFileSync(file,'utf8'))).digest('hex'),hash,file);
- for(const [file,hash]of Object.entries(f.preservedPublishedFixtures))assert.equal(createHash('sha256').update(fs.readFileSync(file)).digest('hex'),hash,file);
+ for(const [file,hash]of Object.entries(f.preservedPublishedFixtures))assert.equal(createHash('sha256').update(restoreTemporaryQqq(file,fs.readFileSync(file))).digest('hex'),hash,file);
 }

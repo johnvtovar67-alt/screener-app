@@ -24,20 +24,23 @@ export default function R6TemporaryQqqCard({review,onSave,busy=false}){
    review.action==='sell-at-close'||review.action==='overdue-exit'?'pre-review-close':'owner-confirmed-sale'):undefined;
   try{
    const saved=await onSave({id,planId:review.planId,symbol:'QQQ',side,shares:quantity,price:fillPrice,fee:feeValue,executedAt:time.toISOString(),
-    ...(exitTrigger?{exitTrigger}:{}),...(review.nextReviewOpeningDate?{nextReviewOpeningDate:review.nextReviewOpeningDate}:{})});
+    ...(exitTrigger?{exitTrigger}:{}),...(review.nextReviewOpeningDate?{nextReviewOpeningDate:review.nextReviewOpeningDate}:{})},receipt=>{
+     if(receipt?.id===id)setReceipt(receipt);
+    });
    if(!saved?.id||saved.id!==id)throw new Error('The saved QQQ fill receipt is unavailable. Check the account before retrying.');
    setReceipt(saved);setConfirmed(false);setPrice('');setFee('0');setExecutedAt(localDateTime());
   }catch(reason){setError(String(reason?.message||'The QQQ fill could not be confirmed. Check saved state before retrying.'));}
  }
- const tone=review.status==='actionable'||review.status==='action-required'?'action':review.status==='blocked'?'blocked':'waiting';
+ const tone=review.status==='actionable'||review.status==='action-required'?'action':review.status==='blocked'||review.status==='failed'?'blocked':'waiting';
  return <section className={`card r6TemporaryQqq ${tone}`} aria-label="Temporary QQQ rotation">
   <h2>Temporary QQQ rotation</h2>
-  <p><b>{review.status==='actionable'?'Manual entry review':review.status==='action-required'?'Manual exit action':review.status==='holding'?'Temporary position open':review.status==='waiting'?'Waiting for verified market evidence':'Rotation blocked'}</b></p>
+  <p><b>{review.status==='actionable'?'Manual entry review':review.status==='action-required'?'Manual exit action':review.status==='holding'?'Temporary position open':review.status==='waiting'?'Waiting for verified market evidence':review.status==='review-running'?'Automatic review running':review.status==='failed'?'Automatic review failed':'Rotation blocked'}</b></p>
   <p role="status">{review.reason}</p>
   {review.open&&<dl><div><dt>Recorded temporary shares</dt><dd>{review.shares}</dd></div>
    <div><dt>10% stop from recorded entry</dt><dd>{money(review.stopPrice)}</dd></div>
    <div><dt>Current mark change</dt><dd>{Number.isFinite(review.lossPct)?`${review.lossPct>=0?'+':''}${review.lossPct.toFixed(2)}%`:'Unavailable'}</dd></div>
    {review.nextReviewOpeningDate&&<div><dt>Next scheduled stock review</dt><dd>{review.nextReviewOpeningDate}</dd></div>}</dl>}
+  {review.status==='review-running'&&<p role="status">The actual fill is saved. Positions and cash are synchronizing before the automatic purchase review completes.</p>}
   {review.status==='actionable'&&<p>Suggested whole shares {review.shares}. Estimated spend {money(review.estimatedSpend)}. Maximum spend {money(review.maxSpend)}. Estimated post-fill cash buffer {money(review.cashBufferAfter)}. Confirm current brokerage buying power and actual price before acting.</p>}
   {review.rotationSuspendedUntilReviewDate&&<p role="status">Rotation is suspended until the scheduled review on {review.rotationSuspendedUntilReviewDate}.</p>}
   <p className="disclaimer">Manual recommendation only. No order is submitted. Only the separate temporary QQQ fill ledger is updated after you confirm an actual fill.</p>

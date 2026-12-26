@@ -19,7 +19,35 @@ const wire=x=>Object.fromEntries(Object.entries(x).filter(([key])=>!['testClock'
  }
  // Every other economic, proof, order and transport byte remains protected.
  const expected=require('./fixtures/c1-r6-refresh-workload-golden-v1.json');
- assert.equal(hash(analysis.body),expected.analysisSHA256);assert.equal(hash(publishedOpening),expected.openingSHA256);
+ // New authorized fields are verified independently, then removed only from
+ // comparison copies so the older economic/opening golden remains exact.
+ function restorePriorShareReviewShape(value,{expectedShares,expectQqq=false}={}){
+  const copy=JSON.parse(JSON.stringify(value));let removed=0;
+  function normalizeContainer(container,fallback){
+   if(!container||typeof container!=='object')return;
+   const local=new Map((container.positions||[]).map(position=>[position.symbol,position.shares])),sharesBySymbol=local.size?local:fallback;
+   for(const position of container.positions||[])if(position.stockMomentumReview&&Object.hasOwn(position.stockMomentumReview,'shares')){
+    assert.equal(position.stockMomentumReview.shares,position.shares,'Position exit recommendation uses exact remaining shares');
+    delete position.stockMomentumReview.shares;removed++;
+   }
+   const rows=container.stockMomentumReviews;
+   if(rows&&typeof rows==='object')for(const [symbol,row]of Object.entries(rows))if(row&&Object.hasOwn(row,'shares')){
+    assert.equal(row.shares,sharesBySymbol.get(symbol),'Review copy uses the same exact remaining shares as the position');delete row.shares;removed++;
+   }
+  }
+  const rootShares=new Map((copy.decision?.positions||[]).map(position=>[position.symbol,position.shares]));
+  for(const key of ['decision','completedDecision','executionDecision'])normalizeContainer(copy[key],rootShares);
+  for(const key of ['intradaySession','openingPlan'])normalizeContainer(key==='intradaySession'?copy.intradaySession?.plan:copy.openingPlan,rootShares);
+  if(expectQqq){
+   const qqq=copy.r6TemporaryQqqReview;assert.equal(qqq?.contract,'r6-temporary-qqq-review-v1');
+   assert.equal(qqq?.status,'blocked','No QQQ opening is authorized by this closed-session fixture');
+   assert.equal(qqq?.open,false);assert.equal(qqq?.shares,0);delete copy.r6TemporaryQqqReview;
+  }else assert.equal(copy.r6TemporaryQqqReview,undefined);
+  assert.equal(removed,expectedShares,'Only the known exact-share presentation copies are normalized for the historical golden');
+  return copy;
+ }
+ assert.equal(hash(restorePriorShareReviewShape(analysis.body,{expectedShares:3})),expected.analysisSHA256);
+ assert.equal(hash(restorePriorShareReviewShape(publishedOpening,{expectedShares:8,expectQqq:true})),expected.openingSHA256);
  const bytes={analysis:Buffer.byteLength(JSON.stringify(wire(analysis.body))),opening:Buffer.byteLength(JSON.stringify(wire(opening.body)))};
  assert(bytes.analysis<4500000&&bytes.opening<4500000,'Measure actual handler bytes, excluding exactly3test transport fields');
  assert(analysisMs<90000&&openingMs<90000,'Actual unchanged90-second account server budget must be met by this workload');

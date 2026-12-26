@@ -342,20 +342,25 @@ async function main(){
   if(qqqMode){
    const card='document.querySelector("[aria-label=\\"Temporary QQQ rotation\\"]")';
    await wait(`${card}?.innerText.includes("Manual exit action")`,'owner-confirmed temporary QQQ close recommendation');
-   const beforeRecords=JSON.stringify(api.fixture.account.records),beforeActivity=JSON.stringify(api.fixture.account.intradayActivity),beforeStockPortfolio=JSON.stringify(api.fixture.portfolio.filter(row=>row.role==='Swing'&&row.symbol!=='CASH'));
+   const beforeRecords=JSON.stringify(api.fixture.account.records),beforeActivity=JSON.stringify(api.fixture.account.intradayActivity),beforeStockPortfolio=JSON.stringify(api.fixture.portfolio.filter(row=>row.role==='Swing'&&row.symbol!=='CASH')),beforePreparedReviews=requests.filter(row=>row.operation==='prepare-execution'&&row.method==='POST').length;
    await input('Actual QQQ shares filled','1');await input('Actual QQQ execution price','101.25');await input('Actual QQQ fee','0.05');await input('Execution time','2026-11-30T21:00:00');
    assert.equal(await js(`${card}.querySelector('form button[type=submit]').disabled`),true,'A QQQ fill cannot be recorded before owner confirmation');
    await js(`${card}.querySelector('form input[type=checkbox]').click()`);
    assert.equal(await js(`${card}.querySelector('form button[type=submit]').disabled`),false,'The manually confirmed QQQ fill becomes recordable');
    await control('qqq-sale-response-lost');await click('Record actual QQQ sell fill');
    await wait(`${card}?.innerText.includes("Saved actual QQQ sell fill")`,'exact QQQ sale receipt after lost response',15000);
+   await wait(`${card}?.innerText.includes("Automatic review running")`,'visible automatic review after exact sale readback',5000);
    assert.equal(requests.filter(row=>row.operation==='record-temporary-qqq-fill'&&row.method==='POST').length,1,'The interrupted QQQ sale is never posted twice');
    assert.equal(requests.filter(row=>row.operation==='read-temporary-qqq-fill'&&row.method==='POST').length,1,'The lost QQQ response is resolved by exact saved receipt readback');
+   assert.equal(requests.filter(row=>row.operation==='prepare-execution'&&row.method==='POST').length,beforePreparedReviews+1,'One automatic account review starts after the saved QQQ fill, without Reload');
    assert.equal(JSON.stringify(api.fixture.account.records),beforeRecords,'QQQ sale does not modify stock investment history');
    assert.equal(JSON.stringify(api.fixture.account.intradayActivity),beforeActivity,'QQQ sale does not create or change stock trade activity');
    assert.equal(JSON.stringify(api.fixture.portfolio.filter(row=>row.role==='Swing'&&row.symbol!=='CASH')),beforeStockPortfolio,'QQQ is not written into the stock holding list');
    assert.equal(require('../lib/r6TemporaryQqq').r6TemporaryQqqPosition(api.fixture.account.r6TemporaryQqq).shares,1,'Only the confirmed partial QQQ sale changes its separate lot');
-   trace.cases.push({case:'temporary-qqq-card-lost-response',actualOpportunitiesComponent:true,actualAccountHandler:true,manualConfirmationRequired:true,oneSalePost:true,exactReceiptReadback:true,remainingShares:1,stockRecordsUnchanged:true,stockHoldingsUnchanged:true});
+   for(let i=0;i<900&&!requests.some(row=>row.operation==='prepare-execution'&&row.method==='POST'&&row.finished);i++)await pause(100);
+   assert(requests.some(row=>row.operation==='prepare-execution'&&row.method==='POST'&&row.finished),'The follow-up review reaches a visible completed, blocked, or failed state');
+   await wait(`!${card}?.innerText.includes("Automatic review running")`,'follow-up review result visible without Reload',5000);
+   trace.cases.push({case:'temporary-qqq-card-lost-response',actualOpportunitiesComponent:true,actualAccountHandler:true,manualConfirmationRequired:true,oneSalePost:true,exactReceiptReadback:true,automaticReviewWithoutReload:true,reviewResultVisible:true,remainingShares:1,stockRecordsUnchanged:true,stockHoldingsUnchanged:true});
    trace.status='PASS';trace.browser=(await send('Browser.getVersion')).product;return;
   }
   if(performanceMode){

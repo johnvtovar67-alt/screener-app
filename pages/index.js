@@ -479,7 +479,7 @@ export default function Home(){
     }finally{setAccountBusy(false);}
   }
 
-  async function saveR6TemporaryQqqFill(ticket){
+  async function saveR6TemporaryQqqFill(ticket,onSaved=()=>{}){
     setAccountBusy(true);setAccountError('');
     const expectedRevision=accountView?.decision?.revision;
     if(!Number.isSafeInteger(expectedRevision)){setAccountBusy(false);throw new Error('The saved R6 account version is unavailable. Refresh the account before recording a QQQ fill.');}
@@ -498,6 +498,9 @@ export default function Home(){
         else throw error;
       }catch{throw new Error('The QQQ fill response was interrupted. The trade was not resubmitted. Check the saved account receipt before trying anything again.');}
     }
+    onSaved(saved);
+    if(accountView?.r6TemporaryQqqReview)publishC1AccountState({view:{...accountView,r6TemporaryQqqReview:{...accountView.r6TemporaryQqqReview,
+      status:'review-running',action:null,reason:'The exact QQQ fill is saved. Positions and cash are synchronizing before the automatic R6 purchase review.'}}});
     try{
       await refreshC1Account({operation:'prepare-execution'});
       return saved;
