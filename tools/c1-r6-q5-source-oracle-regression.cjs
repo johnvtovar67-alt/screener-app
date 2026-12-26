@@ -3,6 +3,8 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
 const {restoreQ5}=require('./c1-saved-weekly-sale-inverse.cjs');
+const {restoreAuthorizedOverlay}=require('./c1-account-policy-authorized-overlays.cjs');
+const restoreTemporaryQqq=require('./c1-r6-temporary-qqq-inverse.cjs').restore;
 const {baselineCommit,files,priorFixtures}=require('./fixtures/c1-r6-q5-inverse.json');
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const blob=s=>createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex');
@@ -25,7 +27,7 @@ const published={
 };
 for(const file of Object.keys(files))assert(Object.hasOwn(published,file),file);
 for(const [file,pin] of Object.entries(published)){
- const raw=require('./c1-index-management-inverse.cjs').restore(file,fs.readFileSync(file,'utf8')),prior=restoreQ5(file,raw);
+ const raw=require('./c1-index-management-inverse.cjs').restore(file,restoreAuthorizedOverlay(file,fs.readFileSync(file,'utf8'))),prior=restoreQ5(file,raw);
  assert.equal(sha(prior),pin,file);
  if(!Object.hasOwn(files,file)) continue;
  const row=files[file];
@@ -47,6 +49,6 @@ for(const [file,pin] of Object.entries(published)){
  }
 }
 assert.equal(priorFixtures.length,169);
-assert.equal(sha(priorFixtures.map(f=>sha(fs.readFileSync(f))+'  '+f+'\n').join('')),
+assert.equal(sha(priorFixtures.map(f=>sha(restoreTemporaryQqq(f,fs.readFileSync(f))) +'  '+f+'\n').join('')),
  'd3e6aa15a7aac0494acbd4859f0c382e7ba2d587e60284432c2a08b90e44c758');
 console.log('PASS: Q5 exact GT10 release source round trip, unknown edit rejection and all 169 published fixture identities.');

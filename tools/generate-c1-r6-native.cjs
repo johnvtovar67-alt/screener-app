@@ -74,17 +74,22 @@ for(const [file,ref] of Object.entries(proof.files)){
  }
  if(file.endsWith('/c1StockMomentumExit.js')){
   once("import {C1_FROZEN_OPTIONS}", "import {C1_R6_REFERENCE_COST} from './c1WeeklyPolicy';\nimport {C1_FROZEN_OPTIONS}");
-  once("raw*(1-C1_FROZEN_OPTIONS[sleeve].slippageBps/10000)","raw*(1-(['r6-trend-invalidation','r6-reserve-requalification'].includes(review.exitReason)?C1_R6_REFERENCE_COST.slippageBpsPerSide:C1_FROZEN_OPTIONS[sleeve].slippageBps)/10000)");
+  once("raw*(1-C1_FROZEN_OPTIONS[sleeve].slippageBps/10000)","raw*(1-(['r6-trend-invalidation','r6-reserve-requalification','r6-first-close-exit','r6-first-week-reversal'].includes(review.exitReason)?C1_R6_REFERENCE_COST.slippageBpsPerSide:C1_FROZEN_OPTIONS[sleeve].slippageBps)/10000)");
   once(' return output;', ' const ctx=currentC1WeeklyContext(),trend=ctx?.trend;\n const reviews=trend?trend.held(output,accountPolicy,sourceSessionDate):output;\n return ctx?.reserves?ctx.reserves.held(reviews,sourceSessionDate):reviews;');
   // Never expand a partial weekly trim under its original quantity proof.
   // A whole-stock trend liquidation carries its own episode and identity.
-  once("||matches[0];","||(['r6-trend-invalidation','r6-reserve-requalification'].includes(reviews[symbol].exitReason)?null:matches[0]);");
-  once("const reasons=new Set(['recent-momentum-profit-protection']);","const reasons=new Set(['recent-momentum-deterioration','recent-momentum-profit-protection','rank-deterioration','early-rank-deterioration','profit-rank-deterioration']);");
+  once("||matches[0];","||(['r6-trend-invalidation','r6-reserve-requalification','r6-first-close-exit','r6-first-week-reversal'].includes(reviews[symbol].exitReason)?null:matches[0]);");
+  once("const reasons=new Set(['recent-momentum-profit-protection']);","const reasons=new Set(['recent-momentum-deterioration','recent-momentum-profit-protection','rank-deterioration','early-rank-deterioration','profit-rank-deterioration','r6-first-close-exit','r6-first-week-reversal']);");
+  once('openedAt:investment.openedAt,available:latest?.available===true', 'openedAt:investment.openedAt,shares:investment.shares,available:latest?.available===true');
   once('const rankReasons=new Set();',"const rankReasons=new Set(['rank-deterioration','early-rank-deterioration','profit-rank-deterioration']);");
   once('if(false&&!trigger&&date>=','if(!c1WeeklyPolicyApplies(accountPolicy.date)&&!trigger&&date>=');
   once("reasons.has(row.exitReason)&&","reasons.has(row.exitReason)&&(!c1WeeklyPolicyApplies(accountPolicy.date)||row.exitReason==='recent-momentum-profit-protection')&&");
   once('if(!trigger)for(const value of Object.values(runs))','if(!trigger&&!c1WeeklyPolicyApplies(accountPolicy.date))for(const value of Object.values(runs))');
   once("reasons.has(row.reason)&&validDay(row.triggerSourceSessionDate)","reasons.has(row.reason)&&(!c1WeeklyPolicyApplies(accountPolicy.date)||row.reason==='recent-momentum-profit-protection')&&validDay(row.triggerSourceSessionDate)");
+  once("const replacement=existing?{...existing,shares:held.shares,stockMomentumExit:proof}:","const replayReason=review.exitReason==='r6-first-close-exit'?'r6-trend-invalidation':\n   review.exitReason==='r6-first-week-reversal'?'recent-momentum-deterioration':review.exitReason;\n  const replacement=existing?{...existing,shares:held.shares,stockMomentumExit:{...proof,signalReason:review.exitReason}}:");
+  once("reason:review.exitReason,phase:1,sequence:-1,executable:false,stockMomentumExit:proof};","reason:replayReason,phase:1,sequence:-1,executable:false,stockMomentumExit:{...proof,signalReason:review.exitReason}};");
+  text="import {evaluateR6SwingExitOverlay} from './r6SwingExitOverlay';\n"+text;
+  text+="\nconst __r6OriginalBuildStockMomentumReviews=buildC1StockMomentumReviews;\nbuildC1StockMomentumReviews=function(input={}){const reviews=__r6OriginalBuildStockMomentumReviews(input);return reviews?evaluateR6SwingExitOverlay({reviews,sessions:input.historySessions||input.sessions||[],accountPolicy:input.accountPolicy,sourceSessionDate:input.sourceSessionDate}):reviews;};\n";
  }
  if(file.endsWith('/c1ActualFillReplay.js')){
   once("'recent-momentum-deterioration','recent-momentum-profit-protection']);","'recent-momentum-deterioration','recent-momentum-profit-protection','r6-trend-invalidation','r6-reserve-requalification']);");

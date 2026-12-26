@@ -14,7 +14,7 @@ import C1IntradayActivity from '../components/C1IntradayActivity';
 import C1BrokerCashReview from '../components/C1BrokerCashReview';
 import {portfolioDateDisplay} from '../lib/portfolioDateDisplay';
 import {readTop5Response} from '../lib/top5Response';
-import {readC1AccountResponse,requestC1BrokerCashReview} from '../lib/c1RefreshResponse';
+import {readC1AccountResponse,readC1TemporaryQqqFillReceipt,requestC1BrokerCashReview} from '../lib/c1RefreshResponse';
 import {createC1RefreshFrame} from '../lib/c1RefreshFrame';
 import {bindC1JourneyReceipt,inheritC1JourneyReceipt,reportC1PublishedJourney} from '../lib/c1JourneyClient';
 import C1PositionContextImport from '../components/C1PositionContextImport';
@@ -476,6 +476,47 @@ export default function Home(){
         catch{setErr('Sale saved. Reload to retry the review without recording the sale again.');}
       }
       return {view:d,ticket:savedTicket,warning};
+    }finally{setAccountBusy(false);}
+  }
+
+  async function saveR6TemporaryQqqFill(ticket,onSaved=()=>{}){
+    setAccountBusy(true);setAccountError('');
+    const expectedRevision=accountView?.decision?.revision,key=localStorage.getItem(SYNC_KEY)||"";
+    if(!Number.isSafeInteger(expectedRevision)){setAccountBusy(false);throw new Error('The saved R6 account version is unavailable. Refresh the account before recording a QQQ fill.');}
+    if(!key){setAccountBusy(false);throw new Error('The saved R6 account connection is unavailable. No QQQ fill was recorded.');}
+    const exact=fill=>fill&&['id','planId','symbol','side','shares','price','fee','executedAt'].every(key=>fill[key]===ticket[key])&&
+      (ticket.exitTrigger===undefined||fill.exitTrigger===ticket.exitTrigger)&&(ticket.nextReviewOpeningDate===undefined||fill.nextReviewOpeningDate===ticket.nextReviewOpeningDate);
+    const request=async(operation,payload)=>{
+      const response=await fetch('/api/c1-account',{method:'POST',headers:{authorization:`Bearer ${key}`,'content-type':'application/json'},body:JSON.stringify({operation,...payload}),cache:'no-store'});
+      return readC1TemporaryQqqFillReceipt(response,{expectedTicket:ticket,fillId:ticket.id});
+    };
+    let saved=null;
+    try{
+      const response=await request('record-temporary-qqq-fill',{ticket,expectedRevision});
+      if(exact(response?.savedTemporaryQqqFill))saved=response.savedTemporaryQqqFill;
+      else throw new Error('The QQQ recorder did not return the exact saved fill. Check the saved account before retrying.');
+    }catch(error){
+      // A response can be lost after a conditional account write. Read the
+      // separate exact fill ledger without asking index data, never replay.
+      try{
+        const receipt=await request('read-temporary-qqq-fill',{fillId:ticket.id});
+        if(exact(receipt?.savedTemporaryQqqFill))saved=receipt.savedTemporaryQqqFill;
+        else throw error;
+      }catch{throw new Error('The QQQ fill response was interrupted. The trade was not resubmitted. Check the saved account receipt before trying anything again.');}
+    }
+    onSaved(saved);
+    if(accountView?.r6TemporaryQqqReview)publishC1AccountState({view:{...accountView,r6TemporaryQqqReview:{...accountView.r6TemporaryQqqReview,
+      status:'review-running',action:null,reason:'The exact QQQ fill is saved. Positions and cash are synchronizing before the automatic R6 purchase review.'}}});
+    try{
+      await refreshC1Account({operation:'prepare-execution'});
+      return saved;
+    }catch(error){
+      setAccountError(`The QQQ fill is saved. The automatic follow-up account review did not complete (${error.message}). Do not record the fill again.`);
+      // Preserve a disabled, visible status card until a new verified review
+      // arrives. This path never leaves a stale actionable recommendation.
+      if(accountView?.r6TemporaryQqqReview)publishC1AccountState({view:{...accountView,r6TemporaryQqqReview:{...accountView.r6TemporaryQqqReview,
+        status:'failed',action:null,reason:'The actual QQQ fill is saved, but its follow-up R6 account review failed. Refresh the saved account before any dependent purchase.'}}});
+      return {...saved,warning:'The fill is saved. Follow-up purchase review failed, so no dependent purchase is authorized.'};
     }finally{setAccountBusy(false);}
   }
 
@@ -1299,7 +1340,7 @@ export default function Home(){
         window.requestAnimationFrame(()=>{const panel=document.getElementById('c1-statement-review');panel?.focus();panel?.scrollIntoView({block:'start'});});
       }}>Review cash activity</button>
     </section>}
-    {["opportunities","portfolio"].includes(tab)&&accountView&&<C1AccountOpportunities view={tab} portfolio={portfolio} positionRows={stopPositionRows} screenRows={stocks} screenCurrent={!reloading&&feedHealth.status==="healthy"} executionDecision={accountView.executionDecision} manualRecommendations={manualRecommendations} purchaseDiagnostics={accountView.purchaseDiagnostics} openingPlan={accountMatches&&accountResponseVerified?accountView.openingPlan:null} openingError={accountView.openingError} decision={stopOwnershipCurrent?accountView.decision:{...accountView.decision,current:false,accountMismatch:true,opportunities:[],explanation:"Resolve the holding differences in Account settings to restore candidates and checked quantities."}}/>}
+    {["opportunities","portfolio"].includes(tab)&&accountView&&<C1AccountOpportunities view={tab} portfolio={portfolio} positionRows={stopPositionRows} screenRows={stocks} screenCurrent={!reloading&&feedHealth.status==="healthy"} executionDecision={accountView.executionDecision} manualRecommendations={manualRecommendations} purchaseDiagnostics={accountView.purchaseDiagnostics} openingPlan={accountMatches&&accountResponseVerified?accountView.openingPlan:null} openingError={accountView.openingError} decision={stopOwnershipCurrent?accountView.decision:{...accountView.decision,current:false,accountMismatch:true,opportunities:[],explanation:"Resolve the holding differences in Account settings to restore candidates and checked quantities."}} temporaryQqqReview={accountView.r6TemporaryQqqReview?(!accountResponseVerified&&!['review-running','failed'].includes(accountView.r6TemporaryQqqReview.status)?{...accountView.r6TemporaryQqqReview,status:'failed',action:null,reason:'A current authenticated account review is required before temporary QQQ actions.'}:!accountResponseVerified?{...accountView.r6TemporaryQqqReview,action:null}:accountView.r6TemporaryQqqReview.action==='buy-at-open'&&(!accountMatches||!stopOwnershipCurrent)?{...accountView.r6TemporaryQqqReview,status:'blocked',action:null,reason:'The saved R6 account does not currently match the entered holdings. Temporary QQQ entry is blocked until account synchronization is verified.'}:accountView.r6TemporaryQqqReview):null} onRecordTemporaryQqqFill={saveR6TemporaryQqqFill} temporaryQqqBusy={accountBusy||reloading||loading}/>}
     {["opportunities","portfolio"].includes(tab)&&!accountView&&availableMarketReview&&<C1PartialMarketReview review={availableMarketReview} portfolio={portfolio} quoteRows={results} portfolioOnly={tab==="portfolio"}/>}
     {tab==="opportunities"&&!accountView&&!availableMarketReview&&<section className="card" aria-label="Saved account unavailable">
       <h2>Opportunities</h2>

@@ -7,7 +7,7 @@ assert.equal(fixture.baselineCommit,'5790522d58e487bd3cf0b3484c1dfad2af04f4db');
 assert.equal(hash('tools/fixtures/c1-watch-download-cleanup-source-seams.json'),'35489d0c20a50c90930b040b46097bcc2d4550e6c3c9ac41385f32eb2483ad27');
 assert.deepEqual(Object.keys(fixture.files),['components/C1AccountOpportunitiesView.js']);
 for(const [file,patch]of Object.entries(fixture.files)){
- const current=fs.readFileSync(file,'utf8'),source=accountRecovery.restore(file,current),prior=inverse.restore(file,source);
+ const current=fs.readFileSync(file,'utf8'),source=require('./c1-r6-live-seams.cjs').restore(file,accountRecovery.restore(file,current)),prior=inverse.restore(file,source);
  assert.equal(inverse.blob(source),patch.afterHash);assert.equal(inverse.blob(prior),patch.beforeHash);
  assert.equal(inverse.restore(file,prior),prior,'The historical inverse is idempotent');
  const unknown=source+'\n/* unreviewed source retains its own identity */\n';

@@ -15,7 +15,7 @@ const ast=babel.parseSync(page,{sourceType:'module',babelrc:false,configFile:fal
 const home=ast.program.body.find(row=>row.type==='ExportDefaultDeclaration').declaration;
 const callbackNode=home.body.body.find(row=>row.type==='FunctionDeclaration'&&row.id.name==='reviewBrokerCashHistory');
 assert(callbackNode);const callback=page.slice(callbackNode.start,callbackNode.end);
-assert(page.includes("import {readC1AccountResponse,requestC1BrokerCashReview} from '../lib/c1RefreshResponse';"));
+assert(page.includes("import {readC1AccountResponse,readC1TemporaryQqqFillReceipt,requestC1BrokerCashReview} from '../lib/c1RefreshResponse';"));
 function pageHarness(kind='plain',transform=value=>value){
  const api=apiHarness(kind),calls=[],busy=[],errors=[],snapshot=clone(api.state.account),writes=[];
  const box={...reader,Promise,Error,JSON,syncQueue:{current:Promise.resolve()},syncDirty:{current:false},syncStatus:'Synced',SYNC_KEY:'fixture-key',

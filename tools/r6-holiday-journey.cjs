@@ -74,7 +74,8 @@ function opening(){const nativeQuotes=f.book.weeklySourceCertificates[0].supplem
  const box={...imports,Date,Response,process:{env:{}},console:{info(){},warn(){},error(){}}};vm.createContext(box);vm.runInContext(code,box,{filename:routeFile});
  let stored=clone(account),etag='"before-weekly"',writes=0;
  const store={read:async()=>({record:clone(stored),etag}),write:async(_path,value,expected)=>{assert.equal(expected,etag,'A stale client/producer cannot overwrite the new storage envelope');stored=clone(value);etag='"weekly-'+(++writes)+'"';}};
- const handler=box.factory({environment:'preview',commit:'a'.repeat(40),clock:()=>now,readBook:async()=>({record:clone(f.book)}),readPortfolio:async()=>({portfolio,etag:'"cash-portfolio"'}),collectOpening:async()=>opening(),collectHoldings:never,collectRanks:never,store});
+ let failBookRead=false,readBookCalls=0;
+ const handler=box.factory({environment:'preview',commit:'a'.repeat(40),clock:()=>now,readBook:async()=>{readBookCalls++;if(failBookRead)throw Error('synthetic index provider outage');return {record:clone(f.book)};},readPortfolio:async()=>({portfolio,etag:'"cash-portfolio"'}),collectOpening:async()=>opening(),collectHoldings:never,collectRanks:never,store});
  async function request(body){const response={headers:{},setHeader(k,v){this.headers[k]=v;},status(n){this.statusCode=n;return this;},json(v){this.body=v;return this;}};
   await handler({method:body?'POST':'GET',headers:{authorization:'Bearer '+'invented_r6_existing_account_key_'.repeat(2)},body},response);assert.equal(response.statusCode,200,JSON.stringify(response.body));return response.body;}
  const first=await request();assert.equal(first.weeklyPolicy.contract,'c1-r6-feasible-weekly-retain-six-v1');assert.equal(stored.contract,'c1-private-account-r6-reader-v1');
@@ -87,6 +88,31 @@ function opening(){const nativeQuotes=f.book.weeklySourceCertificates[0].supplem
  const reread=await request();assert.equal(reread.decision.positions.find(row=>row.symbol===ticket.symbol).shares,1);
  assert.equal(JSON.stringify(stored.account.adoption),JSON.stringify(account.adoption));assert.equal(JSON.stringify(stored.account.records),JSON.stringify(account.records));
  const boundary=l.load('lib/c1WeeklyAccountBoundary.js');assert.equal(boundary.decodeC1WeeklyAccount(stored).contract,'c1-private-account-v1');
+ // Exercise the actual account API QQQ path with an isolated saved temporary
+ // lot. The test records a simulated manual sale only and never uses a broker.
+ const qqqModule=l.load('lib/r6TemporaryQqq.js'),qqqSource=f.book.model.sessions.find(row=>row.date==='2026-12-28'),qqqBar=qqqSource?.prices.find(row=>row.symbol==='QQQ');
+ assert(qqqBar?.adjusted===true&&qqqBar.close>0,'Synthetic R6 source provides an accepted adjusted QQQ prior close');
+ const beforeQqq=boundary.decodeC1WeeklyAccount(stored),qqqSeed=clone(beforeQqq),entryFill={id:'synthetic-temporary-qqq-entry',planId:'synthetic-entry-plan',episodeId:'synthetic-temporary-qqq-entry',symbol:'QQQ',side:'buy',shares:2,price:qqqBar.close,referencePrice:qqqBar.close,fee:.05,executedAt:'2026-12-28T15:00:00.000Z',sessionDate:'2026-12-28',recordedAt:'2026-12-28T15:00:00.000Z',attribution:[{sleeve:'base',shares:.5},{sleeve:'cooldown15',shares:1},{sleeve:'sector40',shares:.5}]};
+ qqqSeed.revision++;qqqSeed.r6TemporaryQqq={contract:qqqModule.R6_TEMPORARY_QQQ_CONTRACT,version:1,revision:1,fills:[entryFill],episodes:[],rotationSuspendedUntilReviewDate:null};
+ assert.equal(qqqModule.r6TemporaryQqqPosition(qqqSeed.r6TemporaryQqq).shares,2);stored=boundary.encodeC1WeeklyAccount(qqqSeed);etag='"qqq-seeded"';
+ const qqqContext=engine.createC1WeeklyContext({account:qqqSeed,book:f.book,now});
+ await engine.runC1WeeklyContext(qqqContext,async()=>{
+  const pendingExit=await request({operation:'prepare-execution'});assert.equal(pendingExit.r6TemporaryQqqReview?.action,'overdue-exit');
+  const saleTicket={id:'synthetic-temporary-qqq-sale',planId:pendingExit.r6TemporaryQqqReview.planId,symbol:'QQQ',side:'sell',shares:2,price:qqqBar.close+1,fee:.05,executedAt:'2026-12-29T15:00:00.000Z',exitTrigger:'pre-review-close',nextReviewOpeningDate:'2027-01-04'};
+  const beforeStockRecords=JSON.stringify(qqqSeed.records),beforeAdoption=JSON.stringify(qqqSeed.adoption),beforeWrites=writes;
+  const readsBeforeSale=readBookCalls;failBookRead=true;
+  const closed=await request({operation:'record-temporary-qqq-fill',expectedRevision:pendingExit.decision.revision,ticket:saleTicket});
+  assert.equal(closed.savedTemporaryQqqFill.id,saleTicket.id);assert.equal(closed.temporaryQqqPosition.open,false);
+  assert.equal(JSON.stringify(boundary.decodeC1WeeklyAccount(stored).records),beforeStockRecords,'QQQ save leaves R6 stock transaction records untouched');
+  assert.equal(JSON.stringify(boundary.decodeC1WeeklyAccount(stored).adoption),beforeAdoption,'QQQ save leaves adoption, actual holdings, and account facts untouched');
+  const writesAfterSale=writes;assert.equal(writesAfterSale,beforeWrites+1,'One actual QQQ fill writes once');
+  assert.equal(readBookCalls,readsBeforeSale,'Owner-confirmed QQQ sale recording bypasses failed index-data preparation');
+  const duplicate=await request({operation:'record-temporary-qqq-fill',expectedRevision:0,ticket:saleTicket});assert.equal(duplicate.temporaryQqqPosition.open,false);assert.equal(writes,writesAfterSale,'Lost-response exact duplicate is read back without a second write');
+  const readback=await request({operation:'read-temporary-qqq-fill',fillId:saleTicket.id});assert.equal(readback.savedTemporaryQqqFill.id,saleTicket.id);assert.equal(readBookCalls,readsBeforeSale,'Exact receipt readback is independent of failed index data');
+  let conflictResponse={headers:{},setHeader(){},status(n){this.statusCode=n;return this;},json(v){this.body=v;return this;}};
+  await handler({method:'POST',headers:{authorization:'Bearer '+'invented_r6_existing_account_key_'.repeat(2)},body:{operation:'record-temporary-qqq-fill',expectedRevision:0,ticket:{...saleTicket,price:saleTicket.price+1}}},conflictResponse);
+  assert.equal(conflictResponse.statusCode,422,'Conflicting duplicate fill facts are rejected');assert.equal(writes,writesAfterSale);failBookRead=false;
+ });
  const oldSource=fs.readFileSync('tools/fixtures/c1-account-service-41a8.js','utf8'),oldStart=oldSource.indexOf('export function evaluateC1Account('),oldEnd=oldSource.indexOf(' book=c1AccountReviewBook(',oldStart),oldEvaluate=new Function(oldSource.slice(oldStart,oldEnd).replace('export ','')+'}\nreturn evaluateC1Account;')();assert.throws(()=>oldEvaluate({account:stored,book:f.book,now}),/Stored C1 account/);
  await assert.rejects(store.write('ignored',account,'"before-weekly"'),/stale client/);
  for(const change of [a=>a.weeklyPolicy.referenceCost.slippageBpsPerSide=12,a=>a.weeklyPolicy.phaseAnchor='2022-12-29',a=>a.weeklyPolicy.effectiveOpeningDate='2026-11-27']){

@@ -21,7 +21,7 @@ try{
   }).code;
   const record={exports:{}};
   new Function('require','module','exports',code)(n=>n.startsWith('../lib/')?loader.load(n,path.resolve(file)):
-   n==='./C1AccountOpportunitiesView'?view:require(n.startsWith('@babel/runtime/')?'next/dist/compiled/'+n:n),record,record.exports);
+   n==='./C1AccountOpportunitiesView'?view:n==='./R6TemporaryQqqCard'?function R6TemporaryQqqCardTestStub(){return null}:require(n.startsWith('@babel/runtime/')?'next/dist/compiled/'+n:n),record,record.exports);
   return record.exports;
  }
  const view=compile('components/C1AccountOpportunitiesView.js');

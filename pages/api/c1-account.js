@@ -35,6 +35,7 @@ import {c1PartialMarketReview} from '../../lib/c1PartialMarketReview';
 import {c1PartialAccountFacts} from '../../lib/c1PartialAccountFacts';
 import {easternMarketClock,marketSessionCloseMinutes,latestCompletedMarketSessionDay} from '../../lib/marketSession';
 import {c1CoreCashChangeTimes} from '../../lib/c1AccountPortfolio';
+import {recordR6TemporaryQqqFill,r6TemporaryQqqPosition} from '../../lib/r6TemporaryQqq';
 
 export const config={api:{bodyParser:{sizeLimit:'1mb'}},maxDuration:90};
 // Conditional writes require the strong ETag of the identity representation.
@@ -266,7 +267,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     const weekly=value?.weeklyPolicy||value?.decision?.weeklyPolicy,weeklyEngine=weekly?.contract==='c1-r6-feasible-weekly-retain-six-v1'?weekly.contract:null;
     const weeklyStatus=weeklyEngine&&['ACTIVE','PENDING_SOURCE','SOURCE_EVIDENCE_UNAVAILABLE','SOURCE_OR_LEDGER_CHANGED','PAUSED_UNKNOWN','OFF_CYCLE','PENDING_OPENING'].includes(weekly.status)?weekly.status:null;
     const fDate=weekly?.lastCompletedMembership?.sourceDate;
-    console.info('C1_ACCOUNT_WORKLOAD',JSON.stringify({requestId,commit:/^[a-f0-9]{7,40}$/.test(commit)?commit:'local',operation:["adopt","confirm-broker-cash-history","confirm-mrna-adoption","correct-sale-attribution","prepare-execution","record-intraday","refresh-account-inputs","refresh-analysis","retain-issued-entries","review-broker-cash-history","review-mrna-adoption","update-brokerage-cash"].includes(operation)?operation:'UNKNOWN',
+    console.info('C1_ACCOUNT_WORKLOAD',JSON.stringify({requestId,commit:/^[a-f0-9]{7,40}$/.test(commit)?commit:'local',operation:["adopt","confirm-broker-cash-history","confirm-mrna-adoption","correct-sale-attribution","prepare-execution","record-intraday","record-temporary-qqq-fill","refresh-account-inputs","refresh-analysis","retain-issued-entries","review-broker-cash-history","review-mrna-adoption","update-brokerage-cash"].includes(operation)?operation:'UNKNOWN',
      sourceSessionDate,weeklyEngine,weeklyStatus,weeklyFSourceDate:weeklyEngine&&/^\d{4}-\d{2}-\d{2}$/.test(fDate||'')?fDate:null,totalMs:Math.round(Date.now()-began),phaseMs:Object.fromEntries(Object.entries(phaseTimes).map(([key,n])=>[key,Math.round(n)])),
      openingProviderMs:Math.round(openingProviderMs),responseBytes:Buffer.byteLength(JSON.stringify(value)),...(memo?{pureEntryChecks:{...memo}}:{}),...(entryMemo?.rankCounts?{pureRankChecks:{...entryMemo.rankCounts},sourceRankChecks:{...entryMemo.sourceRankCounts}}:{}),...(context?{weeklySource:c1WeeklySourceReadiness(context.book,weekly?.sourceDate,context.firstAdmission?.basis==='OWNER_APPROVED_FIRST_SOURCE'?context.firstSelectionSource:undefined)}:{})}));
    }catch{}
@@ -294,6 +295,30 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
    const now=clock();let saved=await checkedStore.read(path);
    if(environment==='production'&&operation==='adopt'&&!saved)return res.status(403).json({error:'New production accounts are disabled. Connect the existing saved account.'});
    if(operation!=='adopt'&&!saved)return res.status(404).json({error:'No C1 account has been initialized.'});
+   // QQQ fill receipts are owner-entered facts. Their readback and sale
+   // recording must not require the independent index/weekly data path.
+   if(operation==='read-temporary-qqq-fill'){
+    if(req.method!=='POST'||typeof body.fillId!=='string'||!body.fillId)return res.status(400).json({error:'A saved temporary QQQ fill reference is required.'});
+    const fill=(saved.record.r6TemporaryQqq?.fills||[]).find(row=>row.id===body.fillId);
+    if(!fill)return res.status(404).json({error:'The saved temporary QQQ fill was not found. No transaction was replayed.'});
+    return res.status(200).json({savedTemporaryQqqFill:fill,temporaryQqqPosition:r6TemporaryQqqPosition(saved.record.r6TemporaryQqq),revision:saved.record.revision});
+   }
+   if(operation==='record-temporary-qqq-fill'&&body.ticket?.side==='sell'){
+    if(req.method!=='POST')return res.status(405).json({error:'A confirmed actual QQQ sale is required.'});
+    const ticket=body.ticket,existing=(saved.record.r6TemporaryQqq?.fills||[]).find(fill=>fill.id===ticket?.id);
+    if(existing){
+     const same=['id','planId','symbol','side','shares','price','fee','executedAt'].every(key=>existing[key]===ticket?.[key])&&existing.exitTrigger===ticket?.exitTrigger&&
+      (ticket.nextReviewOpeningDate===undefined||existing.nextReviewOpeningDate===ticket.nextReviewOpeningDate);
+     if(!same)return res.status(422).json({error:'That QQQ fill reference is already saved with different details. Check the saved receipt before retrying.'});
+     return res.status(200).json({savedTemporaryQqqFill:existing,temporaryQqqPosition:r6TemporaryQqqPosition(saved.record.r6TemporaryQqq),revision:saved.record.revision,duplicate:true});
+    }
+    const next=recordR6TemporaryQqqFill({account:saved.record,ticket,expectedRevision:body.expectedRevision,ownerConfirmedSale:true,now});
+    phase('account-save');
+    const account=await saveC1AccountUpdate({store:checkedStore,path,saved,account:next,operation,book:null,now});
+    const fill=(account.r6TemporaryQqq?.fills||[]).find(row=>row.id===ticket.id);
+    if(!fill)throw new Error('The owner-confirmed QQQ sale did not return its exact saved fill receipt.');
+    return res.status(200).json({savedTemporaryQqqFill:fill,temporaryQqqPosition:r6TemporaryQqqPosition(account.r6TemporaryQqq),revision:account.revision,indexIndependent:true});
+   }
    // The stored daily dataset is authoritative; this cannot initialize it.
    phase('accepted-input-read');
    const {record:book,firstSelectionSource}=await c1AccountDependency(()=>readBook('sp500',{now,frozenIndex:true}),'input');
@@ -405,6 +430,41 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     account=await saveC1AccountUpdate({store:checkedStore,path,saved,account:next,operation,book,now});
     const receipt=account.saleAttributionCorrections?.find(row=>row.proposalId===body.proposalId);
     return res.status(200).json({...view,saleAttributionReceipt:receipt?{proposalId:receipt.proposalId,date:receipt.date}:null});
+   }
+   if(operation==='record-temporary-qqq-fill'){
+    if(req.method!=='POST')return res.status(405).json({error:'A confirmed actual QQQ fill is required.'});
+    const ticket=body.ticket,existing=(account.r6TemporaryQqq?.fills||[]).find(fill=>fill.id===ticket?.id);
+    if(existing){
+     const same=['id','planId','symbol','side','shares','price','fee','executedAt'].every(key=>existing[key]===ticket?.[key])&&
+      (ticket.exitTrigger===undefined||existing.exitTrigger===ticket.exitTrigger)&&(ticket.nextReviewOpeningDate===undefined||existing.nextReviewOpeningDate===ticket.nextReviewOpeningDate);
+     if(!same)return res.status(422).json({error:'That QQQ fill reference is already saved with different details. Check the saved receipt before retrying.'});
+     return res.status(200).json({savedTemporaryQqqFill:existing,temporaryQqqPosition:r6TemporaryQqqPosition(account.r6TemporaryQqq),revision:account.revision,duplicate:true});
+    }
+    phase('current-portfolio');
+    account=await withCoreCashFreshness({account,key,readPortfolio});
+    phase('opening-review');
+    const prepared=await prepareC1AccountExecution({account,book,now,collectOpening,includePurchaseDiagnostics:false});
+    const currentReview=prepared.r6TemporaryQqqReview;
+    if(!currentReview)throw new Error('The temporary QQQ review is unavailable. Confirm the saved R6 account and weekly review before recording a QQQ fill.');
+    if(ticket?.side==='buy'){
+     if(currentReview.status!=='actionable'||ticket.planId!==currentReview.planId)throw new Error(currentReview.reason||'A current verified QQQ entry review is required.');
+     const cash=c1AccountCashAvailability({account:prepared.account,strategyCash:prepared.decision.strategyCash,now});
+     const cost=Number(ticket.shares)*Number(ticket.price)+Number(ticket.fee);
+     if(cash.brokerageCashCurrent!==true||!Number.isFinite(cash.executableCash)||!Number.isFinite(cost)||cost>cash.executableCash+1e-7||cost>currentReview.maxSpend+1e-7)
+      throw new Error('The actual QQQ fill exceeds current verified buying power or the displayed spend cap. No fill was saved.');
+    }
+    const next=recordR6TemporaryQqqFill({account:prepared.account,ticket,review:currentReview,expectedRevision:body.expectedRevision,now});
+    if(next===prepared.account)return res.status(200).json({savedTemporaryQqqFill:(next.r6TemporaryQqq.fills||[]).find(fill=>fill.id===ticket.id),
+     temporaryQqqPosition:r6TemporaryQqqPosition(next.r6TemporaryQqq),revision:next.revision,duplicate:true});
+    // The separate QQQ lot is preserved only in its own immutable fill ledger.
+    // It never becomes an ordinary stock sleeve, a broker instruction, or a
+    // mutation of saved R6 stock transactions or holdings.
+    const view=completedAnalysisView({account:next,book,now});
+    phase('account-save');
+    account=await saveC1AccountUpdate({store:checkedStore,path,saved,account:next,operation,book,now});
+    const savedFill=(account.r6TemporaryQqq?.fills||[]).find(fill=>fill.id===ticket.id);
+    if(!savedFill)throw new Error('The QQQ fill write did not return its exact saved receipt.');
+    return res.status(200).json({...view,savedTemporaryQqqFill:savedFill,temporaryQqqPosition:r6TemporaryQqqPosition(account.r6TemporaryQqq)});
    }
    if(operation==='prepare-execution'||operation==='record-intraday'){
     if(operation==='record-intraday')assertC1SaleAttributionHold({account:saved.record,ticket:body.ticket,now});

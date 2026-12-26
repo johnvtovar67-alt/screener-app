@@ -1,10 +1,11 @@
 // Fictional account, no provider calls, passwords, writes or performance history.
 const assert=require('node:assert/strict'),fs=require('node:fs'),{createHash}=require('node:crypto');
 const {restoreDailyRefresh,restoreSelectionDisplay}=require('./c1-saved-weekly-sale-inverse.cjs');
+const {restoreAuthorizedOverlay}=require('./c1-account-policy-authorized-overlays.cjs');
 const pins=require('./fixtures/c1-r6-after-close-inverse.json');
 const blob=text=>createHash('sha1').update('blob '+Buffer.byteLength(text)+'\0'+text).digest('hex');
 for(const [file,pin] of Object.entries(pins)){
- const source=restoreSelectionDisplay(file,fs.readFileSync(file,'utf8'));
+ const source=restoreSelectionDisplay(file,restoreAuthorizedOverlay(file,fs.readFileSync(file,'utf8')));
  assert.equal(blob(source),pin.afterHash);
  let original=source;
  for(const {before,after} of [...pin.chunks].reverse()){

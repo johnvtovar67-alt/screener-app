@@ -25,6 +25,9 @@ pathlib.Path('tools/fixtures/c1-r6-first-source-seams-v2.json').write_text(json.
  const r=spawnSync('python',['-c',script],{encoding:'utf8'});if(r.stderr)process.stderr.write(r.stderr);assert.equal(r.status,0);
 }else{
  const f=require('./fixtures/c1-r6-first-source-seams-v2.json'),{restore,blob}=require('./c1-r6-first-source-seams.cjs');
- for(const [file,row]of Object.entries(f.files)){const s=require('./c1-r6-first-f-completion-seams.cjs').restore(file,require('./c1-fmp-index-source-inverse.cjs').restore(file,fs.readFileSync(file,'utf8')));assert.equal(blob(s),row.afterHash);assert.equal(blob(restore(file,s)),row.beforeHash);assert.equal(restore(file,s+'\n// unknown'),s+'\n// unknown');}
- const {createHash}=require('node:crypto');for(const [file,hash]of Object.entries({...f.addedFiles,...f.preservedPublishedFixtures}))assert.equal(createHash('sha256').update(fs.readFileSync(file)).digest('hex'),hash,file);
+ const {restoreAuthorizedOverlay}=require('./c1-account-policy-authorized-overlays.cjs');
+ for(const [file,row]of Object.entries(f.files)){const s=require('./c1-r6-first-f-completion-seams.cjs').restore(file,require('./c1-fmp-index-source-inverse.cjs').restore(file,restoreAuthorizedOverlay(file,fs.readFileSync(file,'utf8'))));assert.equal(blob(s),row.afterHash);assert.equal(blob(restore(file,s)),row.beforeHash);assert.equal(restore(file,s+'\n// unknown'),s+'\n// unknown');}
+ const restoreTemporaryQqq=require('./c1-r6-temporary-qqq-inverse.cjs').restore,{createHash}=require('node:crypto');
+ for(const [file,hash]of Object.entries(f.addedFiles))assert.equal(createHash('sha256').update(fs.readFileSync(file)).digest('hex'),hash,file);
+ for(const [file,hash]of Object.entries(f.preservedPublishedFixtures))assert.equal(createHash('sha256').update(restoreTemporaryQqq(file,fs.readFileSync(file))).digest('hex'),hash,file);
 }

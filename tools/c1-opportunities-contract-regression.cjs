@@ -6,7 +6,7 @@ const {restoreOpportunitiesContract,restoreCanaryContract}=require('./c1-opportu
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 const clone=value=>JSON.parse(JSON.stringify(value));
 const comparable=value=>JSON.parse(JSON.stringify(value,(_,entry)=>typeof entry==='function'?undefined:entry));
-const component=fs.readFileSync('components/C1AccountOpportunities.js','utf8');
+const component=require('./c1-r6-temporary-qqq-inverse.cjs').restore('components/C1AccountOpportunities.js',fs.readFileSync('components/C1AccountOpportunities.js','utf8'));
 assert.equal(hash(restoreOpportunitiesContract(component)),'4f7d2b6a031f021bd9b544177ab46675241602db1b7e52a72fe5928143ef09b9','Complete pre-join component is preserved, including all hook/storage/expiry code');
 assert.equal(hash(restoreCanaryContract(fs.readFileSync('tools/c1-readonly-canary.cjs','utf8'))),'d15923c003cae26ff565215680e926e3063de76e411a1b1261809dd4d74527f0','Complete pre-join captured-response canary is preserved');
 assert.match(component,/const \{evidence,projection\}=joinC1Opportunities\(/);

@@ -36,6 +36,8 @@ for (const [file, expected] of Object.entries(unchangedTradingSources)) {
     const changed = source.replace('store===storage', 'true');
     assert.notEqual(changed, source);
     assert.equal(restore(file, changed), changed, 'A modified observer cannot receive a historical pass');
+  } else {
+    baseline = require('./c1-performance-page-inverse.cjs').restore(file, baseline.toString('utf8'));
   }
   assert.equal(sha256(baseline), expected, `${file} must reconstruct the approved production base`);
 }

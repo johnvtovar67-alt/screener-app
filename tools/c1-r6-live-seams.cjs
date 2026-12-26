@@ -4,6 +4,8 @@ const assert=require('node:assert/strict'),{createHash}=require('node:crypto');
 const fixture=require('./fixtures/c1-r6-live-source-seams.json');
 const blob=source=>createHash('sha1').update('blob '+Buffer.byteLength(source)+'\0').update(source).digest('hex');
 function restore(file,source){
+ source=require('./c1-r6-temporary-qqq-inverse.cjs').restore(file,source);
+ source=require('./r6-swing-exit-source-inverse.cjs').restore(file,source);
  source=require('./c1-performance-page-inverse.cjs').restore(file,source);
  source=require('./c1-weekly-preparation-inverse.cjs').restore(file,source);
  source=require('./c1-index-management-inverse.cjs').restore(file,source);

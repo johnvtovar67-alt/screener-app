@@ -6,7 +6,8 @@ const pins=require('./fixtures/c1-r6-reconciled-orders-inverse.json');
 const blob=s=>createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0'+s).digest('hex');
 assert.equal(Object.keys(pins).length,8);
 for(const [file,pin] of Object.entries(pins)){
- const raw=restoreDec16(file,fs.readFileSync(file,'utf8'));
+ const current=require('./r6-swing-exit-source-inverse.cjs').restore(file,fs.readFileSync(file,'utf8'));
+ const raw=restoreDec16(file,current);
  assert.equal(blob(raw),pin.afterHash,file);
  const prior=restore(file,raw);
  assert.equal(blob(prior),pin.beforeHash,file);

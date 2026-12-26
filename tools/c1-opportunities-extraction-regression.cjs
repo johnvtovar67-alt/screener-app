@@ -97,7 +97,8 @@ async function main(){try{
  // The extracted renderer is called synchronously, rather than scheduled as
  // a React child. Advance time on every implicit Date/Date.now read around
  // expiry and compare the complete callback/clock trace as well as markup.
- assert.match(currentSource,/return projection\?renderC1AccountOpportunitiesView\(projection\):null/);
+ assert.match(currentSource,/return projection\|\|temporaryQqqReview\?<>/,'The separate QQQ card shares the normal opportunity screen without replacing the synchronous stock renderer');
+ assert.match(currentSource,/\{projection\?renderC1AccountOpportunitiesView\(projection\):null\}/,'The extracted stock renderer remains synchronous');
  assert.doesNotMatch(viewSource,/\buse(?:State|Effect|Ref|Memo|Callback|Context)\s*\(/,'The synchronous renderer must stay hook-free');
  for(const instant of ['2026-10-15T17:01:00.000Z','2026-10-15T17:02:59.995Z','2026-10-15T17:03:00.000Z'])for(const view of ['opportunities','portfolio']){
   clock=instant;
