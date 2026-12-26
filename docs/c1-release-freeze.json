@@ -383,9 +383,9 @@
     "tools/r6-forward-regression.cjs": "9d29c790f8c05f7347a2b468b34dffa8d235aa08",
     "tools/c1-r6-scheduler-market-resilience-regression.cjs": "41c439e1c19cd6e39599eba683d54794e857fcd5",
     "lib/r6SwingExitOverlay.js": "d8c5aa61c18cfac1207228aa06288fa7b00afa9b",
-    "lib/r6TemporaryQqq.js": "8ddd9ebe04f8542359013dae1336e3961575c401",
+    "lib/r6TemporaryQqq.js": "b8fa3035d41f331e16cd4157964184b3693abfdf",
     "components/R6TemporaryQqqCard.js": "a8bd077cfc4616d6b1e83be0c393cb2911f6d9d5",
-    "tools/r6-temporary-qqq-regression.cjs": "e20ba4cfcefd5134a1ec9a81d0267d7c96577fe2"
+    "tools/r6-temporary-qqq-regression.cjs": "c04d95b5248306b9f8f5c65f930750904ef6e734"
   },
   "buyAuthorityAuthorization": "Owner identified a live-capital inconsistency on September 30: Portfolio Actions authorized a replacement buy that the verified Opportunities screen did not classify as Buy/Strong Buy. Fail closed by requiring the same current verified C1 opportunity classification before any Portfolio Actions replacement buy is displayed. No exit, ranking, sizing, cash, stop, fill, or execution rule is changed.",
   "entryRecheckAuthorization": "Owner reported the September 30 post-NTRA-sale opening review failing with 'Entry recheck does not establish a failed price gate'. Preserve the 3% gate and server-generated evidence; validate the recorded reference against the accepted source close with bounded numeric identity rather than brittle exact floating-point equality. No gap threshold, rank, sizing, cash, stop, fill, or execution rule changes.",

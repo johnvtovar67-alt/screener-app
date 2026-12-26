@@ -32,6 +32,7 @@ const savedReview=build({account:opened,ledger:opened.r6TemporaryQqq,decision:{.
  priorClose:{date:'2026-12-23',symbol:'QQQ',close:20,adjusted:true},openingQuote:{...quote,date:'2026-12-24',observedAt:'2026-12-24T14:59:00.000Z',validUntil:'2026-12-24T15:09:00.000Z'},
  openingReceipt:{...receipt,observedAt:'2026-12-24T14:59:00.000Z'},openingDate:'2026-12-24',now:new Date('2026-12-24T15:00:00.000Z')});
 assert.equal(savedReview.lastRecordedFill.id,buy.id);assert.equal(savedReview.lastRecordedFill.price,buy.price,'uncertain-response recovery exposes the complete exact saved fill facts');
+assert.equal(savedReview.priorAvailableCash,49.73,'QQQ purchase principal and fees reduce R6 cash available for later temporary sizing exactly once');
 assert.equal(recordR6TemporaryQqqFill({account:opened,ticket:buy,review:entry,expectedRevision:1,now:new Date(now)}),opened,'lost response duplicate is idempotent');
 assert.throws(()=>recordR6TemporaryQqqFill({account:opened,ticket:{...buy,price:30.02},review:entry,expectedRevision:1,now:new Date(now)}),/already saved with different details/);
 assert.throws(()=>recordR6TemporaryQqqFill({account:opened,ticket:{...buy,id:'buy-2'},review:entry,expectedRevision:0,now:new Date(now)}),/Account changed/,'duplicate submission with stale revision is rejected');
