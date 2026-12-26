@@ -2,6 +2,8 @@ const assert=require('node:assert/strict');
 require('tsx/cjs');
 const {buildR6TemporaryQqqReview,recordR6TemporaryQqqFill,r6TemporaryQqqPosition,r6TemporaryQqqCashFlow,r6TemporaryQqqAllocationLoss,R6_TEMPORARY_QQQ_ATTRIBUTION}=require('../lib/r6TemporaryQqq');
 const {c1AccountCashAvailability}=require('../lib/c1BrokerageCash');
+const executionViewSource=require('node:fs').readFileSync(require('node:path').join(__dirname,'../lib/c1AccountExecutionView.js'),'utf8');
+assert.match(executionViewSource,/newEntriesEnabled\s*:\s*true/,'the production account-execution binding enables the fully gated QQQ entry path');
 const now='2026-12-23T15:00:00.000Z';
 const base={contract:'c1-account-decision-v1',current:true,sourceSessionDate:'2026-12-22',strategyCash:90,executableCash:90,positions:[{symbol:'AAA',shares:7,reviewRules:[{closeDate:'2026-12-22',close:30}]}]};
 const priorClose={date:'2026-12-22',symbol:'QQQ',close:20,adjusted:true};
