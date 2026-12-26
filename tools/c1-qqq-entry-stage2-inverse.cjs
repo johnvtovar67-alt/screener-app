@@ -9,7 +9,7 @@ const patch={
  before:"   // exits. New entries are enabled by a follow-up release after this target\n   // is live, so reverting code can never strand a temporary lot.\n   newEntriesEnabled:false,",
  after:"   // exits. Stage 1 is live and verified before enabling new entries here.\n   // Reverting this follow-up returns to the exit-capable Stage 1 release.\n   newEntriesEnabled:true,"
 };
-const blob=source=>createHash('sha1').update('blob '+Buffer.byteLength(source)+'\\0').update(source).digest('hex');
+const blob=source=>createHash('sha1').update('blob '+Buffer.byteLength(source)+'\0').update(source).digest('hex');
 function restore(file,source){
  if(file!==patch.file||blob(source)!==patch.afterHash)return source;
  assert.equal(source.split(patch.after).length,2,'One exact Stage 2 QQQ entry binding is present');
