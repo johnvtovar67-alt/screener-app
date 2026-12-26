@@ -142,6 +142,8 @@ async function main(){
      drawdownPct:-0.5,spyDrawdownPct:-0.3,qqqDrawdownPct:-0.8,cashPct:82.49,open:['PAPR'],completed:0}});
   }
   if(qqqMode&&url.pathname==='/api/c1-account'&&body?.operation==='record-temporary-qqq-fill'){
+   const record={path:url.pathname,method:req.method,operation:body.operation,finished:false,startedAt:performance.now(),wallTime:Date.now()};
+   requests.push(record);res.on('finish',()=>{record.finished=true;record.finishedAt=performance.now();});
    const captured=await api.request(req.method,body,req.headers.authorization==='Bearer '+syncKey,Object.fromEntries(url.searchParams));
    assert.equal(captured.status,200,JSON.stringify(captured.body));
    if(state.fail==='qqq-sale-response-lost'){
