@@ -3,6 +3,7 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
 const {restoreQ5}=require('./c1-saved-weekly-sale-inverse.cjs');
+const {restoreAuthorizedOverlay}=require('./c1-account-policy-authorized-overlays.cjs');
 const {baselineCommit,files,priorFixtures}=require('./fixtures/c1-r6-q5-inverse.json');
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const blob=s=>createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex');
@@ -25,7 +26,7 @@ const published={
 };
 for(const file of Object.keys(files))assert(Object.hasOwn(published,file),file);
 for(const [file,pin] of Object.entries(published)){
- const raw=require('./c1-index-management-inverse.cjs').restore(file,fs.readFileSync(file,'utf8')),prior=restoreQ5(file,raw);
+ const raw=require('./c1-index-management-inverse.cjs').restore(file,restoreAuthorizedOverlay(file,fs.readFileSync(file,'utf8'))),prior=restoreQ5(file,raw);
  assert.equal(sha(prior),pin,file);
  if(!Object.hasOwn(files,file)) continue;
  const row=files[file];

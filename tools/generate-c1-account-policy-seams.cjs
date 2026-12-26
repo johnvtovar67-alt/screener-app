@@ -4,6 +4,7 @@ const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const {spawnSync}=require('node:child_process');
 const {restore,blob}=require('./c1-account-policy-seams.cjs');
+const {restoreAuthorizedOverlay}=require('./c1-account-policy-authorized-overlays.cjs');
 const filename='tools/fixtures/c1-account-policy-source-seams.json';
 const fixture=JSON.parse(fs.readFileSync(filename,'utf8'));
 assert.equal(fixture.baselineCommit,'095da15d8d02cdecff5725f1c206047b48e5def4','Only the reviewed pre-v2 baseline is allowed');
@@ -47,7 +48,8 @@ print('Generated exact v2 source inverses for '+str(len(files))+' existing files
  assert.equal(result.status,0,'Generate reviewed v2 inverse fixture');
 }else if(process.argv.includes('--check')){
  for(const [file,patch]of Object.entries(fixture.files)){
-  const quoteSource=require('./c1-r6-opening-quote-identity-seams.cjs').restore(file,fs.readFileSync(file,'utf8'));
+  const candidateSource=restoreAuthorizedOverlay(file,fs.readFileSync(file,'utf8'));
+  const quoteSource=require('./c1-r6-opening-quote-identity-seams.cjs').restore(file,candidateSource);
   const current=require('./c1-issued-trade-retention-seams.cjs').restore(file,quoteSource);
   const source=require('./c1-opening-shared-seams.cjs').restore(file,current);
   const inputSource=require('./c1-opening-revision-inputs-seams.cjs').restoreCurrent(file,source);
@@ -57,5 +59,5 @@ print('Generated exact v2 source inverses for '+str(len(files))+' existing files
   assert.equal(blob(releasedSource),patch.afterHash,'Current source reverses to reviewed released v2 source: '+file);
   assert.equal(blob(restore(file,source)),patch.beforeHash,'Retained pre-v2 source: '+file);
  }
- console.log('PASS: every declared v2 inverse restores its exact pre-v2 source ('+Object.keys(fixture.files).length+' files).');
+ console.log('PASS: every declared v2 inverse restores its exact pre-v2 source ('+Object.keys(fixture.files).length+' files) after verifying separately authorized release overlays.');
 }else throw Error('Use --write for explicit maintainer generation or --check for validation');

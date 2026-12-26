@@ -75,6 +75,11 @@ jobs:
         env:
           C1_NORMAL_BROWSER_PERFORMANCE: '1'
         run: node tools/c1-normal-refresh-browser.cjs
+      - name: Rehearse temporary QQQ sale receipt and reload recovery
+        if: matrix.journey == 'performance'
+        env:
+          C1_NORMAL_BROWSER_QQQ: '1'
+        run: node tools/c1-normal-refresh-browser.cjs
       - name: Keep synthetic failure evidence
         if: failure()
         uses: actions/upload-artifact@v4

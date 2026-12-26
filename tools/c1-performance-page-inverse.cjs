@@ -19,6 +19,7 @@ const forwardCapture=`   }catch{}
 // Preserve the older immutable page oracle. Only the exact reviewed page can
 // lose these five additions (status, save hook, callback, state and import).
 function restoreSaleReview(source){
+ source=require('./c1-r6-temporary-qqq-inverse.cjs').restore('pages/index.js',source);
  if(blob(source)!=='25cc0797557285c49dfdda3edcc7b93695533dff')return source;
  const rows=source.split('\n');
  for(const [line,count] of [[1256,4],[581,1],[474,4],[426,22],[5,1]])rows.splice(line-1,count);
@@ -27,6 +28,7 @@ function restoreSaleReview(source){
  return original;
 }
 function restore(file,source){
+ source=require('./c1-r6-temporary-qqq-inverse.cjs').restore(file,source);
  if(file==='pages/index.js')source=restoreSaleReview(source);
  // Reconstruct the older receipt wording for archived recorder comparisons.
  if(file==='components/C1IntradayActivity.js'&&blob(source)==='c6f7f4ab3e7be986b4529f4b350c9f70baa2a9e9'){

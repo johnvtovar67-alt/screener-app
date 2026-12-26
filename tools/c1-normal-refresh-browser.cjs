@@ -1,4 +1,5 @@
 // Actual production Home/App request flow; localhost synthetic account/evidence only.
+require('tsx/cjs');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),{spawn}=require('node:child_process');
 const {createWorkflowApi}=require('./fixtures/c1-trading-workflow-api.cjs');
 const {waitForBrowserStartup}=require('./c1-browser-startup.cjs');
@@ -6,7 +7,7 @@ const root=process.cwd(),out=path.resolve(process.env.C1_NORMAL_BROWSER_EVIDENCE
 const pause=ms=>new Promise(r=>setTimeout(r,ms)),trace={scope:'Actual Home + App → localhost HTTP → real C1 handler / memory fixture; top5/quote bodies supplied synthetic evidence',cases:[],liveWrites:0};
 async function main(){
  const binary=process.env.C1_BROWSER_BIN||['/usr/bin/google-chrome','/opt/google/chrome/chrome','/usr/bin/chromium'].find(p=>fs.existsSync(p));assert(binary,'Set C1_BROWSER_BIN to an installed Chromium/Chrome executable');
- const reliability=process.env.C1_NORMAL_BROWSER_RELIABILITY==='1',performanceMode=process.env.C1_NORMAL_BROWSER_PERFORMANCE==='1',clientCommit='a'.repeat(40),observationSecret='offline-browser-observation-secret';
+ const reliability=process.env.C1_NORMAL_BROWSER_RELIABILITY==='1',performanceMode=process.env.C1_NORMAL_BROWSER_PERFORMANCE==='1',qqqMode=process.env.C1_NORMAL_BROWSER_QQQ==='1',clientCommit='a'.repeat(40),observationSecret='offline-browser-observation-secret';
  const w=require('next/dist/compiled/webpack/webpack');w.init();
  const plugins=reliability?[new w.webpack.DefinePlugin({'process.env.NEXT_PUBLIC_C1_CLIENT_COMMIT':JSON.stringify(clientCommit),'process.env.NEXT_PUBLIC_C1_CLIENT_ENVIRONMENT':JSON.stringify('production')})]:[];
  if(process.env.C1_NORMAL_BROWSER_ADVANCED?.split(',').includes('frame-publication')){
@@ -21,7 +22,7 @@ async function main(){
  const workload=process.env.C1_NORMAL_BROWSER_REFRESH_WORKLOAD==='1';
  const firstSourceMode=process.env.C1_NORMAL_BROWSER_FIRST_SOURCE==='1';
  const saleRecorder=process.env.C1_NORMAL_BROWSER_SAVED_WEEKLY_SALE==='1';
- const r6=process.env.C1_NORMAL_BROWSER_R6==='1'||workload||firstSourceMode||saleRecorder;
+ const r6=process.env.C1_NORMAL_BROWSER_R6==='1'||workload||firstSourceMode||saleRecorder||qqqMode;
  const sourceGate=process.env.C1_NORMAL_BROWSER_SOURCE_GATE==='1';
  const accountPolicy=process.env.C1_NORMAL_BROWSER_ACCOUNT_POLICY==='1';
  const qualified=process.env.C1_NORMAL_BROWSER_QUALIFIED==='1'||sourceGate||accountPolicy;
@@ -56,6 +57,22 @@ async function main(){
   return opening;
  }}:{}),...(accountPolicy?{moduleOverrides:require('./fixtures/c1-account-policy-risk.cjs').approvedOperationalRiskModules(root)}:{})}:reliability?{baselineDate:'2026-10-29',now:'2026-10-30T19:00:00Z',commit:clientCommit,observationSecret}:{});if(!coreCash&&!r6)api.fixture.setCash(100000);
  if(accountPolicy)require('./fixtures/c1-account-policy-universe.cjs').applyAccountPolicyUniverseFixture(api.fixture,{count:50});
+ if(qqqMode){
+  const ledger={contract:'r6-temporary-qqq-ledger-v1',version:1,revision:1,fills:[{id:'qqq-ui-entry',planId:'r6-qqq-1234abcd',episodeId:'qqq-ui-entry',symbol:'QQQ',side:'buy',shares:2,price:100,fee:.2,referencePrice:100,executedAt:'2026-11-27T15:00:00.000Z',sessionDate:'2026-11-27',recordedAt:'2026-11-27T15:00:01.000Z',attribution:[{sleeve:'base',shares:.5},{sleeve:'cooldown15',shares:1},{sleeve:'sector40',shares:.5}]}],episodes:[],rotationSuspendedUntilReviewDate:null};
+  api.fixture.setTemporaryQqqLedger(ledger);
+  api.fixture.now='2026-11-30T21:00:00.000Z';
+  const originalRequest=api.request.bind(api);
+  api.request=async(...args)=>{
+   const result=await originalRequest(...args);
+   if(result.status===200&&result.body&&typeof result.body==='object'){
+    const {r6TemporaryQqqPosition}=require('../lib/r6TemporaryQqq');
+    const position=r6TemporaryQqqPosition(api.fixture.account.r6TemporaryQqq);
+    if(position.open)result.body.r6TemporaryQqqReview={contract:'r6-temporary-qqq-review-v1',status:'action-required',action:'sell-at-close',symbol:'QQQ',date:'2026-11-30',sourceSessionDate:'2026-11-27',nextReviewOpeningDate:'2026-12-01',deadlineDate:'2026-11-30',shares:position.shares,open:true,planId:'r6-qqq-5678abcd',allocationLossTriggered:false,lossPct:-2,stopPrice:90,reason:'Sell the full remaining temporary QQQ lot at this session’s close before the scheduled stock review. Confirm and record the actual fill. No closing fill is assumed.'};
+    else delete result.body.r6TemporaryQqqReview;
+   }
+   return result;
+  };
+ }
  if(sourceGate)require('./fixtures/c1-source-eligibility.cjs').applySourceEligibilityFixture(api.fixture);
  if(qualified&&!sourceGate&&!accountPolicy)for(let index=215;index<=220;index++){
   const session=api.fixture.sessions[index];
@@ -123,6 +140,14 @@ async function main(){
      :{status:e.kind==='target'?'missing-bars':'pending',modelAction:'observation-only'})})),
     portfolio:{from:'2026-12-21',through:'2026-12-24',returnPct:1.02,spyPct:1.25,qqqPct:1.5,excessSpyPct:-0.23,excessQqqPct:-0.48,
      drawdownPct:-0.5,spyDrawdownPct:-0.3,qqqDrawdownPct:-0.8,cashPct:82.49,open:['PAPR'],completed:0}});
+  }
+  if(qqqMode&&url.pathname==='/api/c1-account'&&body?.operation==='record-temporary-qqq-fill'){
+   const captured=await api.request(req.method,body,req.headers.authorization==='Bearer '+syncKey,Object.fromEntries(url.searchParams));
+   assert.equal(captured.status,200,JSON.stringify(captured.body));
+   if(state.fail==='qqq-sale-response-lost'){
+    state.fail=null;res.writeHead(200,{'content-type':'application/json','content-length':100000});res.write('{"savedTemporaryQqqFill":');await pause(40);res.destroy();return;
+   }
+   return json(captured.body,captured.status);
   }
   if(url.pathname==='/api/c1-performance'){
    entry={path:url.pathname,method:req.method,operation:null,finished:false,startedAt:performance.now(),wallTime:Date.now(),authorized:req.headers.authorization==='Bearer '+syncKey};
@@ -314,6 +339,25 @@ async function main(){
   await wait(`document.querySelector("header button")?.textContent==="Reload"&&document.querySelector(${JSON.stringify(opportunitiesSelector)})`,'normal signed-in synthetic page',workload?90000:10000);
   if(!r6)await wait('/Buy \\d+ shares/.test(document.body.innerText)','initial checked quantity');
   await wait('document.querySelector("header button")?.textContent==="Reload"','initial reload settled');
+  if(qqqMode){
+   const card='document.querySelector("[aria-label=\\"Temporary QQQ rotation\\"]")';
+   await wait(`${card}?.innerText.includes("Manual exit action")`,'owner-confirmed temporary QQQ close recommendation');
+   const beforeRecords=JSON.stringify(api.fixture.account.records),beforeActivity=JSON.stringify(api.fixture.account.intradayActivity),beforeStockPortfolio=JSON.stringify(api.fixture.portfolio.filter(row=>row.role==='Swing'&&row.symbol!=='CASH'));
+   await input('Actual QQQ shares filled','1');await input('Actual execution price','101.25');await input('Actual fee ($)','0.05');await input('Execution time','2026-11-30T21:00:00');
+   assert.equal(await js(`${card}.querySelector('form button[type=submit]').disabled`),true,'A QQQ fill cannot be recorded before owner confirmation');
+   await js(`document.querySelector(${card}+' form input[type=checkbox]').click()`);
+   assert.equal(await js(`${card}.querySelector('form button[type=submit]').disabled`),false,'The manually confirmed QQQ fill becomes recordable');
+   await control('qqq-sale-response-lost');await click('Record actual QQQ sell fill');
+   await wait(`${card}?.innerText.includes("Saved actual QQQ sell fill")`,'exact QQQ sale receipt after lost response',15000);
+   assert.equal(requests.filter(row=>row.operation==='record-temporary-qqq-fill'&&row.method==='POST').length,1,'The interrupted QQQ sale is never posted twice');
+   assert.equal(requests.filter(row=>row.operation==='read-temporary-qqq-fill'&&row.method==='POST').length,1,'The lost QQQ response is resolved by exact saved receipt readback');
+   assert.equal(JSON.stringify(api.fixture.account.records),beforeRecords,'QQQ sale does not modify stock investment history');
+   assert.equal(JSON.stringify(api.fixture.account.intradayActivity),beforeActivity,'QQQ sale does not create or change stock trade activity');
+   assert.equal(JSON.stringify(api.fixture.portfolio.filter(row=>row.role==='Swing'&&row.symbol!=='CASH')),beforeStockPortfolio,'QQQ is not written into the stock holding list');
+   assert.equal(require('../lib/r6TemporaryQqq').r6TemporaryQqqPosition(api.fixture.account.r6TemporaryQqq).shares,1,'Only the confirmed partial QQQ sale changes its separate lot');
+   trace.cases.push({case:'temporary-qqq-card-lost-response',actualOpportunitiesComponent:true,actualAccountHandler:true,manualConfirmationRequired:true,oneSalePost:true,exactReceiptReadback:true,remainingShares:1,stockRecordsUnchanged:true,stockHoldingsUnchanged:true});
+   trace.status='PASS';trace.browser=(await send('Browser.getVersion')).product;return;
+  }
   if(performanceMode){
    await pause(150);const savedAccountBefore=JSON.stringify(api.fixture.account),requestStart=requests.length;
    const forwardRoot='document.querySelector("[aria-label=\\"R6 forward tracking\\"]")';
@@ -324,13 +368,22 @@ async function main(){
    await click('Performance');
    await wait('document.querySelector("[aria-label=\\"R6 investment performance\\"]")?.getAttribute("data-read-only")==="true"','on-demand Performance panel');
    await wait('document.querySelector("[aria-label=\\"R6 investment performance\\"]")?.innerText.includes("Owner-recorded account history through")','synthetic completed-investment data loaded');
-   await waitForward('1 of 3 signals measured');
    const performanceText=await js('document.querySelector("[aria-label=\\"R6 investment performance\\"]").innerText');
-   for(const text of ['1 unobserved','Coverage is incomplete','+1.02%','SPY -0.23 pp','QQQ -0.48 pp','0.12% per side'])assert(performanceText.includes(text),'Benchmark panel shows '+text);
-   assert.equal(forwardGets().length,1,'One authenticated benchmark read on open');
+   for(const text of ['Overall','Trades (','Verified P&L subtotal unavailable','SPY — unavailable','QQQ — unavailable'])assert(performanceText.includes(text),'Concise Performance view shows '+text);
+   assert(!performanceText.includes('Methodology scorecards')&&!performanceText.includes('Retrospective comparisons'),'Detailed scorecards stay collapsed by default');
+   assert.equal(forwardGets().length,0,'Detailed benchmark report is not fetched before the owner opens details');
    assert(!performanceText.includes(syncKey),'No account key rendered');
-   assert(performanceText.includes('Completed investments (1)'),'The synthetic completed episode renders');assert(performanceText.includes('SYN'),'The synthetic episode symbol renders');assert(performanceText.includes('CBOE'),'The open holding renders independently');assert(performanceText.includes('Synthetic incomplete lifecycle evidence'),'The exclusion reason renders');
+   assert(performanceText.includes('SYN'),'The synthetic completed episode renders');assert(performanceText.includes('CBOE'),'The open holding renders independently');
    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await pause(80);
+   const defaultMobile=await js('(()=>{const root=document.querySelector("[aria-label=\\"R6 investment performance\\"]"),box=root.getBoundingClientRect();return{left:box.left,right:box.right,overflow:root.scrollWidth-root.clientWidth,summary:root.innerText.includes("Overall")&&root.innerText.includes("Trades (")};})()');
+   assert(defaultMobile.left>=0&&defaultMobile.right<=390&&defaultMobile.overflow<=1&&defaultMobile.summary,'Default iPhone Performance summary fits without horizontal scrolling');
+   await shot('performance-default-mobile');
+   await js('document.querySelector(".performanceDetails > summary").click()');
+   await waitForward('1 of 3 signals measured');
+   const detailedPerformanceText=await js('document.querySelector("[aria-label=\\"R6 investment performance\\"]").innerText');
+   for(const text of ['1 unobserved','Coverage is incomplete','+1.02%','SPY -0.23 pp','QQQ -0.48 pp','0.12% per side'])assert(detailedPerformanceText.includes(text),'Expanded details include '+text);
+   assert.equal(forwardGets().length,1,'One authenticated benchmark read occurs after opening details');
+   await shot('performance-details-mobile');
    const mobileLayout=await js('(()=>{const root=document.querySelector("[aria-label=\\"R6 investment performance\\"]"),mobile=root.querySelector(".comparisonMobile"),line=mobile.querySelector(".compareLine"),label=line.querySelector("b"),episode=root.querySelector(".episodeCard"),a=mobile.getBoundingClientRect(),b=line.getBoundingClientRect(),c=label.getBoundingClientRect();return{mobileDisplay:getComputedStyle(mobile).display,desktopDisplay:getComputedStyle(root.querySelector(".comparisonDesktop")).display,episodeDisplay:getComputedStyle(root.querySelector(".mobileEpisodes")).display,firstLabel:label.textContent,containerWidth:a.width,containerClientWidth:mobile.clientWidth,lineLeft:b.left,lineRight:b.right,labelLeft:c.left,labelRight:c.right,episodeSymbol:episode.querySelector(".episodeHeader b")?.textContent};})()');
    assert.equal(mobileLayout.mobileDisplay,'grid');assert.equal(mobileLayout.desktopDisplay,'none');assert.equal(mobileLayout.episodeDisplay,'grid');assert.equal(mobileLayout.firstLabel,'Completed investments');assert.equal(mobileLayout.episodeSymbol,'SYN');assert(mobileLayout.lineLeft>=0&&mobileLayout.lineRight<=390,'First comparison column is fully inside the iPhone viewport');assert(mobileLayout.labelLeft>=mobileLayout.lineLeft&&mobileLayout.labelRight<=mobileLayout.lineRight,'First-column text is not obscured');
    await js('for(const item of '+forwardRoot+'.querySelectorAll("details"))item.open=true');
@@ -349,6 +402,7 @@ async function main(){
    const width=await js('(()=>{const root='+forwardRoot+', box=root.getBoundingClientRect();return {left:box.left,right:box.right,overflow:root.scrollWidth-root.clientWidth}})()');
    assert(width.left>=0&&width.right<=390&&width.overflow<=1,'Expanded benchmark comparisons fit the mobile viewport');
    await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+   await shot('performance-details-desktop');
    assert.equal(await js('document.querySelector("header button")===null'),true,'Performance view must not expose the existing trading Reload action');
    await click('Refresh performance');
    await wait('(()=>{const b=[...document.querySelectorAll("[aria-label=\\"R6 investment performance\\"] button")].find(x=>x.textContent==="Refresh performance");return Boolean(b&&!b.disabled);})()','performance refresh settled');
@@ -368,7 +422,6 @@ async function main(){
    await control('performance-reporting-unavailable');await click('Refresh performance');
    await wait('document.querySelector("[aria-label=\\"R6 investment performance\\"]")?.innerText.includes("Performance data unavailable")','isolated reporting failure');
    assert.equal(JSON.stringify(api.fixture.account),savedAccountBefore,'A reporting failure cannot modify account records');
-   await waitForward('1 of 3 signals measured');
    assert.deepEqual(forwardGets().map(r=>r.status),[200,200,503,404,200,200],'Independent forward report failure, first collection, and pre-session views exercised');
    assert(forwardGets().every(r=>r.method==='GET'&&r.authorized),'Every forward benchmark request is an authenticated GET');
    assert(!requests.slice(requestStart).some(r=>r.path==='/api/c1-account'||r.path==='/api/portfolio-sync'&&r.method!=='GET'),'Benchmark states never refresh or mutate the saved account');
@@ -1063,7 +1116,7 @@ async function main(){
  }finally{trace.accountRecordIdentical=accountRecordUnchanged();if(accountFunction){trace.accountFunction=await accountFunction.snapshot();trace.accountFunction.proofs=accountFunction.proofs;}trace.syntheticAccountWrites=accountFunction?trace.accountFunction.writes:coreCash?.state.writes??api.fixture.writes;state.held.splice(0).forEach(release=>release());try{socket?.close();}catch{}await new Promise(resolve=>{if(chrome.exitCode!==null||chrome.signalCode!==null)resolve();else{chrome.once('exit',resolve);chrome.kill('SIGTERM');}});server.closeAllConnections();await new Promise(r=>server.close(r));if(accountFunction)await accountFunction.close();fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});fs.writeFileSync(path.join(out,'normal-journey.json'),JSON.stringify(trace,null,2)+'\n');}
 }
 main().then(()=>{
- if(process.env.C1_NORMAL_BROWSER_SAVED_WEEKLY_SALE||process.env.C1_NORMAL_BROWSER_CORE_CASH||process.env.C1_NORMAL_BROWSER_R6||process.env.C1_NORMAL_BROWSER_FIRST_SOURCE||process.env.C1_NORMAL_BROWSER_REFRESH_WORKLOAD||process.env.C1_NORMAL_BROWSER_PERFORMANCE)return;
+ if(process.env.C1_NORMAL_BROWSER_SAVED_WEEKLY_SALE||process.env.C1_NORMAL_BROWSER_CORE_CASH||process.env.C1_NORMAL_BROWSER_R6||process.env.C1_NORMAL_BROWSER_FIRST_SOURCE||process.env.C1_NORMAL_BROWSER_REFRESH_WORKLOAD||process.env.C1_NORMAL_BROWSER_PERFORMANCE||process.env.C1_NORMAL_BROWSER_QQQ)return;
  if(!process.env.C1_NORMAL_BROWSER_ACCOUNT_POLICY&&!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
   require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_ACCOUNT_POLICY:'1',C1_NORMAL_BROWSER_ACTUAL_SCREEN:'1',C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'account-policy-v2')},timeout:120000});
  if(!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)

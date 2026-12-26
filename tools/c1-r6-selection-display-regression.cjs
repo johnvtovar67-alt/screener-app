@@ -1,12 +1,13 @@
 // Fictional symbols only. Use the current boundary and the raw component.
 const assert=require('node:assert/strict'),fs=require('node:fs'),{createHash}=require('node:crypto');
 const {restoreSelectionDisplay,restorePlainOpeningCopy,restoreDec16}=require('./c1-saved-weekly-sale-inverse.cjs');
+const {restoreAuthorizedOverlay}=require('./c1-account-policy-authorized-overlays.cjs');
 const {currentEventEvidenceFor}=require('./fixtures/c1-trading-workflow.cjs');
 const {restoreEligibility,restorePerformance}=require('./c1-saved-weekly-sale-inverse.cjs');
 const pins=require('./fixtures/c1-r6-selection-display-inverse.json');
 const blob=text=>createHash('sha1').update('blob '+Buffer.byteLength(text)+'\0'+text).digest('hex');
 for(const [file,pin] of Object.entries(require('./fixtures/c1-r6-eligibility-refresh-inverse.json'))){
- const raw=restorePerformance(file,fs.readFileSync(file,'utf8')),before=restoreEligibility(file,raw);
+ const raw=restorePerformance(file,restoreAuthorizedOverlay(file,fs.readFileSync(file,'utf8'))),before=restoreEligibility(file,raw);
  assert.equal(blob(raw),pin.afterHash);
  assert.equal(blob(before),pin.beforeHash);
  assert.equal(restoreEligibility(file,before),before);
@@ -14,7 +15,7 @@ for(const [file,pin] of Object.entries(require('./fixtures/c1-r6-eligibility-ref
  assert.equal(restoreEligibility('other/'+file,raw),raw);
 }
 for(const [file,pin] of Object.entries(pins)){
- const source=restorePlainOpeningCopy(file,fs.readFileSync(file,'utf8'));
+ const source=restorePlainOpeningCopy(file,restoreAuthorizedOverlay(file,fs.readFileSync(file,'utf8')));
  assert.equal(blob(source),pin.afterHash);
  const before=restoreSelectionDisplay(file,source);
  assert.equal(blob(before),pin.beforeHash);
@@ -53,7 +54,7 @@ async function inspect({active=true,key='eventClear',fingerprint='F',duplicate=f
  return result;
 }
 const file='components/C1AccountOpportunitiesView.js',source=fs.readFileSync(file,'utf8');
-const priorView=restoreDec16(file,source);
+const priorView=restoreDec16(file,restoreAuthorizedOverlay(file,source));
 assert.equal(blob(priorView),require('./fixtures/c1-r6-reconciled-orders-inverse.json')[file].afterHash);
 assert.equal(restoreDec16(file,priorView),priorView);
 assert.equal(restoreDec16(file,source+' '),source+' ');

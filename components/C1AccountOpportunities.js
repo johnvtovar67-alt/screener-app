@@ -2,7 +2,8 @@ import {joinC1Opportunities} from '../lib/c1OpportunitiesContract';
 import {renderC1AccountOpportunitiesView,renderR6ReservePositions} from './C1AccountOpportunitiesView';
 import {c1ScreenEvidenceKey,readC1ScreenEvidence,writeC1ScreenEvidence} from '../lib/c1ScreenEvidence';
 import {useEffect,useRef,useState} from 'react';
-export default function C1AccountOpportunities({decision,executionDecision=decision,openingPlan,openingError,manualRecommendations,purchaseDiagnostics,screenRows=[],positionRows=[],screenCurrent=false,portfolio=[],view="opportunities"}){
+import R6TemporaryQqqCard from './R6TemporaryQqqCard';
+export default function C1AccountOpportunities({decision,executionDecision=decision,openingPlan,openingError,manualRecommendations,purchaseDiagnostics,screenRows=[],positionRows=[],screenCurrent=false,portfolio=[],view="opportunities",temporaryQqqReview,onRecordTemporaryQqqFill,temporaryQqqBusy=false}){
  const [,expire]=useState(0);
  useEffect(()=>{
   const remaining=Date.parse(manualRecommendations?.validUntil)-Date.now();
@@ -22,5 +23,8 @@ export default function C1AccountOpportunities({decision,executionDecision=decis
     decision?.current===true&&!decision.accountMismatch&&
     executionDecision?.revision===decision.revision&&executionDecision?.sourceSessionDate===decision.sourceSessionDate)
   return renderR6ReservePositions(executionDecision,true);
- return projection?renderC1AccountOpportunitiesView(projection):null;
+ return projection||temporaryQqqReview?<>
+  {projection?renderC1AccountOpportunitiesView(projection):null}
+  {view==='opportunities'&&temporaryQqqReview&&<R6TemporaryQqqCard review={temporaryQqqReview} onSave={onRecordTemporaryQqqFill} busy={temporaryQqqBusy}/>}
+ </>:null;
 }

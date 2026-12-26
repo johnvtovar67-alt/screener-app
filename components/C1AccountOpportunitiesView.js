@@ -36,7 +36,8 @@ function weeklySelections({weekly,decision,watchSelection,ready,openingError,act
    const why=rating?.rating==='Watch'&&rating.screenReview?.why;
    if(why==='Two closes below the 20-session average with weaker 20-session returns than SPY. No purchase or increase at this review.')
     return 'Trend invalidated. '+why;
-   if(why==='The two completed trend observations could not be verified. No purchase or increase at this review.')
+   if(why==='The two completed trend observations could not be verified. No purchase or increase at this review.'||
+      why==='The adjusted 20-session close and SPY comparison could not be verified. No purchase or increase at this review.')
     return 'Trend unverified. '+why;
    if(checked&&actionableBuys.some(order=>order.symbol===symbol))return 'See the checked quantity below.';
    if(checked&&typeof why==='string'&&why.startsWith('Earnings dated '))return why;
