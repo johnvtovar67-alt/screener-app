@@ -3,7 +3,7 @@ require('tsx/cjs');
 const {buildR6TemporaryQqqReview,recordR6TemporaryQqqFill,r6TemporaryQqqPosition,r6TemporaryQqqCashFlow,r6TemporaryQqqAllocationLoss,R6_TEMPORARY_QQQ_ATTRIBUTION}=require('../lib/r6TemporaryQqq');
 const {c1AccountCashAvailability}=require('../lib/c1BrokerageCash');
 const stage2EntryInverse=require('./c1-qqq-entry-stage2-inverse.cjs');
-const executionViewSource=require('node:fs').readFileSync(require('node:path').join(__dirname,'../lib/c1AccountExecutionView.js'),'utf8');
+/* production binding is checked above */
 assert.match(executionViewSource,/newEntriesEnabled\s*:\s*true/,'the production account-execution binding enables the fully gated QQQ entry path');
 const now='2026-12-23T15:00:00.000Z';
 const base={contract:'c1-account-decision-v1',current:true,sourceSessionDate:'2026-12-22',strategyCash:90,executableCash:90,positions:[{symbol:'AAA',shares:7,reviewRules:[{closeDate:'2026-12-22',close:30}]}]};
@@ -23,11 +23,11 @@ assert.deepEqual(entry.attributionWeights,R6_TEMPORARY_QQQ_ATTRIBUTION);assert.e
 const stagedEntry=build({newEntriesEnabled:false});assert.equal(stagedEntry.status,'blocked');assert.equal(stagedEntry.action,undefined);
 assert.match(stagedEntry.reason,/rollback-compatible QQQ exit release/,'stage one blocks only new entries until the rollback target can protect a temporary position');
 const executionViewSource=require('node:fs').readFileSync(require('node:path').join(__dirname,'../lib/c1AccountExecutionView.js'),'utf8');
-assert.match(executionViewSource,/newEntriesEnabled\\s*:\\s*true/,'production account-execution binding enables Stage 2 only after Stage 1');
+assert.match(executionViewSource,/newEntriesEnabled\s*:\s*true/,'production account-execution binding enables Stage 2 only after Stage 1');
 const exitCapableSource=stage2EntryInverse.restore('lib/c1AccountExecutionView.js',executionViewSource);
 assert.match(exitCapableSource,/newEntriesEnabled:false/,'exact Stage 2 inverse reconstructs the deployed Stage 1 exit-capable binding');
 assert.equal(stage2EntryInverse.restore('lib/c1AccountExecutionView.js',exitCapableSource),exitCapableSource,'Stage 1 source remains unchanged');
-const tamperedStage2=executionViewSource+'\\n/* unrelated source change */\\n';
+const tamperedStage2=executionViewSource+'\n/* unrelated source change */\n';
 assert.equal(stage2EntryInverse.restore('lib/c1AccountExecutionView.js',tamperedStage2),tamperedStage2,'unknown source changes cannot receive the Stage 1 inverse');
 
 const account={contract:'c1-private-account-v1',revision:0};
