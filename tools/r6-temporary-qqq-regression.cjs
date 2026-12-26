@@ -3,7 +3,7 @@ require('tsx/cjs');
 const {buildR6TemporaryQqqReview,recordR6TemporaryQqqFill,r6TemporaryQqqPosition,r6TemporaryQqqCashFlow,r6TemporaryQqqAllocationLoss,R6_TEMPORARY_QQQ_ATTRIBUTION}=require('../lib/r6TemporaryQqq');
 const {c1AccountCashAvailability}=require('../lib/c1BrokerageCash');
 const stage2EntryInverse=require('./c1-qqq-entry-stage2-inverse.cjs');
-/* production binding is checked above */
+const executionViewSource=require('node:fs').readFileSync(require('node:path').join(__dirname,'../lib/c1AccountExecutionView.js'),'utf8');
 assert.match(executionViewSource,/newEntriesEnabled\s*:\s*true/,'the production account-execution binding enables the fully gated QQQ entry path');
 const now='2026-12-23T15:00:00.000Z';
 const base={contract:'c1-account-decision-v1',current:true,sourceSessionDate:'2026-12-22',strategyCash:90,executableCash:90,positions:[{symbol:'AAA',shares:7,reviewRules:[{closeDate:'2026-12-22',close:30}]}]};
@@ -22,7 +22,7 @@ assert(entry.estimatedSpend<=entry.maxSpend);assert(entry.cashBufferAfter>=entry
 assert.deepEqual(entry.attributionWeights,R6_TEMPORARY_QQQ_ATTRIBUTION);assert.equal(entry.brokerageExecutionAuthorized,false);
 const stagedEntry=build({newEntriesEnabled:false});assert.equal(stagedEntry.status,'blocked');assert.equal(stagedEntry.action,undefined);
 assert.match(stagedEntry.reason,/rollback-compatible QQQ exit release/,'stage one blocks only new entries until the rollback target can protect a temporary position');
-const executionViewSource=require('node:fs').readFileSync(require('node:path').join(__dirname,'../lib/c1AccountExecutionView.js'),'utf8');
+/* production source already loaded above */
 assert.match(executionViewSource,/newEntriesEnabled\s*:\s*true/,'production account-execution binding enables Stage 2 only after Stage 1');
 const exitCapableSource=stage2EntryInverse.restore('lib/c1AccountExecutionView.js',executionViewSource);
 assert.match(exitCapableSource,/newEntriesEnabled:false/,'exact Stage 2 inverse reconstructs the deployed Stage 1 exit-capable binding');
