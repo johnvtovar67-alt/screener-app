@@ -2,6 +2,7 @@
 // oracle and behavioral assertion unchanged. Never changes application files.
 const fs=require('node:fs'),assert=require('node:assert/strict');
 function restoreOpportunitiesProjection(source){
+ source=require('./c1-r6-temporary-qqq-inverse.cjs').restore('components/C1AccountOpportunities.js',source);
  source=require('./c1-opportunities-contract-extraction.cjs').restoreOpportunitiesContract(source);
  const authorizedProjection=require('./c1-account-policy-authorized-overlays.cjs').restoreAuthorizedOverlay('lib/c1OpportunitiesProjection.js',fs.readFileSync('lib/c1OpportunitiesProjection.js','utf8'));
  const projection=require('./c1-exit-review-source-seams.cjs').restore('lib/c1OpportunitiesProjection.js',authorizedProjection);

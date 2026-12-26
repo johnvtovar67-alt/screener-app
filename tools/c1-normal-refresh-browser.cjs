@@ -423,7 +423,7 @@ async function main(){
    await control('performance-reporting-unavailable');await click('Refresh performance');
    await wait('document.querySelector("[aria-label=\\"R6 investment performance\\"]")?.innerText.includes("Performance data unavailable")','isolated reporting failure');
    assert.equal(JSON.stringify(api.fixture.account),savedAccountBefore,'A reporting failure cannot modify account records');
-   assert.deepEqual(forwardGets().map(r=>r.status),[200,200,503,404,200,200],'Independent forward report failure, first collection, and pre-session views exercised');
+   assert.deepEqual(forwardGets().map(r=>r.status),[200,200,503,404,200],'Independent forward report outage, waiting state, and pre-session view exercised; the separately failed owner-history read does not trigger or replay the benchmark GET');
    assert(forwardGets().every(r=>r.method==='GET'&&r.authorized),'Every forward benchmark request is an authenticated GET');
    assert(!requests.slice(requestStart).some(r=>r.path==='/api/c1-account'||r.path==='/api/portfolio-sync'&&r.method!=='GET'),'Benchmark states never refresh or mutate the saved account');
    trace.cases.push({case:'r6-forward-benchmarks',forwardGets:forwardGets().length,isolatedOutages:true,holiday:true,mobileCoverage:true,retrospectiveSeparated:true});

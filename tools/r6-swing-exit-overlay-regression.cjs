@@ -107,6 +107,16 @@ for(const [symbol,day,shares] of [['SN','2026-12-09',44],['MRNA','2026-12-10',47
  assert.equal(result.orders.some(order=>order.side==='buy'&&order.symbol==='MIX'),false,'No same-session repurchase is allowed');
 }
 
+// Test-only source inverses preserve the exact pre-release code for every existing historical oracle.
+{
+ const fs=require('node:fs'),fixture=require('./fixtures/r6-swing-exit-source-inverse.json');
+ const qqq=require('./c1-r6-temporary-qqq-inverse.cjs'),swing=require('./r6-swing-exit-source-inverse.cjs');
+ for(const file of Object.keys(fixture.files)){
+  let source=fs.readFileSync(file,'utf8');source=qqq.restore(file,source);source=swing.restore(file,source);
+  assert.equal(swing.blob(source),fixture.files[file].beforeHash,'Older source oracles receive an exact, hash-verified baseline: '+file);
+  assert.equal(swing.restore(file,source),source,'The R6 inverse does not normalize unknown or already-restored sources: '+file);
+ }
+}
 assert.equal(R6_SWING_EXIT_OVERLAY.effectiveSessionDate,'2026-12-28');
 // The actual production review and order adapters consume the overlay. A missing
 // index membership row does not suppress an independently verified protective exit.
