@@ -152,7 +152,7 @@ async function main(){
    return json(captured.body,captured.status);
   }
   if(qqqMode&&url.pathname==='/api/c1-account'&&body?.operation==='prepare-execution'&&state.fail==='qqq-review-failed'){
-   state.fail=null;return json({error:'Synthetic post-sale account review unavailable'},503);
+   await pause(500);state.fail=null;return json({error:'Synthetic post-sale account review unavailable'},503);
   }
   if(url.pathname==='/api/c1-performance'){
    entry={path:url.pathname,method:req.method,operation:null,finished:false,startedAt:performance.now(),wallTime:Date.now(),authorized:req.headers.authorization==='Bearer '+syncKey};
