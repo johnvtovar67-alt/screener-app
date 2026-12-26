@@ -343,7 +343,7 @@ async function main(){
    const card='document.querySelector("[aria-label=\\"Temporary QQQ rotation\\"]")';
    await wait(`${card}?.innerText.includes("Manual exit action")`,'owner-confirmed temporary QQQ close recommendation');
    const beforeRecords=JSON.stringify(api.fixture.account.records),beforeActivity=JSON.stringify(api.fixture.account.intradayActivity),beforeStockPortfolio=JSON.stringify(api.fixture.portfolio.filter(row=>row.role==='Swing'&&row.symbol!=='CASH'));
-   await input('Actual QQQ shares filled','1');await input('Actual QQQ execution price','101.25');await input('Actual fee ($)','0.05');await input('Execution time','2026-11-30T21:00:00');
+   await input('Actual QQQ shares filled','1');await input('Actual QQQ execution price','101.25');await input('Actual QQQ fee','0.05');await input('Execution time','2026-11-30T21:00:00');
    assert.equal(await js(`${card}.querySelector('form button[type=submit]').disabled`),true,'A QQQ fill cannot be recorded before owner confirmation');
    await js(`document.querySelector(${card}+' form input[type=checkbox]').click()`);
    assert.equal(await js(`${card}.querySelector('form button[type=submit]').disabled`),false,'The manually confirmed QQQ fill becomes recordable');
