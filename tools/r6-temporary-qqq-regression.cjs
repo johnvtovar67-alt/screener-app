@@ -1,6 +1,7 @@
 const assert=require('node:assert/strict');
 require('tsx/cjs');
 const {buildR6TemporaryQqqReview,recordR6TemporaryQqqFill,r6TemporaryQqqPosition,r6TemporaryQqqCashFlow,r6TemporaryQqqAllocationLoss,R6_TEMPORARY_QQQ_ATTRIBUTION}=require('../lib/r6TemporaryQqq');
+const {c1AccountCashAvailability}=require('../lib/c1BrokerageCash');
 const now='2026-12-23T15:00:00.000Z';
 const base={contract:'c1-account-decision-v1',current:true,sourceSessionDate:'2026-12-22',strategyCash:90,executableCash:90,positions:[{symbol:'AAA',shares:7,reviewRules:[{closeDate:'2026-12-22',close:30}]}]};
 const priorClose={date:'2026-12-22',symbol:'QQQ',close:20,adjusted:true};
@@ -22,6 +23,10 @@ const opened=recordR6TemporaryQqqFill({account,ticket:buy,review:entry,expectedR
 assert.equal(opened.revision,1);assert.equal(opened.r6TemporaryQqq.fills.length,1);
 assert.deepEqual(r6TemporaryQqqPosition(opened.r6TemporaryQqq).attributionShares,[0.5,1,0.5], 'whole-share broker lots retain exact 25/50/25 notional attribution internally');
 assert.equal(r6TemporaryQqqCashFlow(opened.r6TemporaryQqq),-40.27);
+assert.equal(c1AccountCashAvailability({account:{},strategyCash:1534.5299999999997,now:new Date(now)}).actualCash,1534.5299999999997,
+ 'accounts without a recorded temporary QQQ fill retain the exact pre-existing cash representation');
+assert.equal(c1AccountCashAvailability({account:opened,strategyCash:90,now:new Date(now)}).actualCash,49.73,
+ 'recorded temporary QQQ costs are reflected once in available R6 cash');
 assert.equal(opened.r6TemporaryQqq.fills[0].referencePrice,20,'saved QQQ entry retains the adjusted price reference used for subsequent returns');
 const savedReview=build({account:opened,ledger:opened.r6TemporaryQqq,decision:{...base,sourceSessionDate:'2026-12-23'},
  priorClose:{date:'2026-12-23',symbol:'QQQ',close:20,adjusted:true},openingQuote:{...quote,date:'2026-12-24',observedAt:'2026-12-24T14:59:00.000Z',validUntil:'2026-12-24T15:09:00.000Z'},
