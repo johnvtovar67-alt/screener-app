@@ -27,6 +27,10 @@ A separate immutable temporary-lot ledger records only actual owner-entered QQQ 
 
 The current exchange-session calendar determines the manual close-before-review sale deadline, including early closes. A missed close remains visibly overdue and assumes no closing fill. Partial sales leave the exact remaining temporary shares. The 10% stop starts a 15-trading-session reentry block. The existing 12% sleeve allocation-loss control includes temporary QQQ through the tested 25/50/25 attribution. If allocation evidence is missing, an independently confirmed stop or pre-review exit remains visible. QQQ fill readback and sale recording use an index-independent path. A lost write response is resolved by exact receipt readback and never by replaying the write.
 
+### Rollback-compatible release sequence
+
+The current production revision predates the separate temporary QQQ ledger and cannot display or record its exit. To meet the owner's rollback requirement, the first deployment carries the complete QQQ ledger, display, protection, and owner-confirmed exit path while blocking only new QQQ entries. After that version is verified in production, a separate, fully gated follow-up enables new entries. Rolling back the follow-up then returns to the already deployed exit-capable version. No production QQQ purchase or other transaction is initiated by this sequence.
+
 ### Performance
 
 Overall and Trades are the two default sections. Supporting scorecards and diagnostics remain behind one collapsed details control. The QQQ ledger is displayed separately as temporary QQQ and excluded from personal Core history. Reporting is read-only. Total reporting is withheld where the saved account or price evidence cannot support it.

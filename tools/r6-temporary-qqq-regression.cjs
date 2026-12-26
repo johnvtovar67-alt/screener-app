@@ -17,6 +17,8 @@ const entry=build();
 assert.equal(entry.status,'actionable');assert.equal(entry.action,'buy-at-open');assert.equal(entry.shares,2);
 assert(entry.estimatedSpend<=entry.maxSpend);assert(entry.cashBufferAfter>=entry.priorClosingEquity*.10-0.01);
 assert.deepEqual(entry.attributionWeights,R6_TEMPORARY_QQQ_ATTRIBUTION);assert.equal(entry.brokerageExecutionAuthorized,false);
+const stagedEntry=build({newEntriesEnabled:false});assert.equal(stagedEntry.status,'blocked');assert.equal(stagedEntry.action,undefined);
+assert.match(stagedEntry.reason,/rollback-compatible QQQ exit release/,'stage one blocks only new entries until the rollback target can protect a temporary position');
 const account={contract:'c1-private-account-v1',revision:0};
 const buy={id:'buy-1',planId:entry.planId,symbol:'QQQ',side:'buy',shares:2,price:20.01,fee:.25,executedAt:'2026-12-23T15:00:00.000Z'};
 const opened=recordR6TemporaryQqqFill({account,ticket:buy,review:entry,expectedRevision:0,now:new Date(now)});
@@ -40,7 +42,7 @@ assert.throws(()=>recordR6TemporaryQqqFill({account:opened,ticket:{...buy,id:'bu
 // A genuine 10% stop is based on the actual entry price and sells only the
 // remaining temporary lot. Stock sales and required purchase-review timing block entry.
 const stop=build({account:opened,ledger:opened.r6TemporaryQqq,decision:{...base,sourceSessionDate:'2026-12-23'},priorClose:{date:'2026-12-23',symbol:'QQQ',close:17.99,adjusted:true},
- openingQuote:null,openingReceipt:null,openingDate:'2026-12-24',nextReviewOpeningDate:'2026-12-29',now:new Date('2026-12-24T14:00:00.000Z'),stockReviewReady:true});
+ openingQuote:null,openingReceipt:null,openingDate:'2026-12-24',nextReviewOpeningDate:'2026-12-29',now:new Date('2026-12-24T14:00:00.000Z'),stockReviewReady:true,newEntriesEnabled:false});
 assert.equal(stop.status,'action-required');assert.equal(stop.action,'sell-next-open');assert.equal(stop.shares,2);
 const allocationLoss=build({account:opened,ledger:opened.r6TemporaryQqq,decision:{...base,sourceSessionDate:'2026-12-23'},
  priorClose:{date:'2026-12-23',symbol:'QQQ',close:17.59,adjusted:true},openingQuote:null,openingReceipt:null,
@@ -77,12 +79,13 @@ const stockBuyPriority=build({stockActionsOutstanding:true});assert.equal(stockB
 
 // December 28 is the required manual sale deadline before the December 29 review.
 const saleReview=build({account:opened,ledger:opened.r6TemporaryQqq,priorClose:{date:'2026-12-24',symbol:'QQQ',close:31,adjusted:true},openingQuote:null,
- openingReceipt:null,openingDate:'2026-12-28',nextReviewOpeningDate:'2026-12-29',now:new Date('2026-12-28T19:00:00.000Z')});
+ openingReceipt:null,openingDate:'2026-12-28',nextReviewOpeningDate:'2026-12-29',now:new Date('2026-12-28T19:00:00.000Z'),newEntriesEnabled:false});
 assert.equal(saleReview.status,'action-required');assert.equal(saleReview.action,'sell-at-close');assert.equal(saleReview.shares,2);
 const sale={id:'sale-1',planId:saleReview.planId,symbol:'QQQ',side:'sell',shares:1,price:31.10,fee:.02,executedAt:'2026-12-28T21:00:00.000Z'};
 const partial=recordR6TemporaryQqqFill({account:opened,ticket:sale,review:saleReview,expectedRevision:opened.revision,now:new Date('2026-12-28T21:00:00.000Z')});
 assert.equal(r6TemporaryQqqPosition(partial.r6TemporaryQqq).shares,1,'partial QQQ sale leaves the exact remaining lot');
 assert.deepEqual(r6TemporaryQqqPosition(partial.r6TemporaryQqq).attributionShares.reduce((n,x)=>n+x,0),1);
+assert.equal(partial.r6TemporaryQqq.fills.at(-1).id,sale.id,'rollback-compatible stage-one code can still record an owner-confirmed exit');
 assert.throws(()=>recordR6TemporaryQqqFill({account:opened,ticket:{...sale,id:'late-sale',executedAt:'2026-12-28T21:01:00.000Z'},review:saleReview,expectedRevision:opened.revision,now:new Date('2026-12-28T21:01:00.000Z')}),/regular-session QQQ fill/,'a fill after the regular close cannot be represented as a closing sale');
 const missed=build({account:opened,ledger:opened.r6TemporaryQqq,priorClose:{date:'2026-12-28',symbol:'QQQ',close:31,adjusted:true},openingQuote:null,
  openingReceipt:null,openingDate:'2026-12-28',nextReviewOpeningDate:'2026-12-29',now:new Date('2026-12-28T21:01:00.000Z')});
