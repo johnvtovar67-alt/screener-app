@@ -67,3 +67,12 @@ The exact candidate ba220e16675e4d86202c9fdc6da6123a9d11e115 passed all four hos
 ## Final response-regression cleanup checkpoint
 
 The next exact-candidate run passed 339 of 340 regression checks and all four hosted browser journeys. The remaining c1-refresh-response regression contained a copied duplicate of older timeout, error-boundary and logging checks after the new QQQ receipt assertions, causing duplicate declarations. The duplicate copy was removed while preserving the original checks and every QQQ receipt-shape, ledger-match and mismatch test. Only test and checkpoint files changed in this correction.
+
+
+## Stage 1 production verification and QQQ entry follow-up
+
+PR #464 merged as `f497a328cac0e1b34c2b7563d24bc24ed1dec78b` after hosted run `51894147920` passed the mandatory static, production-path, workflow and consolidated regression gates plus all four browser journeys. The exact preview was deployment `dpl_8n8XR89XtVYdBv9MMi3aTu425kvH` on candidate `779490a86a49e969de8c0024a2bf5e9203efdc2c`. Its home and read-only API routes returned 200. Readiness correctly reported closed-market / not observed and private-account parity unverified. The index readiness endpoint returned the persisted HTTP 403 status. None of these responses authorize a live action.
+
+Stage 1 production deployment `dpl_BCN3dfUfXpwnbAvcpNs9htYKuSuB` is tied to the exact merge commit above. QQQ entry authority stays disabled until Stage 1 is confirmed READY and its production identity and routes are checked. This follow-up branch changes only the QQQ entry binding, adds a test asserting that production binding, and retains successful synthetic browser screenshots and traces as CI artifacts. It may merge only after Stage 1 production verification and its own mandatory checks plus exact preview acceptance. Stage 1 retains temporary-lot sale recording, receipt recovery and exit protection if Stage 2 is rolled back.
+
+No owner account, brokerage, transaction, balance, holding, schedule or notification was accessed or changed.
