@@ -14,7 +14,7 @@ import C1IntradayActivity from '../components/C1IntradayActivity';
 import C1BrokerCashReview from '../components/C1BrokerCashReview';
 import {portfolioDateDisplay} from '../lib/portfolioDateDisplay';
 import {readTop5Response} from '../lib/top5Response';
-import {readC1AccountResponse,requestC1BrokerCashReview} from '../lib/c1RefreshResponse';
+import {readC1AccountResponse,readC1TemporaryQqqFillReceipt,requestC1BrokerCashReview} from '../lib/c1RefreshResponse';
 import {createC1RefreshFrame} from '../lib/c1RefreshFrame';
 import {bindC1JourneyReceipt,inheritC1JourneyReceipt,reportC1PublishedJourney} from '../lib/c1JourneyClient';
 import C1PositionContextImport from '../components/C1PositionContextImport';
@@ -488,9 +488,7 @@ export default function Home(){
       (ticket.exitTrigger===undefined||fill.exitTrigger===ticket.exitTrigger)&&(ticket.nextReviewOpeningDate===undefined||fill.nextReviewOpeningDate===ticket.nextReviewOpeningDate);
     const request=async(operation,payload)=>{
       const response=await fetch('/api/c1-account',{method:'POST',headers:{authorization:`Bearer ${key}`,'content-type':'application/json'},body:JSON.stringify({operation,...payload}),cache:'no-store'});
-      let data=null;try{data=await response.json();}catch{}
-      if(!response.ok)throw new Error('The QQQ fill receipt could not be verified. Check the saved account before retrying.');
-      return data;
+      return readC1TemporaryQqqFillReceipt(response,{expectedTicket:ticket,fillId:ticket.id});
     };
     let saved=null;
     try{

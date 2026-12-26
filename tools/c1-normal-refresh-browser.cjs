@@ -147,9 +147,12 @@ async function main(){
    const captured=await api.request(req.method,body,req.headers.authorization==='Bearer '+syncKey,Object.fromEntries(url.searchParams));
    assert.equal(captured.status,200,JSON.stringify(captured.body));
    if(state.fail==='qqq-sale-response-lost'){
-    state.fail=null;res.writeHead(200,{'content-type':'application/json','content-length':100000});res.write('{"savedTemporaryQqqFill":');await pause(40);res.destroy();return;
+    state.fail='qqq-review-failed';res.writeHead(200,{'content-type':'application/json','content-length':100000});res.write('{"savedTemporaryQqqFill":');await pause(40);res.destroy();return;
    }
    return json(captured.body,captured.status);
+  }
+  if(qqqMode&&url.pathname==='/api/c1-account'&&body?.operation==='prepare-execution'&&state.fail==='qqq-review-failed'){
+   state.fail=null;return json({error:'Synthetic post-sale account review unavailable'},503);
   }
   if(url.pathname==='/api/c1-performance'){
    entry={path:url.pathname,method:req.method,operation:null,finished:false,startedAt:performance.now(),wallTime:Date.now(),authorized:req.headers.authorization==='Bearer '+syncKey};
@@ -361,8 +364,12 @@ async function main(){
    assert.equal(require('../lib/r6TemporaryQqq').r6TemporaryQqqPosition(api.fixture.account.r6TemporaryQqq).shares,1,'Only the confirmed partial QQQ sale changes its separate lot');
    for(let i=0;i<900&&!requests.some(row=>row.operation==='prepare-execution'&&row.method==='POST'&&row.finished);i++)await pause(100);
    assert(requests.some(row=>row.operation==='prepare-execution'&&row.method==='POST'&&row.finished),'The follow-up review reaches a visible completed, blocked, or failed state');
-   await wait(`!${card}?.innerText.includes("Automatic review running")`,'follow-up review result visible without Reload',5000);
-   trace.cases.push({case:'temporary-qqq-card-lost-response',actualOpportunitiesComponent:true,actualAccountHandler:true,manualConfirmationRequired:true,oneSalePost:true,exactReceiptReadback:true,automaticReviewWithoutReload:true,reviewResultVisible:true,remainingShares:1,stockRecordsUnchanged:true,stockHoldingsUnchanged:true});
+   await wait(`${card}?.innerText.includes("Automatic review failed")`,'failed follow-up review remains visible without Reload',5000);
+   const failedReviewText=await js(`${card}.innerText`);
+   assert(failedReviewText.includes('Saved actual QQQ sell fill'),'The exact QQQ sale receipt remains visible after the follow-up review fails');
+   assert(failedReviewText.includes('The actual QQQ fill is saved'),'The failure message confirms the saved receipt and forbids re-entry');
+   await shot('qqq-receipt-preserved-review-failed');
+   trace.cases.push({case:'temporary-qqq-card-lost-response-and-follow-up-failure',actualOpportunitiesComponent:true,actualAccountHandler:true,manualConfirmationRequired:true,oneSalePost:true,exactReceiptReadback:true,automaticReviewWithoutReload:true,reviewFailureVisible:true,receiptPreserved:true,remainingShares:1,stockRecordsUnchanged:true,stockHoldingsUnchanged:true});
    trace.status='PASS';trace.browser=(await send('Browser.getVersion')).product;return;
   }
   if(performanceMode){
