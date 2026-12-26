@@ -152,6 +152,8 @@ async function main(){
    return json(captured.body,captured.status);
   }
   if(qqqMode&&url.pathname==='/api/c1-account'&&body?.operation==='prepare-execution'&&state.fail==='qqq-review-failed'){
+   const record={path:url.pathname,method:req.method,operation:body.operation,finished:false,startedAt:performance.now(),wallTime:Date.now()};
+   requests.push(record);res.on('finish',()=>{record.finished=true;record.finishedAt=performance.now();});
    await pause(500);state.fail=null;return json({error:'Synthetic post-sale account review unavailable'},503);
   }
   if(url.pathname==='/api/c1-performance'){
