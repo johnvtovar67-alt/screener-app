@@ -80,14 +80,11 @@ jobs:
         env:
           C1_NORMAL_BROWSER_QQQ: '1'
         run: node tools/c1-normal-refresh-browser.cjs
-      - name: Keep synthetic failure evidence
-        if: failure()
+      - name: Keep synthetic browser evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: c1-synthetic-journey-${{ matrix.journey }}
-          path: |
-            work/normal-refresh-browser/normal-journey.json
-            work/normal-refresh-browser/chromium.log
-            work/normal-refresh-browser/saved-weekly-sales/normal-journey.json
-            work/normal-refresh-browser/saved-weekly-sales/chromium.log
-          retention-days: 7
+          name: r6-browser-${{ matrix.journey }}-${{ github.sha }}
+          path: work/normal-refresh-browser/**
+          if-no-files-found: ignore
+          retention-days: 30

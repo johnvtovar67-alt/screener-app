@@ -28,6 +28,10 @@ const unchangedTradingSources = {
 for (const [file, expected] of Object.entries(unchangedTradingSources)) {
   const actual = fs.readFileSync(path.join(root, file));
   let baseline = actual;
+  if (file === 'lib/c1AccountExecutionView.js') {
+    baseline = require('./c1-qqq-entry-stage2-inverse.cjs').restore(file, actual.toString('utf8'));
+    assert.notEqual(baseline, actual.toString('utf8'), 'The exact gated QQQ binding is reversed before comparing unaffected account/trading source');
+  }
   if (file === 'pages/api/c1-account.js') {
     const {restore} = require('./c1-performance-page-inverse.cjs');
     const source = actual.toString('utf8');

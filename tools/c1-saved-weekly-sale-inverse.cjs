@@ -76,7 +76,7 @@ function restoreMemberHistory(file,source){
  source=undo(file,source,require('./fixtures/c1-partial-account-facts-inverse.json')[file]);
  return undo(file,source,require('./fixtures/c1-member-history-isolation-inverse.json')[file]);
 }
-function restoreOpeningTransport(file,source){source=restoreMemberHistory(file,source);source=undo(file,source,require('./fixtures/c1-r6-shared-tabs-inverse.json')[file]);return undo(file,source,require('./fixtures/c1-r6-opening-transport-inverse.json')[file]);}
+function restoreOpeningTransport(file,source){source=require('./c1-qqq-entry-stage2-inverse.cjs').restore(file,source);source=restoreMemberHistory(file,source);source=undo(file,source,require('./fixtures/c1-r6-shared-tabs-inverse.json')[file]);return undo(file,source,require('./fixtures/c1-r6-opening-transport-inverse.json')[file]);}
 function restore(file,source){source=require('./c1-index-management-inverse.cjs').restore(file,source);
  source=restoreOpeningTransport(file,source);
  source=undo(file,source,require('./fixtures/c1-r6-opening-membership-inverse.json')[file]);
