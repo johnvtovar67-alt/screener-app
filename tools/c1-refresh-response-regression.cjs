@@ -85,7 +85,7 @@ async function main(){
   assert.equal(error.requestId,[id,'0123456789'].includes(requestId)?requestId:null);
  }
  assert(logs.length);for(const [prefix,text] of logs){assert.equal(prefix,'C1_REFRESH_FAILURE');const value=JSON.parse(text);assert.deepEqual(Object.keys(value).sort(),['code','requestId','stage','status']);assert(!text.includes('PRIVATE')&&!text.includes('SYNTHETIC')&&!text.includes('shares')&&!text.includes('avgCost'));}
- const isolated={console:{warn(){throw Error('Logger failed');}},Error,Set,Number,Array,setTimeout,clearTimeout};vm.createContext(isolated);vm.runInContext(source+';globalThis.fail=c1RefreshResponseError;',isolated);
+ const qqqErrorBoundarySandbox={console:{warn(){throw Error('Logger failed');}},Error,Set,Number,Array,setTimeout,clearTimeout};vm.createContext(qqqErrorBoundarySandbox);vm.runInContext(source+';globalThis.fail=c1RefreshResponseError;',qqqErrorBoundarySandbox);
  assert.equal(isolated.fail({status:503,headers:{get(){throw Error('Bad header');}}},{message:'Controlled failure',stage:'account-read',code:'ACCOUNT_RESPONSE_INTERRUPTED'}).message,'Controlled failure');
  for(const [field,value] of [['stops',null],['stops',[null]],['exits',null],['exits',[null]],['reviewRules',{}],['reviewRules',[null]],['recentMomentumReviews',{}]]){
   const invalid=clone(body);invalid.decision.positions[0][field]=value;await assert.rejects(read(response(invalid)),error=>error.code==='ACCOUNT_RESPONSE_INVALID');

@@ -57,3 +57,8 @@ Private account parity and live-market readiness remain owner/account-context qu
 ## Release decision
 
 **NO-GO until every mandatory hosted gate and exact-candidate preview is green.** Keep production at `7732243670167d0ae9f8eba259a7659706b96839` unless those gates pass and production deployment identity and application health are then independently verified.
+
+
+## Hosted validation correction checkpoint
+
+The exact candidate ba220e16675e4d86202c9fdc6da6123a9d11e115 passed all four hosted browser journeys, including the QQQ lost-response and receipt-preservation rehearsal. Its full regression run completed at 335/340. Five test-only failures exposed three compatibility defects. Two cash-review checks expected the old response-reader import text, two immutable inverse checks did not compose the newly added QQQ parser with their earlier source transformations, and one response regression redeclared a VM fixture variable. The follow-up corrects those test contracts and adds an exact byte-identity QQQ inverse. It does not change production account, trading or financial behavior. The candidate remains unmerged until the new exact-candidate gates and preview pass.
