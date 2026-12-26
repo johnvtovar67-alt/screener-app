@@ -379,6 +379,7 @@ async function main(){
    assert(defaultMobile.left>=0&&defaultMobile.right<=390&&defaultMobile.overflow<=1&&defaultMobile.summary,'Default iPhone Performance summary fits without horizontal scrolling');
    await shot('performance-default-mobile');
    await js('document.querySelector(".performanceDetails > summary").click()');
+   await wait('document.querySelector(".performanceDetails")?.open===true','Performance details expand');
    await waitForward('1 of 3 signals measured');
    const detailedPerformanceText=await js('document.querySelector("[aria-label=\\"R6 investment performance\\"]").innerText');
    for(const text of ['1 unobserved','Coverage is incomplete','+1.02%','SPY -0.23 pp','QQQ -0.48 pp','0.12% per side'])assert(detailedPerformanceText.includes(text),'Expanded details include '+text);

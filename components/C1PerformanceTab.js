@@ -149,7 +149,7 @@ export default function C1PerformanceTab({accountKey = ''}) {
         </details>)}</div>:<p>No completed or open R6 investment episodes are present in this saved record.</p>}
       </section>
 
-      <details className="performanceDetails" onToggle={event=>setDetailsOpen(event.currentTarget.open)}><summary>Show details</summary>
+      <details className="performanceDetails" open={detailsOpen} onToggle={event=>setDetailsOpen(event.currentTarget.open)}><summary>Show details</summary>
       {detailsOpen&&accountKey&&<R6ForwardReport accountKey={accountKey} refresh={forwardRefresh}/>}
 
       <section aria-labelledby="performance-method-comparison">
