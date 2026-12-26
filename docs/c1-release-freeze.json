@@ -394,10 +394,10 @@
     "tools/c1-r6-temporary-qqq-inverse.cjs": "439feb5a45a27eb40506f9fc06069b08324a1883",
     "tools/fixtures/r6-swing-exit-source-inverse.json": "4f92f86f9314cc08e1ab5d3dbcdc0c401ea32377",
     "tools/fixtures/r6-temporary-qqq-source-inverse.json": "1d031eb934f29e76eec2277aab5982f9401d658d",
-    "docs/operations/r6-monday-release-20261225.md": "524b877abe45476f0dc1fa80ca53bdf4d47e1984",
+    "docs/operations/r6-monday-release-20261225.md": "500b5e832e621f1b96cbe0cf89eac42034330931",
     "tools/c1-approved-account-repair-seams.cjs": "0c8fce67afb71c8cbc8e3d4c2069c6b31e7d6e55",
     "tools/c1-broker-cash-review-response-regression.cjs": "22c19177729536cdc132cfb211bbd36604c919ca",
-    "tools/c1-refresh-response-regression.cjs": "6b6278fc572f228332617c472080c2c2f7f67b64",
+    "tools/c1-refresh-response-regression.cjs": "1ca321acb6482130d4957cc5aaa1f718a7b7589a",
     "tools/c1-temporary-qqq-receipt-seams.cjs": "2033f25bc60fe3aeb1512a18d3761df92693ccae"
   },
   "buyAuthorityAuthorization": "Owner identified a live-capital inconsistency on September 30: Portfolio Actions authorized a replacement buy that the verified Opportunities screen did not classify as Buy/Strong Buy. Fail closed by requiring the same current verified C1 opportunity classification before any Portfolio Actions replacement buy is displayed. No exit, ranking, sizing, cash, stop, fill, or execution rule is changed.",

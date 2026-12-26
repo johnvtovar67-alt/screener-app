@@ -62,3 +62,8 @@ Private account parity and live-market readiness remain owner/account-context qu
 ## Hosted validation correction checkpoint
 
 The exact candidate ba220e16675e4d86202c9fdc6da6123a9d11e115 passed all four hosted browser journeys, including the QQQ lost-response and receipt-preservation rehearsal. Its full regression run completed at 335/340. Five test-only failures exposed three compatibility defects. Two cash-review checks expected the old response-reader import text, two immutable inverse checks did not compose the newly added QQQ parser with their earlier source transformations, and one response regression redeclared a VM fixture variable. The follow-up corrects those test contracts and adds an exact byte-identity QQQ inverse. It does not change production account, trading or financial behavior. The candidate remains unmerged until the new exact-candidate gates and preview pass.
+
+
+## Final response-regression cleanup checkpoint
+
+The next exact-candidate run passed 339 of 340 regression checks and all four hosted browser journeys. The remaining c1-refresh-response regression contained a copied duplicate of older timeout, error-boundary and logging checks after the new QQQ receipt assertions, causing duplicate declarations. The duplicate copy was removed while preserving the original checks and every QQQ receipt-shape, ledger-match and mismatch test. Only test and checkpoint files changed in this correction.
