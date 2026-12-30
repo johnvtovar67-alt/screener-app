@@ -3,6 +3,22 @@ import {renderC1AccountOpportunitiesView,renderR6ReservePositions} from './C1Acc
 import {c1ScreenEvidenceKey,readC1ScreenEvidence,writeC1ScreenEvidence} from '../lib/c1ScreenEvidence';
 import {useEffect,useRef,useState} from 'react';
 import R6TemporaryQqqCard from './R6TemporaryQqqCard';
+
+// A closing snapshot or a partial market review can omit the opening result.
+// Keep this separate from the fill recorder. Missing evidence is not a decision.
+export function MissingQqqReview({loading,partial,accountUnavailable,openingError}){
+ const reason=loading?'Waiting for the current account and market checks.':
+  partial?'Only market data is available. QQQ needs a full account review.':
+  accountUnavailable?'The saved account review is unavailable.':
+  openingError?'The opening checks did not finish.':
+  'The account review did not include a QQQ result.';
+ return <section className="card" aria-label="Temporary QQQ rotation">
+  <h2>Temporary QQQ rotation</h2>
+  <p role="status"><strong>{loading?'Checking QQQ…':'QQQ check unavailable.'}</strong>{' '}{reason}
+   {!loading&&' Use Reload to check again.'}</p>
+ </section>;
+}
+
 export default function C1AccountOpportunities({decision,executionDecision=decision,openingPlan,openingError,manualRecommendations,purchaseDiagnostics,screenRows=[],positionRows=[],screenCurrent=false,portfolio=[],view="opportunities",temporaryQqqReview,onRecordTemporaryQqqFill,temporaryQqqBusy=false}){
  const [,expire]=useState(0);
  useEffect(()=>{
@@ -24,7 +40,7 @@ export default function C1AccountOpportunities({decision,executionDecision=decis
     executionDecision?.revision===decision.revision&&executionDecision?.sourceSessionDate===decision.sourceSessionDate)
   return renderR6ReservePositions(executionDecision,true);
  return projection||temporaryQqqReview?<>
-  {projection?renderC1AccountOpportunitiesView(projection):null}
   {view==='opportunities'&&temporaryQqqReview&&<R6TemporaryQqqCard review={temporaryQqqReview} onSave={onRecordTemporaryQqqFill} busy={temporaryQqqBusy}/>}
+  {projection?renderC1AccountOpportunitiesView(projection):null}
  </>:null;
 }
