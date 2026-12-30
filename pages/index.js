@@ -23,7 +23,7 @@ import {c1AccountDifferences} from '../lib/c1AccountDifferences';
 import {c1CoreHoldingsSignature,mergeC1AccountPortfolio,portfolioHoldings,initialC1StrategyCash,seedInitialC1StrategyCash} from "../lib/c1AccountPortfolio";
 import {C1_CORE_CASH_REVIEW_REASON} from "../lib/c1BrokerageCash";
 import C1BrokerageCash from '../components/C1BrokerageCash';
-import C1AccountOpportunities from "../components/C1AccountOpportunities";
+import C1AccountOpportunities,{MissingQqqReview} from "../components/C1AccountOpportunities";
 import C1AccountActivity,{C1DeferredAccountActivity} from "../components/C1AccountActivity";
 import C1ReconciliationDetails from "../components/C1ReconciliationDetails";
 import {c1AccountPositionDecision} from "../lib/c1AccountDecision";
@@ -1331,6 +1331,10 @@ export default function Home(){
     </section>}
     {["opportunities","portfolio"].includes(tab)&&accountView&&!accountMatches&&<p role="status">Account details need attention. <button onClick={()=>setTab("account-tools")}>Open Account settings</button></p>}
     {["opportunities","portfolio"].includes(tab)&&marketScope?.selectionScanStatus==="incomplete"&&<section className="card" role="status" aria-label="C1 universe scan status"><b>Opportunity scan incomplete</b><p>{marketScope.selectionScanReason} Verified {marketScope.c1UniverseScan?.completed??marketScope.c1UniverseScan?.scanned??0} of {marketScope.c1UniverseScan?.total??"the supported"} candidates. Refresh to continue the bounded scan.</p></section>}
+    {tab==="opportunities"&&!accountView?.r6TemporaryQqqReview&&
+      (policyName==="R6"||(!accountView&&(availableMarketReview||(syncKey&&!accountAbsent))))&&
+      <MissingQqqReview loading={reloading||loading||accountBusy} partial={Boolean(availableMarketReview)}
+        accountUnavailable={!accountView} openingError={Boolean(accountView?.openingError)}/>}
     {tab==="opportunities"&&cashNotice&&!reloading&&!loading&&!accountBusy&&<section className="card" aria-label="Brokerage cash review">
       <h2>{cashNotice.paused?'Purchases paused for cash review':'Cash needs review'}</h2>
       <p role="status">{cashNotice.message}</p>
