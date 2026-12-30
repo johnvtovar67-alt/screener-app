@@ -64,9 +64,11 @@ function checkVisibility({compile,React,renderToStaticMarkup}){
  const inverse=require('./c1-r6-temporary-qqq-inverse.cjs');
  const fixture=require('./fixtures/r6-temporary-qqq-source-inverse.json');
  for(const file of ['components/C1AccountOpportunities.js','pages/index.js']){
-  const src=read(file);
-  assert.equal(inverse.blob(inverse.restore(file,src)),fixture.files[file].beforeHash);
-  assert.equal(inverse.restore(file,src+' '),src+' ','Unknown edits remain visible');
+  for(const src of [read(file),fs.readFileSync(file)]){
+   assert.equal(inverse.blob(inverse.restore(file,src)),fixture.files[file].beforeHash);
+   const edited=Buffer.isBuffer(src)?Buffer.concat([src,Buffer.from([0xff])]):src+' ';
+   assert.strictEqual(inverse.restore(file,edited),edited,'Unknown edits remain visible');
+  }
  }
  console.log('PASS: missing, partial, loading, account gating, QQQ statuses, placement, manual forms and source pins');
 }
