@@ -50,6 +50,10 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --no-audit --no-fund
+      - name: Rehearse missed-buy second-chance owner path
+        env:
+          C1_NORMAL_BROWSER_MISSED_BUY: '1'
+        run: node tools/c1-normal-refresh-browser.cjs
       - name: Rehearse normal account and opening recovery
         if: matrix.journey == 'normal'
         run: node tools/c1-normal-refresh-browser.cjs
