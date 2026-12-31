@@ -166,8 +166,8 @@ async function main(){
     }
     const base=await missedBase();
     if(body?.operation==='review-missed-buy-second-chance'&&body.confirmation?.noFillConfirmed===true&&body.confirmation?.noPendingOrderConfirmed===true&&state.missedScenario==='fresh')state.missedReady=true;
-    const review=missedReview();
-    return json({...base,r6MissedBuySecondChance:review,...(state.missedSavedTicket?{savedTradeTicket:state.missedSavedTicket}:{})},200);
+    const review=missedReview(),savedExtra=state.missedSavedTicket?{savedTradeTicket:state.missedSavedTicket,intradaySession:{...(base.intradaySession||{}),tickets:[state.missedSavedTicket]}}:{};
+    return json({...base,r6MissedBuySecondChance:review,...savedExtra},200);
    }
    if(qqqMode&&url.pathname==='/api/c1-account'&&body?.operation==='record-temporary-qqq-fill'){
    const record={path:url.pathname,method:req.method,operation:body.operation,finished:false,startedAt:performance.now(),wallTime:Date.now()};
