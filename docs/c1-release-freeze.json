@@ -389,7 +389,7 @@
     "tools/r6-qqq-price-basis-regression.cjs": "8ddc7a3cca9c162b329156a0a5c2ce1119c6621e",
     "tools/r6-temporary-qqq-regression.cjs": "e4f1a2c502f6eccc140586d418f3cb463c8d5006",
     "tools/c1-opportunities-projection-extraction.cjs": "775359cb5cd109f61ace5ea1211fa383e86d224e",
-    "tools/c1-opportunities-extraction-regression.cjs": "c9d8f794b158aa50eb705b193c9db211ddab54a0",
+    "tools/c1-opportunities-extraction-regression.cjs": "4bd10a72d283a8ec9dd004fb50358b882613672e",
     "tools/c1-opportunities-contract-regression.cjs": "194de6bb89f9925e26adb06d3fcd525656162800",
     "tools/r6-swing-exit-overlay-regression.cjs": "e5c7e4592d5663f0818d300eb505ca199ada9969",
     "tools/r6-swing-exit-source-inverse.cjs": "969838df4ce3871da8a9d5e725737ce28382d65d",
@@ -420,7 +420,9 @@
     "tools/c1-opening-revision-inputs-seams.cjs": "c17f702ac1c1ed2edeffdc6b00ac59adad732052",
     "tools/c1-r6-q5-display-regression.cjs": "74aeb2b353719a3ec957fac8ad3f79913ef5c7fb",
     "tools/c1-r6-missed-buy-second-chance-inverse.cjs": "288fd2c9ea2a9b7386812cb5b5df0c5f5663cb0f",
-    "tools/fixtures/r6-missed-buy-second-chance-inverse.json": "2f62fcce2af4952c41239c60fbf096d247171706"
+    "tools/fixtures/r6-missed-buy-second-chance-inverse.json": "2f62fcce2af4952c41239c60fbf096d247171706",
+    "tools/c1-opening-refresh-privacy-regression.cjs": "6af8135f85df0dd158267940a839bd168849d4ff",
+    "tools/c1-r6-refresh-workload-regression.cjs": "b0930d16aeab5be3f2b2a02371d35cb0ac007308"
   },
   "buyAuthorityAuthorization": "Owner identified a live-capital inconsistency on September 30: Portfolio Actions authorized a replacement buy that the verified Opportunities screen did not classify as Buy/Strong Buy. Fail closed by requiring the same current verified C1 opportunity classification before any Portfolio Actions replacement buy is displayed. No exit, ranking, sizing, cash, stop, fill, or execution rule is changed.",
   "entryRecheckAuthorization": "Owner reported the September 30 post-NTRA-sale opening review failing with 'Entry recheck does not establish a failed price gate'. Preserve the 3% gate and server-generated evidence; validate the recorded reference against the accepted source close with bounded numeric identity rather than brittle exact floating-point equality. No gap threshold, rank, sizing, cash, stop, fill, or execution rule changes.",

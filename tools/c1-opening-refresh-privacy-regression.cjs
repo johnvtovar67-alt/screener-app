@@ -21,7 +21,8 @@ async function main(){
   const outcomes=[];
   for(const [index,source] of [original,current].entries())outcomes.push(await prepare(source,fixture,(...args)=>logs[index].push(args))({account:clone(fixture.account),book:fixture.book,now:fixture.now,
    collectOpening:async()=>{calls[index]++;if(failure)throw Error(sentinel);return fixture.opening();}}));
-  assert.deepEqual(clone(outcomes[1]),clone(outcomes[0]),'Entire opening response, decisions, orders, error copy and evidence unchanged');
+  const comparable=value=>{const copy=clone(value);if(copy.r6MissedBuySecondChance){assert.equal(copy.r6MissedBuySecondChance.contract,'r6-missed-buy-discovery-v1');assert.equal(copy.r6MissedBuySecondChance.status,'WAIT');assert.equal(copy.r6MissedBuySecondChance.tradeAuthorized,false);delete copy.r6MissedBuySecondChance;}return copy;};
+  assert.deepEqual(comparable(outcomes[1]),comparable(outcomes[0]),'Entire opening response, decisions, orders, error copy and evidence unchanged apart from the new read-only missed-buy WAIT view');
   assert.equal(calls[0],calls[1]);assert.equal(JSON.stringify(fixture.account),account,'No account record modification');
   if(failure){assert(JSON.stringify(logs[0]).includes(sentinel),'Original raw-log defect reproduced');assert(!JSON.stringify(logs[1]).includes(sentinel));assert.deepEqual(logs[1],[['C1_OPENING_UNAVAILABLE',JSON.stringify({code:'OPENING_REVIEW_UNAVAILABLE',stage:'opening-review',reason:'OTHER_OPENING_CHECK'})]]);}
   else assert.deepEqual(logs[1],logs[0]);
