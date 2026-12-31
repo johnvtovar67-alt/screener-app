@@ -41,7 +41,7 @@
     "lib/c1PortfolioStopEvidence.js": "e8f8561427f9794e498d994f5baaa319038804db",
     "components/C1AccountActivity.js": "c9f1d8fa7a98c237da2d84cec663390f2bd234f8",
     "components/C1AccountDifferences.js": "5d4337bca8b45f7e55cda4f94b8db7b5a4c68f64",
-    "components/C1AccountOpportunities.js": "dfe2c9399a1c5b50451dbe7d2c6fdc2e8b6c1672",
+    "components/C1AccountOpportunities.js": "6921eb995ac0f3f8be5b9b0dbaf2653da4c3a872",
     "components/C1PositionContextImport.js": "5de954a5ef55cd516bad152244d57651526af36a",
     "components/C1ReconciliationDetails.js": "e7d3dc78c77f574fa213198a26d43da45dbf9b94",
     "lib/brokerageReconciliation.js": "f007e02f1314a4130656a696b0a3d6cffc8041be",
@@ -133,7 +133,7 @@
     "lib/walkForwardBacktest.js": "9e294411566722e93632d88c9b5a127d29df1535",
     "lib/winnerLifecycle.js": "b588870fec4cd4ef60f4fbab626db3ccace96df2",
     "pages/_app.js": "d273fb362e7864ae76f242f51e5200ad49946fa1",
-    "pages/api/c1-account.js": "fa464de365648893297b33dea21ce9dcae8aa899",
+    "pages/api/c1-account.js": "34806cfa90512cc190c148265a7a983243f93eca",
     "lib/c1AccountOperationalStatus.js": "ed6020c8ebda0c272ed56e10dc4a15721d9040d8",
     "lib/c1ApiErrors.js": "d7a1ffa6ea356e8c10692757e0073b25e47a2e17",
     "pages/api/catalysts.js": "cd43dbf13e263e39c511b438413f7c6d55d6c768",
@@ -202,7 +202,7 @@
     "pages/api/research/v11-stress-test.js": "6c9d2257bd1753c9b069ef9b5f449850a1b6de33",
     "pages/api/top5.js": "7a57ef52a6134d643ea00ad0af0907e8339c41c1",
     "pages/api/version.js": "c937cd59437d1317786ed270c5874a92f401e586",
-    "pages/index.js": "0886712bee1a0e88ca9c4813a55658d24ecb9cc3",
+    "pages/index.js": "f4019b5052580ae9f76d1f44efad8e98c182a188",
     "styles/card-layout.css": "4ac831e11c630ac2927089e2b10dd767ce44f5ce",
     "lib/c1OrderDisplay.js": "652caf4da9ebb08ddf812e8d96a40f7c6850ffd5",
     "lib/c1EntryReview.js": "3fec3ffdd5eccb5b60f4edfe7fd27b73e161bf05",
@@ -216,7 +216,7 @@
     "lib/c1SessionRevisionReview.js": "e6ea25904c00af373c0d42d6242b7da0f78c208b",
     "lib/c1AccountLedger.js": "f4ddb724d1f9e069cb1e46e681c83776f9aadaeb",
     "lib/c1AccountProjection.js": "98eed11cc55ea7bc6b57dbbc1c7598cfea2eef4f",
-    "lib/c1AccountExecutionView.js": "6e4fac9b54d0eda0e6bbe008301776c9efd88317",
+    "lib/c1AccountExecutionView.js": "fc132bc4504f0e7831cf6a8d2a96c2720e1384a6",
     "components/C1BrokerageCash.js": "fa61d7d047a4d64741e661e72c1af5dc6bf4b403",
     "lib/c1BrokerageCash.js": "1452f1be83c4af76ea62f61c392602f1f21d0c27",
     "lib/c1ExecutionCashAuthority.js": "df8e65a9514899bae42fc7bc45287f78294e76fd",
@@ -404,7 +404,12 @@
     "tools/c1-qqq-entry-stage2-inverse.cjs": "4701904023cdfc50762fbb2d33a63167cb05ac7c",
     "tools/c1-qqq-stock-priority-inverse.cjs": "4ba3c1f253c787cbe10550f9de89db9ca70c07d6",
     "tools/fixtures/r6-qqq-stock-priority-inverse.json": "c9ae96577f0cd92c79a33c01e96aa236be994195",
-    "tools/r6-qqq-stock-priority-regression.cjs": "019eaf9c3781e0f319ae4d85eabd440a51fdf0be"
+    "tools/r6-qqq-stock-priority-regression.cjs": "019eaf9c3781e0f319ae4d85eabd440a51fdf0be",
+    "components/R6MissedBuySecondChanceCard.js": "124907d78b9d198f1e7dbf2c88041ee7be1ab39a",
+    "lib/r6MissedBuyEvidence.js": "61cd5da4927719f308710a15aa1669a39e716d52",
+    "lib/r6MissedBuySecondChance.js": "64d15cdfe109f732ead77f3383bc9a62d2a446bd",
+    "lib/r6MissedBuySecondChanceRecord.js": "0adadc51cf1f648244ba139dc10db1b832231395",
+    "tools/r6-missed-buy-second-chance-regression.cjs": "a736879b7fcfb867d68e96edd060e508ba9d64d3"
   },
   "buyAuthorityAuthorization": "Owner identified a live-capital inconsistency on September 30: Portfolio Actions authorized a replacement buy that the verified Opportunities screen did not classify as Buy/Strong Buy. Fail closed by requiring the same current verified C1 opportunity classification before any Portfolio Actions replacement buy is displayed. No exit, ranking, sizing, cash, stop, fill, or execution rule is changed.",
   "entryRecheckAuthorization": "Owner reported the September 30 post-NTRA-sale opening review failing with 'Entry recheck does not establish a failed price gate'. Preserve the 3% gate and server-generated evidence; validate the recorded reference against the accepted source close with bounded numeric identity rather than brittle exact floating-point equality. No gap threshold, rank, sizing, cash, stop, fill, or execution rule changes.",
@@ -598,5 +603,6 @@
   "r6QqqStageTwoEnableAuthorization20261225": "Owner-authorized Stage 2 follow-up after exact Stage 1 production verification. Enable the already tested temporary-QQQ entry path only after Stage 1's separate ledger, display, protective controls and manual exit receipt path are confirmed in production. The change does not place orders or alter account records. Preserve manual fill entry, current cash and risk checks, stock-review schedule, stops, cooldowns, allocation-loss controls, and all investment rules. Retain successful synthetic browser screenshots and traces as CI artifacts. Rollback must return to Stage 1, which remains able to protect, display and record exits from any temporary QQQ lot.",
   "r6QqqReviewVisibilityAuthorization20261230": "The owner requested a visible temporary QQQ review near the top of R6 Opportunities after the page ended at Watch. Show the returned result first or explain a missing review with no fill controls. Preserve stock and QQQ eligibility, sizing, exits, recording and manual execution. Pin the two presentation files, the exact test-only reversal and the visibility regression. Historical fixtures, release checks and build hooks remain unchanged.",
   "r6QqqVerifiedPriceBasisAuthorization20261231": "Owner approved the reproduced QQQ price-verification mismatch repair. Reuse the existing complete stock opening price-basis proof only for verified non-QQQ revisions on the same source session; QQQ's own basis revision remains blocked. Preserve every existing quote, membership, cash, stock-priority, sizing, risk, calendar, recording and manual execution gate. Add focused synthetic coverage and specific waiting reasons. No other application or workflow changes. See docs/operations/r6-qqq-price-basis-20261231.md.",
-  "r6QqqStockPriorityAuthorization20261231": "Owner approves separate temporary QQQ standing-stop priority correction after the live price-basis repair. Only verified inactive standing conditional stops cease blocking QQQ; actual/unknown/triggered sales, buys and all existing protections remain. See docs/operations/r6-qqq-stock-priority-20261231.md."
+  "r6QqqStockPriorityAuthorization20261231": "Owner approves separate temporary QQQ standing-stop priority correction after the live price-basis repair. Only verified inactive standing conditional stops cease blocking QQQ; actual/unknown/triggered sales, buys and all existing protections remain. See docs/operations/r6-qqq-stock-priority-20261231.md.",
+  "r6MissedBuySecondChanceAuthorization20261231": "Owner approved the missed-buy second-chance feature for a separate draft release. Read-only discovery may surface only the same retained original weekly stock after server reconciliation; a later manual-only intent requires complete server-derived intervening rank/SPY/protection, current quote/event/index, account ownership/revision, cash/allocation/QQQ/Core safeguards, the original price ceiling and an explicit owner confirmation of zero full/partial fills and no pending broker order. The recorded fill path is a distinct later-date identity bound to the retained proof and current revision; it never submits orders, changes weekly ranking/cadence, adds QQQ/Core/Q5 behavior, or treats shadow/caller flags as authority. Preserve exact original F/D proof and all prior source inverses. See docs/operations/r6-missed-buy-second-chance-20261231.md."
 }

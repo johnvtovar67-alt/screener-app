@@ -24,3 +24,12 @@ No claim is made that a particular real missed REGN recommendation would qualify
 The current draft now includes `lib/r6MissedBuySecondChance.js`, a server-side contract for the later-date manual-only intent. It requires a current authenticated revision, the retained-offer identity, fresh native opening evidence, complete intervening daily rank/return/protection evidence, current event and index checks, existing cash/allocation/QQQ/Core safeguards, the original price ceiling, and an explicit owner confirmation bound to the exact candidate and revision. It emits no BUY authority and never submits an order.
 
 The synthetic regression covers owner confirmation, wrong candidate/revision, partial or pending fills, stale quote, price ceiling, rank/protection failure, and cash shortage. The module is not yet wired into the owner-facing Opportunities review or the actual later-date recording path; those remain release gates.
+
+
+## Checkpoint 3 — owner-bound manual path
+
+The draft now wires the retained discovery into the authenticated server opening review and Opportunities card. A single retained candidate is still shown as a waiting state until the server has complete intervening daily evidence, top-six membership/rank, both sell-rule checks, current quote/event/index validation, cash/allocation/QQQ/Core safeguards and the original price ceiling. No caller-supplied booleans authorize it.
+
+The owner confirmation is server-checked against the exact retained candidate identity, current account revision and current review window. It confirms no full or partial fill and no outstanding broker order, and expires after the bounded confirmation interval. A successful check creates a distinct later-date manual-only intent; it never submits an order or displays a checked weekly Buy.
+
+The separate recorded-fill operation rebuilds the current server review, requires the exact intent and original price ceiling, binds the actual fill to a new later-date recording identity, and reuses the existing immutable intraday accounting path. Lost responses are resolved by one read of the same saved account and never by replaying the financial POST. Duplicate, mismatched, stale, partial, above-ceiling and account-revision changes fail closed. Synthetic regression coverage now includes the recording plan and actual intent-bound fill validators. Hosted browser coverage for the owner confirmation, later-date recorded fill, duplicate/lost-response, expiration, account mismatch and no-Core/QQQ-impact cases remains a release gate.
