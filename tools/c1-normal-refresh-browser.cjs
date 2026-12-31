@@ -391,7 +391,7 @@ async function main(){
     assert.equal(requests.filter(row=>row.method==='GET').length>=1,true,'Lost response is resolved through a read-only recovery');
     for(const scenario of ['pending','partial','expired','account-mismatch','fresh']){
      await control(null,{missedScenario:scenario});
-     const result=await js(`fetch('/api/c1-account',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({operation:'review-missed-buy-second-chance',confirmation:{noFillConfirmed:true,noPendingOrderConfirmed:true}})}).then(async r=>({status:r.status,body:await r.json()}))`);
+     const result=await js(`fetch('/api/c1-account',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({operation:'review-missed-buy-second-chance',...(scenario==='fresh'?{}:{confirmation:{noFillConfirmed:true,noPendingOrderConfirmed:true}})})}).then(async r=>({status:r.status,body:await r.json()}))`);
      if(scenario==='pending'||scenario==='account-mismatch')assert.equal(result.body.r6MissedBuySecondChance.status,'WAIT',scenario);
      if(scenario==='partial'||scenario==='expired')assert.equal(result.body.r6MissedBuySecondChance.status,'NONE',scenario);
      if(scenario==='fresh')assert.equal(result.body.r6MissedBuySecondChance.status,'NEEDS_OWNER_CONFIRMATION',scenario);
