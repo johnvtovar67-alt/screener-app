@@ -1,0 +1,15 @@
+{
+  "file": "lib/c1AccountExecutionView.js",
+  "beforeHash": "c5290f1b50e99bcbfbe850e5d10022821cce65a2",
+  "afterHash": "6e4fac9b54d0eda0e6bbe008301776c9efd88317",
+  "chunks": [
+    {
+      "before": "",
+      "after": "// A standing stop is not an instruction to sell now. Before disregarding\n// that conditional row for QQQ priority, require the same verified current\n// quote used by the stock-stop review and a qualified same-session native\n// opening/day-low above the exact stop. Missing, touched, unknown or active\n// risk continues to block new temporary QQQ. Never remove a stock order.\nexport function r6TemporaryQqqStockPriority({manualRecommendations,decision,openingPlan,opening,now=new Date()}={}){\n const orders=manualRecommendations?.orders,stockReviewReady=manualRecommendations?.status==='ready'&&openingPlan?.providerVerified===true&&Array.isArray(orders);\n const activeExit=Boolean(decision?.activeExitSymbols?.length||openingPlan?.activeExitSymbols?.length||openingPlan?.verifiedStopExits?.length);\n function unresolvedSale(order){\n  if(order.side!=='sell')return false;\n  if(order.condition!=='stop-triggered'||!positiveStop(order.estimatedPrice)||!stockReviewReady)return true;\n  const quote=readC1VerifiedIntradayQuote({opening,symbol:order.symbol,sourceSessionDate:decision?.sourceSessionDate,\n   current:decision?.current===true,now,priceBasisVerified:verifiedC1OpeningPriceBasis(openingPlan.sourceReceipt)});\n  const prices=(opening?.prices||[]).filter(row=>row.symbol===order.symbol),native=(opening?.nativeQuotes||[]).filter(row=>row.symbol===order.symbol);\n  const q=native.length===1?native[0]:null,stamp=Date.parse(q?.sourceObservedAt);\n  return !(quote&&prices.length===1&&q?.nativeQualified===true&&q.nativeUnitsQualified===true&&q.tradeObserved===true&&\n   q.date===opening.date&&q.asOf===opening.date&&Number.isFinite(stamp)&&stamp<=now.getTime()&&now.getTime()-stamp<=120000&&\n   q.close===quote.price&&q.open===prices[0].open&&positiveStop(q.low)&&q.low<=Math.min(q.open,q.close)&&\n   q.open>order.estimatedPrice&&q.low>order.estimatedPrice&&quote.price>order.estimatedPrice);\n }\n const stockSalesOutstanding=activeExit||Boolean(orders?.some(unresolvedSale));\n return {stockSalesOutstanding,stockActionsOutstanding:stockSalesOutstanding||Boolean(orders?.some(order=>order.side==='buy'&&order.shares>0)),stockReviewReady};\n}\n"
+    },
+    {
+      "before": "   now,stockSalesOutstanding:(manualRecommendations.orders||[]).some(order=>order.side==='sell')||Boolean(executionDecision.activeExitSymbols?.length),\n   stockActionsOutstanding:(manualRecommendations.orders||[]).some(order=>['buy','sell'].includes(order.side)&&order.shares>0)||Boolean(executionDecision.activeExitSymbols?.length),\n   stockReviewReady:manualRecommendations.status==='ready'&&openingPlan?.providerVerified===true,\n",
+      "after": "   now,...r6TemporaryQqqStockPriority({manualRecommendations,decision:executionDecision,openingPlan,opening:verifiedIntradayOpening,now}),\n"
+    }
+  ]
+}
