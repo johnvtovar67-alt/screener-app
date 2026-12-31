@@ -9,7 +9,11 @@ const compareSource=baseline.restore('lib/c1OpeningPlanComparison.js',fs.readFil
 const comparisonBox={Date,console};vm.createContext(comparisonBox);vm.runInContext(compareSource.replace(/export function /g,'function ')+
  ';globalThis.exports={compareC1OpeningPlans,verifiedC1OpeningPlanComparison};',comparisonBox);
 const baselineComparison=comparisonBox.exports;
-const loader=createResearchModuleLoader(process.cwd(),{'lib/c1OpeningPlanComparison.js':baselineComparison}),file=path.resolve('lib/c1OpeningPriceReview.js'),
+// The unrelated current QQQ module shares the modern opening-price verifier.
+// Load its real production dependency graph before applying historical opening
+// comparison overrides; otherwise the old comparator lacks modern QQQ exports.
+const currentQqq=createResearchModuleLoader(process.cwd()).load('lib/r6TemporaryQqq.js');
+const loader=createResearchModuleLoader(process.cwd(),{'lib/c1OpeningPlanComparison.js':baselineComparison,'lib/r6TemporaryQqq.js':currentQqq}),file=path.resolve('lib/c1OpeningPriceReview.js'),
  source=baseline.restore('lib/c1OpeningPriceReview.js',fs.readFileSync(file,'utf8'));
 function load(text){
  const deps={};text=text.replace(/import\s*{([^}]+)}\s*from\s*['"]([^'"]+)['"];?/g,(_,names,request)=>{
@@ -58,8 +62,10 @@ async function main(){
  // Both exact historical branches retain their own receipt validator after
  // that shared browser helper's behavior-preserving module extraction.
  const oldExecution=createResearchModuleLoader(process.cwd(),{'lib/c1OpeningPriceReview.js':previous,'lib/c1OpeningPlanComparison.js':baselineComparison,
+  'lib/r6TemporaryQqq.js':currentQqq,
   'lib/c1OpeningPriceBasis.js':{verifiedC1OpeningPriceBasis:previous.verifiedC1OpeningPriceBasis}}).load('lib/c1AccountExecutionView.js');
  const newExecution=createResearchModuleLoader(process.cwd(),{'lib/c1OpeningPriceReview.js':current,'lib/c1OpeningPlanComparison.js':baselineComparison,
+  'lib/r6TemporaryQqq.js':currentQqq,
   'lib/c1OpeningPriceBasis.js':{verifiedC1OpeningPriceBasis:current.verifiedC1OpeningPriceBasis}}).load('lib/c1AccountExecutionView.js');
  const originalBytes=JSON.stringify({account:f.account,book:f.book});
  const opening=(symbol,close)=>{const value=f.opening();if(!symbol)return value;const bar=f.sessions[220].prices.find(row=>row.symbol===symbol);
