@@ -405,7 +405,9 @@
     "lib/r6MissedBuyEvidence.js": "2fbe9aa7140a2b527a401fd4dbf8787aa8bbcd0c",
     "lib/r6MissedBuyShadow.js": "28ada0660ca6dee926206c7d9fd47fb60f160448",
     "tools/r6-missed-buy-shadow-regression.cjs": "e0311ac016fee94ad15411a623c75985baed0e67",
-    "tools/r6-missed-buy-evidence-regression.cjs": "155082f7b2efaf48e8754add540b3bed27bfb3c7"
+    "tools/r6-missed-buy-evidence-regression.cjs": "155082f7b2efaf48e8754add540b3bed27bfb3c7",
+    "lib/r6MissedBuySecondChance.js": "0e8f03a99fdec4f9fdb81c1384e7d033ce2adc2a",
+    "tools/r6-missed-buy-second-chance-regression.cjs": "602c8bd8a2560b48ab7311c7c22eebf82eab1ed2"
   },
   "buyAuthorityAuthorization": "Owner identified a live-capital inconsistency on September 30: Portfolio Actions authorized a replacement buy that the verified Opportunities screen did not classify as Buy/Strong Buy. Fail closed by requiring the same current verified C1 opportunity classification before any Portfolio Actions replacement buy is displayed. No exit, ranking, sizing, cash, stop, fill, or execution rule is changed.",
   "entryRecheckAuthorization": "Owner reported the September 30 post-NTRA-sale opening review failing with 'Entry recheck does not establish a failed price gate'. Preserve the 3% gate and server-generated evidence; validate the recorded reference against the accepted source close with bounded numeric identity rather than brittle exact floating-point equality. No gap threshold, rank, sizing, cash, stop, fill, or execution rule changes.",

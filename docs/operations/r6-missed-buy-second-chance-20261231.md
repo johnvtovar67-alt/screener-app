@@ -1,6 +1,6 @@
 # R6 missed weekly purchase: implementation checkpoint, December 31, 2026
 
-Owner approved a fresh, manually checked Buy of the original missed ordinary stock after explicit no-fill/no-pending-order confirmation and fresh checks. No automatic trades. This draft is only the first implementation checkpoint, not a complete release. No runtime account, purchase, fill, provider, UI, or QQQ behavior has changed. Do not merge as a completed feature.
+Owner approved a fresh, manually checked Buy of the original missed ordinary stock after explicit no-fill/no-pending-order confirmation and fresh checks. No automatic trades. This draft remains an implementation checkpoint, not a complete release. No runtime account, purchase, fill, provider, UI, or QQQ behavior has changed. Do not merge as a completed feature.
 
 ## Verified foundation
 
@@ -17,3 +17,10 @@ Owner approved a fresh, manually checked Buy of the original missed ordinary sto
 5. Expose plain-English state and owner confirmation in Opportunities (mobile and desktop); no checked BUY before 1–4. No automatic orders. Keep normal weekly and protective sale behavior identical. Run all exact-head production-path, static, freeze, audit, full regressions, build and four hosted browser rehearsals, including distinct later-date fill and receipt recovery cases. Independently verify exact preview and main CI, production alias and loaded client/version. Record separate actual merge SHA. Do not use private probes, credentials, broker, cron/research/top5 routes or real financial writes for test/verification.
 
 No claim is made that a particular real missed REGN recommendation would qualify. The historical portfolio comparison was suggestive, not proof of an improved future return.
+
+
+## Checkpoint 2 — server-bound intent contract
+
+The current draft now includes `lib/r6MissedBuySecondChance.js`, a server-side contract for the later-date manual-only intent. It requires a current authenticated revision, the retained-offer identity, fresh native opening evidence, complete intervening daily rank/return/protection evidence, current event and index checks, existing cash/allocation/QQQ/Core safeguards, the original price ceiling, and an explicit owner confirmation bound to the exact candidate and revision. It emits no BUY authority and never submits an order.
+
+The synthetic regression covers owner confirmation, wrong candidate/revision, partial or pending fills, stale quote, price ceiling, rank/protection failure, and cash shortage. The module is not yet wired into the owner-facing Opportunities review or the actual later-date recording path; those remain release gates.
