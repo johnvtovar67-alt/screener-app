@@ -19,6 +19,7 @@ function restoreReview(source){
  return source;
 }
 function restoreExecutionView(source){
+ source=require('./c1-r6-missed-buy-second-chance-inverse.cjs').restore('lib/c1AccountExecutionView.js',source);
  source=require('./c1-stock-momentum-exit-seams.cjs').restore('lib/c1AccountExecutionView.js',source);
  source=replaceOnce(source,
   'openingPlan=reviewC1OpeningPriceRevisions({account,sessions,historySessions,opening,plan:openingPlan,now,accountPolicy:continuation.accountPolicy,brokerageCashAvailable:continuation.brokerageCashAvailable});',

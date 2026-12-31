@@ -19,6 +19,7 @@ function checkVisibility({compile,React,renderToStaticMarkup}){
   }`;
  const imports={
   react:React,
+  './R6MissedBuySecondChanceCard':function R6MissedBuySecondChanceCardTestStub(){return null},
   '../lib/c1ScreenEvidence':{c1ScreenEvidenceKey:()=>null},
   '../lib/c1OpportunitiesContract':{joinC1Opportunities:()=>({evidence:{verified:false},projection:{}})},
   './C1AccountOpportunitiesView':{renderC1AccountOpportunitiesView:()=>React.createElement('section',null,'Stock section')}
