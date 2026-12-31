@@ -375,7 +375,7 @@ async function main(){
   if(!r6)await wait('/Buy \\d+ shares/.test(document.body.innerText)','initial checked quantity');
   await wait('document.querySelector("header button")?.textContent==="Reload"','initial reload settled');
   if(missedMode){
-    const card='document.querySelector("[aria-label=\"R6 missed-buy second chance\"]")';
+    const card='document.querySelector("[aria-label=\\\"R6 missed-buy second chance\\\"]")';
     await wait(`${card}?.innerText.includes("Owner confirmation required")`,'missed-buy owner confirmation card');
     const accountBefore=JSON.stringify(api.fixture.account),portfolioBefore=JSON.stringify(api.fixture.portfolio),qqqBefore=JSON.stringify(api.fixture.account.r6TemporaryQqq||null);
     assert(!/Buy \d+ shares/.test(await js('document.body.innerText')),'Missed-buy review never becomes a checked Buy tile');
