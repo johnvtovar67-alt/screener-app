@@ -15,6 +15,8 @@ function checkVisibility({compile,React,renderToStaticMarkup}){
     accountResponseVerified=true,accountMatches=true,stopOwnershipCurrent=true,loading=false,reloading=false,accountBusy=false}){
    const portfolio=[],stopPositionRows=[],stocks=[],feedHealth={status:'healthy'},manualRecommendations=null;
    const saveR6TemporaryQqqFill=()=>{throw Error('No fill allowed in this test');};
+   const confirmR6MissedBuySecondChance=()=>{};
+   const saveR6MissedBuySecondChance=()=>{};
    return <>${page.slice(start,end)}${accountLine}</>;
   }`;
  const imports={

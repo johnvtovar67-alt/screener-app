@@ -385,7 +385,7 @@
     "lib/r6SwingExitOverlay.js": "d8c5aa61c18cfac1207228aa06288fa7b00afa9b",
     "lib/r6TemporaryQqq.js": "5f820dcbe6d99d9e27ca0800a9bc7b252f3106d4",
     "components/R6TemporaryQqqCard.js": "3602141c4db38c08028ffee871267895f85edc2f",
-    "tools/r6-qqq-visibility-regression.cjs": "e99bc181c03c15126bee6ded2ed1a36df1d47042",
+    "tools/r6-qqq-visibility-regression.cjs": "8967188a5c97efddf66c2e9a48aa8fd64173cc67",
     "tools/r6-qqq-price-basis-regression.cjs": "8ddc7a3cca9c162b329156a0a5c2ce1119c6621e",
     "tools/r6-temporary-qqq-regression.cjs": "e4f1a2c502f6eccc140586d418f3cb463c8d5006",
     "tools/c1-opportunities-projection-extraction.cjs": "775359cb5cd109f61ace5ea1211fa383e86d224e",
@@ -419,7 +419,7 @@
     "tools/c1-opening-quote-repair-seams.cjs": "d9f8217386c12f837b572bbb0112caa64bab69b4",
     "tools/c1-opening-revision-inputs-seams.cjs": "c17f702ac1c1ed2edeffdc6b00ac59adad732052",
     "tools/c1-r6-q5-display-regression.cjs": "74aeb2b353719a3ec957fac8ad3f79913ef5c7fb",
-    "tools/c1-r6-missed-buy-second-chance-inverse.cjs": "aaddc5fc7fcd4701f18a19defeb263510237537f",
+    "tools/c1-r6-missed-buy-second-chance-inverse.cjs": "288fd2c9ea2a9b7386812cb5b5df0c5f5663cb0f",
     "tools/fixtures/r6-missed-buy-second-chance-inverse.json": "2f62fcce2af4952c41239c60fbf096d247171706"
   },
   "buyAuthorityAuthorization": "Owner identified a live-capital inconsistency on September 30: Portfolio Actions authorized a replacement buy that the verified Opportunities screen did not classify as Buy/Strong Buy. Fail closed by requiring the same current verified C1 opportunity classification before any Portfolio Actions replacement buy is displayed. No exit, ranking, sizing, cash, stop, fill, or execution rule is changed.",

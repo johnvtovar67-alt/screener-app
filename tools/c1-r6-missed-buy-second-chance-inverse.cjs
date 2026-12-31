@@ -2,7 +2,7 @@
 // Runtime application code never imports this helper; unknown edits retain identity.
 const assert=require('node:assert/strict'),{createHash}=require('node:crypto');
 const fixture=require('./fixtures/r6-missed-buy-second-chance-inverse.json');
-const blob=source=>createHash('sha1').update('blob '+Buffer.byteLength(source)+'\\0').update(source).digest('hex');
+const blob=source=>createHash('sha1').update('blob '+Buffer.byteLength(source)+'\0').update(source).digest('hex');
 function restore(file,source){
  const row=fixture.files[file];
  if(!row||blob(source)!==row.afterHash)return source;
