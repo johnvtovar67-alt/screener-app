@@ -44,3 +44,24 @@ authority and duplicate fill recovery. The existing QQQ regression and all
 mandatory hosted static, production-path, full regression, build, audit and
 four browser jobs remain required before release. Re-pin only the revised
 application file and the new test; all historical oracles remain intact.
+
+## Historical opening-diagnostic harness compatibility
+
+The first hosted run (52988055607) passed the new QQQ regression and all four
+browser journeys but the older opening-diagnostic regression failed at import
+because its deliberately restored historical plan comparator does not export
+the modern policy-comparison verifier now imported transitively by QQQ.
+The owner approved a narrow test-harness correction. Load the real current
+QQQ module and its unmodified production dependency graph once, outside the
+historical comparison overrides, and use that same module in both historical
+execution branches. Their original receipt validators, exact historical source
+restorations, fixtures, and every existing assertion remain unchanged. No
+production code, financial rules, release freeze pins, or workflow changes
+were needed for the compatibility correction.
+
+Local verification on the exact candidate source: the original failing
+opening-diagnostic regression now passes; both the new price-basis and the
+existing temporary QQQ regressions pass using Node's native module loading
+with extension resolution (the local environment lacks tsx); the release freeze
+and canonical integrity checks pass. Hosted CI must rerun the complete normal
+suite with the repository's pinned dependencies before release.
