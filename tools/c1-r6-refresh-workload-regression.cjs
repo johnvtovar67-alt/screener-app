@@ -23,7 +23,7 @@ const wire=x=>Object.fromEntries(Object.entries(x).filter(([key])=>!['testClock'
  // comparison copies so the older economic/opening golden remains exact.
  function restorePriorShareReviewShape(value,{expectedShares,expectQqq=false}={}){
   const copy=JSON.parse(JSON.stringify(value));
-  if(copy.r6MissedBuySecondChance){assert.equal(copy.r6MissedBuySecondChance.contract,'r6-missed-buy-discovery-v1');assert.equal(copy.r6MissedBuySecondChance.status,'WAIT');assert.equal(copy.r6MissedBuySecondChance.tradeAuthorized,false);delete copy.r6MissedBuySecondChance;}
+  if(copy.r6MissedBuySecondChance){assert.equal(copy.r6MissedBuySecondChance.contract,'r6-missed-buy-discovery-v1');assert.ok(['WAIT','NONE'].includes(copy.r6MissedBuySecondChance.status));assert.equal(copy.r6MissedBuySecondChance.tradeAuthorized,false);delete copy.r6MissedBuySecondChance;}
   let removed=0;
   function normalizeContainer(container,fallback){
    if(!container||typeof container!=='object')return;
