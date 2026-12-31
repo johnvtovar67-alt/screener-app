@@ -40,7 +40,7 @@ export default function C1AccountOpportunities({decision,executionDecision=decis
     decision?.current===true&&!decision.accountMismatch&&
     executionDecision?.revision===decision.revision&&executionDecision?.sourceSessionDate===decision.sourceSessionDate)
   return renderR6ReservePositions(executionDecision,true);
- return projection||temporaryQqqReview?<>
+ return projection||temporaryQqqReview||missedBuySecondChance?<>
   {view==='opportunities'&&temporaryQqqReview&&<R6TemporaryQqqCard review={temporaryQqqReview} onSave={onRecordTemporaryQqqFill} busy={temporaryQqqBusy}/>}
   {view==='opportunities'&&missedBuySecondChance&&<R6MissedBuySecondChanceCard review={missedBuySecondChance} onConfirm={onConfirmMissedBuySecondChance} onSave={onRecordMissedBuySecondChance} busy={missedBuyBusy}/>}
   {projection?renderC1AccountOpportunitiesView(projection):null}

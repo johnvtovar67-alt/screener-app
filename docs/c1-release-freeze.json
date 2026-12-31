@@ -41,7 +41,7 @@
     "lib/c1PortfolioStopEvidence.js": "e8f8561427f9794e498d994f5baaa319038804db",
     "components/C1AccountActivity.js": "c9f1d8fa7a98c237da2d84cec663390f2bd234f8",
     "components/C1AccountDifferences.js": "5d4337bca8b45f7e55cda4f94b8db7b5a4c68f64",
-    "components/C1AccountOpportunities.js": "39ced42ca6a36f134b07a4a30830d873276fba37",
+    "components/C1AccountOpportunities.js": "df155a8fff6bd82d3f3c425939ef99bc2be8ee27",
     "components/C1PositionContextImport.js": "5de954a5ef55cd516bad152244d57651526af36a",
     "components/C1ReconciliationDetails.js": "e7d3dc78c77f574fa213198a26d43da45dbf9b94",
     "lib/brokerageReconciliation.js": "f007e02f1314a4130656a696b0a3d6cffc8041be",
