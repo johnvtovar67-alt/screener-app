@@ -409,6 +409,7 @@
     "lib/r6MissedBuyEvidence.js": "61cd5da4927719f308710a15aa1669a39e716d52",
     "lib/r6MissedBuySecondChance.js": "64d15cdfe109f732ead77f3383bc9a62d2a446bd",
     "lib/r6MissedBuySecondChanceRecord.js": "0adadc51cf1f648244ba139dc10db1b832231395",
+    "lib/r6MissedBuyShadow.js": "28ada0660ca6dee926206c7d9fd47fb60f160448",
     "tools/r6-missed-buy-second-chance-regression.cjs": "a736879b7fcfb867d68e96edd060e508ba9d64d3"
   },
   "buyAuthorityAuthorization": "Owner identified a live-capital inconsistency on September 30: Portfolio Actions authorized a replacement buy that the verified Opportunities screen did not classify as Buy/Strong Buy. Fail closed by requiring the same current verified C1 opportunity classification before any Portfolio Actions replacement buy is displayed. No exit, ranking, sizing, cash, stop, fill, or execution rule is changed.",
