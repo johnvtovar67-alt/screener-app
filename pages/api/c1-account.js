@@ -23,6 +23,7 @@ import {collectC1AccountOpening} from '../../lib/c1AccountOpeningProvider';
 import {prepareC1AccountExecution,readC1CompletedTradeSession} from '../../lib/c1AccountExecutionView';
 import {deriveC1CompletedAccount,deriveC1AccountAnalysis,importC1PositionContext,correctC1AccountOpenedAt,reconcileC1BrokerCash,updateC1BrokerageCash,adoptC1Account,evaluateC1Account,appendC1AccountSession} from '../../lib/c1AccountService';
 import {recordC1IntradayActivity,correctC1IntradayTradeTime,correctC1IntradayTradeDetails} from '../../lib/c1IntradayActivity';
+import {buildR6MissedBuySecondChanceRecordingPlan,validateR6MissedBuySecondChanceFill} from '../../lib/r6MissedBuySecondChanceRecord';
 import {reviewC1SaleAttribution,correctC1SaleAttribution} from '../../lib/c1SaleAttributionRecovery';
 import {applyC1SaleAttributionHold,assertC1SaleAttributionHold} from '../../lib/c1SaleAttributionHold';
 import {applyC1ApprovedAccountRepair} from '../../lib/c1ApprovedAccountRepair';
@@ -267,7 +268,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     const weekly=value?.weeklyPolicy||value?.decision?.weeklyPolicy,weeklyEngine=weekly?.contract==='c1-r6-feasible-weekly-retain-six-v1'?weekly.contract:null;
     const weeklyStatus=weeklyEngine&&['ACTIVE','PENDING_SOURCE','SOURCE_EVIDENCE_UNAVAILABLE','SOURCE_OR_LEDGER_CHANGED','PAUSED_UNKNOWN','OFF_CYCLE','PENDING_OPENING'].includes(weekly.status)?weekly.status:null;
     const fDate=weekly?.lastCompletedMembership?.sourceDate;
-    console.info('C1_ACCOUNT_WORKLOAD',JSON.stringify({requestId,commit:/^[a-f0-9]{7,40}$/.test(commit)?commit:'local',operation:["adopt","confirm-broker-cash-history","confirm-mrna-adoption","correct-sale-attribution","prepare-execution","record-intraday","record-temporary-qqq-fill","refresh-account-inputs","refresh-analysis","retain-issued-entries","review-broker-cash-history","review-mrna-adoption","update-brokerage-cash"].includes(operation)?operation:'UNKNOWN',
+    console.info('C1_ACCOUNT_WORKLOAD',JSON.stringify({requestId,commit:/^[a-f0-9]{7,40}$/.test(commit)?commit:'local',operation:["adopt","confirm-broker-cash-history","confirm-mrna-adoption","correct-sale-attribution","prepare-execution","review-missed-buy-second-chance","record-missed-buy-second-chance","record-intraday","record-temporary-qqq-fill","refresh-account-inputs","refresh-analysis","retain-issued-entries","review-broker-cash-history","review-mrna-adoption","update-brokerage-cash"].includes(operation)?operation:'UNKNOWN',
      sourceSessionDate,weeklyEngine,weeklyStatus,weeklyFSourceDate:weeklyEngine&&/^\d{4}-\d{2}-\d{2}$/.test(fDate||'')?fDate:null,totalMs:Math.round(Date.now()-began),phaseMs:Object.fromEntries(Object.entries(phaseTimes).map(([key,n])=>[key,Math.round(n)])),
      openingProviderMs:Math.round(openingProviderMs),responseBytes:Buffer.byteLength(JSON.stringify(value)),...(memo?{pureEntryChecks:{...memo}}:{}),...(entryMemo?.rankCounts?{pureRankChecks:{...entryMemo.rankCounts},sourceRankChecks:{...entryMemo.sourceRankCounts}}:{}),...(context?{weeklySource:c1WeeklySourceReadiness(context.book,weekly?.sourceDate,context.firstAdmission?.basis==='OWNER_APPROVED_FIRST_SOURCE'?context.firstSelectionSource:undefined)}:{})}));
    }catch{}
@@ -431,6 +432,30 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     const receipt=account.saleAttributionCorrections?.find(row=>row.proposalId===body.proposalId);
     return res.status(200).json({...view,saleAttributionReceipt:receipt?{proposalId:receipt.proposalId,date:receipt.date}:null});
    }
+   if(operation==='record-missed-buy-second-chance'){
+    if(req.method!=='POST')return res.status(405).json({error:'A confirmed actual later-date missed-buy fill is required.'});
+    phase('current-portfolio');
+    account=await withCoreCashFreshness({account,key,readPortfolio});
+    phase('opening-review');
+    const prepared=await prepareC1AccountExecution({account,book,now,collectOpening,missedBuyConfirmation:body.confirmation});
+    const review=prepared.r6MissedBuySecondChance;
+    if(review?.status!=='READY_FOR_MANUAL_RECHECK'||!review.intent)throw new Error(review?.reason||'A current manual-only missed-buy review is required.');
+    if(body.intent?.id!==review.intent.id)throw new Error('The missed-buy intent changed. Refresh and confirm the current retained offer again.');
+    const plan=buildR6MissedBuySecondChanceRecordingPlan({openingPlan:prepared.openingPlan,intent:review.intent,decision:prepared.decision,now});
+    validateR6MissedBuySecondChanceFill({intent:review.intent,account:prepared.account,opening:{date:plan.date,observedAt:plan.sourceReceipt?.observedAt||plan.observedAt},decision:prepared.decision,ticket:body.ticket,now});
+    const duplicate=prepared.account.intradayActivity?.tickets?.find(ticket=>ticket.id===body.ticket?.id);
+    if(duplicate){
+     if(JSON.stringify(duplicate)!==JSON.stringify(body.ticket))throw new Error('That missed-buy fill reference is already saved with different details.');
+     return res.status(200).json({savedTradeTicket:duplicate,duplicate:true,...completedAnalysisView({account:prepared.account,book,now})});
+    }
+    const next=recordC1IntradayActivity({account:prepared.account,plan,ticket:body.ticket,expectedRevision:body.expectedRevision,now});
+    const view=completedAnalysisView({account:next,book,now});
+    phase('account-save');
+    account=await saveC1AccountUpdate({store:checkedStore,path,saved,account:withoutCoreCashFreshness(next,saved.record),operation,book,now});
+    const savedTradeTicket=account.intradayActivity?.tickets?.find(ticket=>ticket.id===body.ticket.id);
+    if(!savedTradeTicket)throw new Error('The missed-buy fill did not return its exact saved receipt.');
+    return res.status(200).json({...view,savedTradeTicket,missedBuySecondChance:{...review,status:'RECORDED',reason:'The actual later-date fill was saved. Do not record it again.'}});
+   }
    if(operation==='record-temporary-qqq-fill'){
     if(req.method!=='POST')return res.status(405).json({error:'A confirmed actual QQQ fill is required.'});
     const ticket=body.ticket,existing=(account.r6TemporaryQqq?.fills||[]).find(fill=>fill.id===ticket?.id);
@@ -466,7 +491,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     if(!savedFill)throw new Error('The QQQ fill write did not return its exact saved receipt.');
     return res.status(200).json({...view,savedTemporaryQqqFill:savedFill,temporaryQqqPosition:r6TemporaryQqqPosition(account.r6TemporaryQqq)});
    }
-   if(operation==='prepare-execution'||operation==='record-intraday'){
+   if(['prepare-execution','record-intraday','review-missed-buy-second-chance'].includes(operation)){
     if(operation==='record-intraday')assertC1SaleAttributionHold({account:saved.record,ticket:body.ticket,now});
     phase('current-portfolio');
     account=await withCoreCashFreshness({account,key,readPortfolio});
@@ -524,9 +549,9 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
       }});
      }finally{openingProviderMs+=Date.now()-at;phase('opening-analysis');}
     })());
-    const args={account,book,now,deferTradeHistory:deferHistory||direct,collectOpening:collectOnce,...(operation==='record-intraday'?{recordTicket:body.ticket,expectedRevision:body.expectedRevision}:{includePurchaseDiagnostics:true,diagnosticCommit:commit})};
+    const args={account,book,now,deferTradeHistory:deferHistory||direct,collectOpening:collectOnce,...(operation==='record-intraday'?{recordTicket:body.ticket,expectedRevision:body.expectedRevision}:{includePurchaseDiagnostics:true,diagnosticCommit:commit}),...(operation==='review-missed-buy-second-chance'?{missedBuyConfirmation:body.confirmation}: {})};
     let prepared=await prepareC1AccountExecution(args);
-    if(operation==='prepare-execution'&&(account.cashAccountingCorrections?.length||account.weeklyPolicy)&&prepared.manualRecommendations.orders.some(order=>order.side==='buy'&&!order.condition)){
+    if(['prepare-execution','review-missed-buy-second-chance'].includes(operation)&&(account.cashAccountingCorrections?.length||account.weeklyPolicy)&&prepared.manualRecommendations.orders.some(order=>order.side==='buy'&&!order.condition)){
      // Provider work can outlast a Core save on another device. Recheck the
      // private portfolio before issuing a buy. A new edit only blocks buying;
      // reuse this request's verified opening inputs to retain protective exits.
@@ -540,7 +565,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     if(repeatReview&&(await checkedStore.read(path))?.etag!==saved.etag)
      return res.status(409).json({error:'The saved account changed during opening verification. Reload the current account.'});
     prepared.decision=withCoreCashDecision(prepared.decision,prepared.account,now);
-    if(operation==='prepare-execution'){
+    if(['prepare-execution','review-missed-buy-second-chance'].includes(operation)){
      const retained=prepared.manualRecommendations?.date>='2026-11-16'&&prepared.manualRecommendations.status==='ready'&&prepared.manualRecommendations.orders.some(order=>order.side==='buy'&&!order.condition)?retainC1IssuedEntries({account:prepared.account,view:prepared}):prepared.account;
      // A checked offer can add recording evidence, never carry rows,
      // inferred fills, revised cash or a new financial revision.
@@ -564,7 +589,7 @@ export function createC1AccountHandler({store=storage,readPortfolio=readAdoption
     // continuation path. An incomplete scan can never supply an order.
     if(joined&&operation==='prepare-execution'&&!(repeatReview&&view.decision?.openingScanStatus==='incomplete'))
      view={...view,sharedTabOpening:true};
-    observeResponse=operation==='prepare-execution';
+    observeResponse=['prepare-execution','review-missed-buy-second-chance'].includes(operation);
     return res.status(200).json({...view,holdingReviewError,...(approvedAccountRepairReceipt?{approvedAccountRepairReceipt:{...approvedAccountRepairReceipt,revision:view.decision.revision}}:{})});
    }
    if(operation==='review-mrna-adoption'||operation==='confirm-mrna-adoption'){

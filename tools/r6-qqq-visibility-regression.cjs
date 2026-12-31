@@ -15,10 +15,13 @@ function checkVisibility({compile,React,renderToStaticMarkup}){
     accountResponseVerified=true,accountMatches=true,stopOwnershipCurrent=true,loading=false,reloading=false,accountBusy=false}){
    const portfolio=[],stopPositionRows=[],stocks=[],feedHealth={status:'healthy'},manualRecommendations=null;
    const saveR6TemporaryQqqFill=()=>{throw Error('No fill allowed in this test');};
+   const confirmR6MissedBuySecondChance=()=>{};
+   const saveR6MissedBuySecondChance=()=>{};
    return <>${page.slice(start,end)}${accountLine}</>;
   }`;
  const imports={
   react:React,
+  './R6MissedBuySecondChanceCard':function R6MissedBuySecondChanceCardTestStub(){return null},
   '../lib/c1ScreenEvidence':{c1ScreenEvidenceKey:()=>null},
   '../lib/c1OpportunitiesContract':{joinC1Opportunities:()=>({evidence:{verified:false},projection:{}})},
   './C1AccountOpportunitiesView':{renderC1AccountOpportunitiesView:()=>React.createElement('section',null,'Stock section')}

@@ -7,7 +7,7 @@ const root=process.cwd(),out=path.resolve(process.env.C1_NORMAL_BROWSER_EVIDENCE
 const pause=ms=>new Promise(r=>setTimeout(r,ms)),trace={scope:'Actual Home + App → localhost HTTP → real C1 handler / memory fixture; top5/quote bodies supplied synthetic evidence',cases:[],liveWrites:0};
 async function main(){
  const binary=process.env.C1_BROWSER_BIN||['/usr/bin/google-chrome','/opt/google/chrome/chrome','/usr/bin/chromium'].find(p=>fs.existsSync(p));assert(binary,'Set C1_BROWSER_BIN to an installed Chromium/Chrome executable');
- const reliability=process.env.C1_NORMAL_BROWSER_RELIABILITY==='1',performanceMode=process.env.C1_NORMAL_BROWSER_PERFORMANCE==='1',qqqMode=process.env.C1_NORMAL_BROWSER_QQQ==='1',clientCommit='a'.repeat(40),observationSecret='offline-browser-observation-secret';
+ const reliability=process.env.C1_NORMAL_BROWSER_RELIABILITY==='1',performanceMode=process.env.C1_NORMAL_BROWSER_PERFORMANCE==='1',qqqMode=process.env.C1_NORMAL_BROWSER_QQQ==='1',missedMode=process.env.C1_NORMAL_BROWSER_MISSED_BUY==='1',clientCommit='a'.repeat(40),observationSecret='offline-browser-observation-secret';
  const w=require('next/dist/compiled/webpack/webpack');w.init();
  const plugins=reliability?[new w.webpack.DefinePlugin({'process.env.NEXT_PUBLIC_C1_CLIENT_COMMIT':JSON.stringify(clientCommit),'process.env.NEXT_PUBLIC_C1_CLIENT_ENVIRONMENT':JSON.stringify('production')})]:[];
  if(process.env.C1_NORMAL_BROWSER_ADVANCED?.split(',').includes('frame-publication')){
@@ -22,7 +22,7 @@ async function main(){
  const workload=process.env.C1_NORMAL_BROWSER_REFRESH_WORKLOAD==='1';
  const firstSourceMode=process.env.C1_NORMAL_BROWSER_FIRST_SOURCE==='1';
  const saleRecorder=process.env.C1_NORMAL_BROWSER_SAVED_WEEKLY_SALE==='1';
- const r6=process.env.C1_NORMAL_BROWSER_R6==='1'||workload||firstSourceMode||saleRecorder||qqqMode;
+ const r6=process.env.C1_NORMAL_BROWSER_R6==='1'||workload||firstSourceMode||saleRecorder||qqqMode||missedMode;
  const sourceGate=process.env.C1_NORMAL_BROWSER_SOURCE_GATE==='1';
  const accountPolicy=process.env.C1_NORMAL_BROWSER_ACCOUNT_POLICY==='1';
  const qualified=process.env.C1_NORMAL_BROWSER_QUALIFIED==='1'||sourceGate||accountPolicy;
@@ -98,14 +98,25 @@ async function main(){
  }});
  const {compactC1OpeningResponse}=require('./research-module-loader.cjs').createResearchModuleLoader(root).load('lib/c1RefreshResponse.js');
  const openingWire=[];
- const requests=[],state={fail:null,shadowOwnership:false,portfolioPuts:0,held:[],versionCommit:clientCommit,documentLoads:0,openingReviews:[]};trace.requests=requests;
+ const requests=[],state={fail:null,shadowOwnership:false,portfolioPuts:0,held:[],versionCommit:clientCommit,documentLoads:0,openingReviews:[],missedScenario:'fresh',missedReady:false,missedSavedTicket:null};trace.requests=requests;
+ const missedIntent={contract:'r6-missed-buy-second-chance-intent-v1',id:'missed-browser-intent',symbol:'T498',sleeve:'base',state:'MANUAL_ONLY',tradeAuthorized:false,recordingOnly:true,laterReviewDate:'2026-12-01',originalSourceDate:'2026-11-30',originalOpeningDate:'2026-12-01',originalOpeningPrice:99,originalApprovedShares:4,freshShares:2,allInCents:9900,accountRevision:1};
+ const missedCandidate={symbol:'T498',originalOpeningPrice:99,originalApprovedShares:4,expiresAtOpening:'2026-12-07'};
+ const missedReview=()=>{const scenario=state.missedScenario;
+  if(scenario==='expired')return {contract:'r6-missed-buy-second-chance-review-v1',status:'NONE',reason:'The retained missed-buy window has expired before the next scheduled opening.'};
+  if(scenario==='partial')return {contract:'r6-missed-buy-second-chance-review-v1',status:'NONE',reason:'A full or partial fill was found; no second-chance action remains.'};
+  if(scenario==='account-mismatch')return {contract:'r6-missed-buy-second-chance-review-v1',status:'WAIT',reason:'The current account revision no longer matches the retained offer.'};
+  if(scenario==='pending')return {contract:'r6-missed-buy-second-chance-review-v1',status:'WAIT',reason:'A current broker order or response remains unresolved.'};
+  const ready=state.missedReady&&scenario==='fresh';
+  return {contract:'r6-missed-buy-second-chance-review-v1',status:ready?'READY_FOR_MANUAL_RECHECK':'NEEDS_OWNER_CONFIRMATION',reason:ready?'Current server checks passed for the later session.':'Owner must confirm no full or partial fill and no outstanding broker order.',candidate:missedCandidate,intent:missedIntent,requiredConfirmation:{candidateIdentity:'r6-missed-buy:T498:2026-12-01',accountRevision:1}};
+ };
+ const missedBase=async()=>{const result=await api.request('POST',{operation:'prepare-execution'},true,Object.fromEntries([]));return result.body;};
  const screenPayload=()=>({stocks:api.fixture.screenRows(),meta:{snapshotAsOf:api.fixture.now.toISOString(),quoteFeedStatus:'live',fundamentalFeedStatus:'healthy',coveragePct:100,fundamentalCoveragePct:100},themeLeadership:[]});
  const versionPayload=()=>reliability?{commit:state.versionCommit.slice(0,7),buildCommit:state.versionCommit,clientProtocol:1,environment:'production',project:'screener-app-cq5t',release:'fixture'}:{commit:'synthetic-only',project:'localhost',release:'fixture'};
  const readScreen=async query=>actualScreen?actualScreen.request(query):{status:200,body:screenPayload(),headers:{}};
  const server=http.createServer(async(req,res)=>{try{
   let entry=null;let raw='';for await(const chunk of req)raw+=chunk;const body=raw?JSON.parse(raw):null,url=new URL(req.url,'http://127.0.0.1');
   const json=(data,status=200)=>{if(entry){entry.status=status;entry.bytes=Buffer.byteLength(JSON.stringify(data));entry.quoteStatus=data.stock?.quoteVerification?.status;entry.code=data.code||null;}res.writeHead(status,{'content-type':'application/json','x-fixture-clock':api.fixture.now.toISOString()});res.end(JSON.stringify(data));};
-  if(url.pathname==='/__control'){if(accountFunction)await accountFunction.control(body);if(r6&&Object.hasOwn(body,'weeklySourcePending'))api.fixture.setSourcePending(body.weeklySourcePending);if(Object.hasOwn(body,'eventEvidenceUnavailable'))api.fixture.setEventEvidence(body.eventEvidenceUnavailable?[]:null);state.fail=body.fail;if(Object.hasOwn(body,'shadowOwnership'))state.shadowOwnership=body.shadowOwnership;if(body.now)api.fixture.now=new Date(body.now);if(body.publishNext){const session=api.fixture.sessions[221];assert.equal(session.date,'2026-10-30');api.fixture.book.model.sessions.push(session);api.fixture.book.captures.push({sessionDate:session.date,hash:'synthetic-workflow:'+session.date,observedAt:session.decisionAt});}if(body.versionCommit)state.versionCommit=body.versionCommit;if(body.advanceMs)api.fixture.now=new Date(api.fixture.now.getTime()+body.advanceMs);if(actualScreen){actualScreen.state.mode=['provider-outage','provider-invalid-json','quote-malformed'].includes(body.fail)?body.fail:null;if(body.resetScreen||body.expireScreen)actualScreen.expire();if(body.resetScreen)actualScreen.resetRuntime();}if(body.prices)for(const [symbol,value]of Object.entries(body.prices))api.fixture.setQuote(symbol,value);if(body.release)state.held.splice(0).forEach(release=>release());return json({ok:true});}
+  if(url.pathname==='/__control'){if(accountFunction)await accountFunction.control(body);if(r6&&Object.hasOwn(body,'weeklySourcePending'))api.fixture.setSourcePending(body.weeklySourcePending);if(Object.hasOwn(body,'eventEvidenceUnavailable'))api.fixture.setEventEvidence(body.eventEvidenceUnavailable?[]:null);state.fail=body.fail;if(Object.hasOwn(body,'missedScenario')){state.missedScenario=body.missedScenario;state.missedReady=false;}if(Object.hasOwn(body,'missedReady'))state.missedReady=body.missedReady;if(Object.hasOwn(body,'shadowOwnership'))state.shadowOwnership=body.shadowOwnership;if(body.now)api.fixture.now=new Date(body.now);if(body.publishNext){const session=api.fixture.sessions[221];assert.equal(session.date,'2026-10-30');api.fixture.book.model.sessions.push(session);api.fixture.book.captures.push({sessionDate:session.date,hash:'synthetic-workflow:'+session.date,observedAt:session.decisionAt});}if(body.versionCommit)state.versionCommit=body.versionCommit;if(body.advanceMs)api.fixture.now=new Date(api.fixture.now.getTime()+body.advanceMs);if(actualScreen){actualScreen.state.mode=['provider-outage','provider-invalid-json','quote-malformed'].includes(body.fail)?body.fail:null;if(body.resetScreen||body.expireScreen)actualScreen.expire();if(body.resetScreen)actualScreen.resetRuntime();}if(body.prices)for(const [symbol,value]of Object.entries(body.prices))api.fixture.setQuote(symbol,value);if(body.release)state.held.splice(0).forEach(release=>release());return json({ok:true});}
   if(performanceMode&&url.pathname==='/api/r6-forward'){
    entry={path:url.pathname,method:req.method,authorized:req.headers.authorization==='Bearer '+syncKey};
    requests.push(entry);
@@ -141,7 +152,24 @@ async function main(){
     portfolio:{from:'2026-12-21',through:'2026-12-24',returnPct:1.02,spyPct:1.25,qqqPct:1.5,excessSpyPct:-0.23,excessQqqPct:-0.48,
      drawdownPct:-0.5,spyDrawdownPct:-0.3,qqqDrawdownPct:-0.8,cashPct:82.49,open:['PAPR'],completed:0}});
   }
-  if(qqqMode&&url.pathname==='/api/c1-account'&&body?.operation==='record-temporary-qqq-fill'){
+  if(missedMode&&url.pathname==='/api/c1-account'&&(body?.operation==='prepare-execution'||body?.operation==='review-missed-buy-second-chance'||body?.operation==='record-missed-buy-second-chance'||req.method==='GET')){
+    const record={path:url.pathname,method:req.method,operation:body?.operation||null,finished:false,startedAt:performance.now(),wallTime:Date.now()};requests.push(record);res.on('finish',()=>{record.finished=true;record.finishedAt=performance.now();});
+    if(body?.operation==='record-missed-buy-second-chance'){
+     if(state.missedScenario!=='fresh'||!state.missedReady)return json({error:'Current missed-buy review is not ready for a manual-only fill.'},409);
+     if(state.missedSavedTicket){
+      if(JSON.stringify(state.missedSavedTicket)!==JSON.stringify(body.ticket))return json({error:'That missed-buy fill reference is already saved with different details.'},409);
+      return json({savedTradeTicket:state.missedSavedTicket},200);
+     }
+     state.missedSavedTicket=body.ticket;
+     if(state.fail==='missed-buy-response-lost'){state.fail=null;res.writeHead(200,{'content-type':'application/json','content-length':100000});res.write('{"savedTradeTicket":');await pause(50);res.destroy();return;}
+     return json({savedTradeTicket:state.missedSavedTicket},200);
+    }
+    const base=await missedBase();
+    if(body?.operation==='review-missed-buy-second-chance'&&body.confirmation?.noFillConfirmed===true&&body.confirmation?.noPendingOrderConfirmed===true&&state.missedScenario==='fresh')state.missedReady=true;
+    const review=missedReview(),savedExtra=state.missedSavedTicket?{savedTradeTicket:state.missedSavedTicket,intradaySession:{...(base.intradaySession||{}),tickets:[state.missedSavedTicket]}}:{};
+    return json({...base,r6MissedBuySecondChance:review,...savedExtra},200);
+   }
+   if(qqqMode&&url.pathname==='/api/c1-account'&&body?.operation==='record-temporary-qqq-fill'){
    const record={path:url.pathname,method:req.method,operation:body.operation,finished:false,startedAt:performance.now(),wallTime:Date.now()};
    requests.push(record);res.on('finish',()=>{record.finished=true;record.finishedAt=performance.now();});
    const captured=await api.request(req.method,body,req.headers.authorization==='Bearer '+syncKey,Object.fromEntries(url.searchParams));
@@ -346,7 +374,52 @@ async function main(){
   await wait(`document.querySelector("header button")?.textContent==="Reload"&&document.querySelector(${JSON.stringify(opportunitiesSelector)})`,'normal signed-in synthetic page',workload?90000:10000);
   if(!r6)await wait('/Buy \\d+ shares/.test(document.body.innerText)','initial checked quantity');
   await wait('document.querySelector("header button")?.textContent==="Reload"','initial reload settled');
-  if(qqqMode){
+  if(missedMode){
+    const card='document.querySelector("[aria-label=\\\"R6 missed-buy second chance\\\"]")';
+    await wait(`${card}?.innerText.includes("Owner confirmation required")`,'missed-buy owner confirmation card');
+    const accountBefore=JSON.stringify(api.fixture.account),portfolioBefore=JSON.stringify(api.fixture.portfolio),qqqBefore=JSON.stringify(api.fixture.account.r6TemporaryQqq||null);
+    assert(!/Buy \d+ shares/.test(await js('document.body.innerText')),'Missed-buy review never becomes a checked Buy tile');
+    await js(`${card}.querySelector('button').disabled===true`);
+    await js(`${card}.querySelector('input[type="checkbox"]').click()`);
+    await click('Confirm no fill / no pending order');
+    await wait(`${card}?.innerText.includes("Manual recheck ready")`,'owner-bound missed-buy recheck');
+    await input('Actual missed-buy shares filled','1');await input('Actual missed-buy execution price','98.5');await input('Actual missed-buy fee','0');await input('Actual missed-buy execution time','2026-12-01T16:00:00');
+    await js(`${card}.querySelector('form input[type="checkbox"]').click()`);
+    await control('missed-buy-response-lost');await click('Record actual missed-buy fill');
+    await wait(`${card}?.innerText.includes("Saved actual T498 buy")`,'saved missed-buy receipt after lost response',15000);
+    assert.equal(requests.filter(row=>row.operation==='record-missed-buy-second-chance'&&row.method==='POST').length,1,'Lost missed-buy response is never posted twice');
+    assert.equal(requests.filter(row=>row.method==='GET').length>=1,true,'Lost response is resolved through a read-only recovery');
+    for(const scenario of ['pending','partial','expired','account-mismatch','fresh']){
+     await control(null,{missedScenario:scenario});
+     const payload={operation:'review-missed-buy-second-chance',...(scenario==='fresh'?{}:{confirmation:{noFillConfirmed:true,noPendingOrderConfirmed:true}})};
+     const result=await js(`fetch('/api/c1-account',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(${JSON.stringify(payload)})}).then(async r=>({status:r.status,body:await r.json()}))`);
+     if(scenario==='pending'||scenario==='account-mismatch')assert.equal(result.body.r6MissedBuySecondChance.status,'WAIT',scenario);
+     if(scenario==='partial'||scenario==='expired')assert.equal(result.body.r6MissedBuySecondChance.status,'NONE',scenario);
+     if(scenario==='fresh')assert.equal(result.body.r6MissedBuySecondChance.status,'NEEDS_OWNER_CONFIRMATION',scenario);
+    }
+    assert.equal(JSON.stringify(api.fixture.account),accountBefore,'Missed-buy rehearsal never mutates the account record');
+    assert.equal(JSON.stringify(api.fixture.portfolio),portfolioBefore,'Missed-buy rehearsal never mutates holdings/Core');
+    assert.equal(JSON.stringify(api.fixture.account.r6TemporaryQqq||null),qqqBefore,'Missed-buy rehearsal never mutates the separate QQQ lot');
+    trace.cases.push({case:'missed-buy-second-chance-owner-and-boundaries',actualCard:true,ownerConfirmation:true,manualOnly:true,oneRecordPost:true,lostResponseReadRecovery:true,pendingRejected:true,partialRejected:true,expiredRejected:true,accountMismatchWaits:true,freshRecheckBound:true,accountRecordIdentical:true,coreUnaffected:true,qqqUnaffected:true});
+    trace.status='PASS';trace.browser=(await send('Browser.getVersion')).product;return;
+   }
+   if(qqqMode){
+  const ledger={contract:'r6-temporary-qqq-ledger-v1',version:1,revision:1,fills:[{id:'qqq-ui-entry',planId:'r6-qqq-1234abcd',episodeId:'qqq-ui-entry',symbol:'QQQ',side:'buy',shares:2,price:100,fee:.2,referencePrice:100,executedAt:'2026-11-27T15:00:00.000Z',sessionDate:'2026-11-27',recordedAt:'2026-11-27T15:00:01.000Z',attribution:[{sleeve:'base',shares:.5},{sleeve:'cooldown15',shares:1},{sleeve:'sector40',shares:.5}]}],episodes:[],rotationSuspendedUntilReviewDate:null};
+  api.fixture.setTemporaryQqqLedger(ledger);
+  api.fixture.now='2026-11-30T21:00:00.000Z';
+  const originalRequest=api.request.bind(api);
+  api.request=async(...args)=>{
+   const result=await originalRequest(...args);
+   if(result.status===200&&result.body&&typeof result.body==='object'){
+    const {r6TemporaryQqqPosition}=require('../lib/r6TemporaryQqq');
+    const position=r6TemporaryQqqPosition(api.fixture.account.r6TemporaryQqq);
+    if(position.open)result.body.r6TemporaryQqqReview={contract:'r6-temporary-qqq-review-v1',status:'action-required',action:'sell-at-close',symbol:'QQQ',date:'2026-11-30',sourceSessionDate:'2026-11-27',nextReviewOpeningDate:'2026-12-01',deadlineDate:'2026-11-30',shares:position.shares,open:true,planId:'r6-qqq-5678abcd',allocationLossTriggered:false,lossPct:-2,stopPrice:90,reason:'Sell the full remaining temporary QQQ lot at this session’s close before the scheduled stock review. Confirm and record the actual fill. No closing fill is assumed.'};
+    else delete result.body.r6TemporaryQqqReview;
+   }
+   return result;
+  };
+ }
+ if(qqqMode){
    const card='document.querySelector("[aria-label=\\"Temporary QQQ rotation\\"]")';
    await wait(`${card}?.innerText.includes("Manual exit action")`,'owner-confirmed temporary QQQ close recommendation');
    const beforeRecords=JSON.stringify(api.fixture.account.records),beforeActivity=JSON.stringify(api.fixture.account.intradayActivity),beforeStockPortfolio=JSON.stringify(api.fixture.portfolio.filter(row=>row.role==='Swing'&&row.symbol!=='CASH')),beforePreparedReviews=requests.filter(row=>row.operation==='prepare-execution'&&row.method==='POST').length;
@@ -1133,7 +1206,7 @@ async function main(){
  }finally{trace.accountRecordIdentical=accountRecordUnchanged();if(accountFunction){trace.accountFunction=await accountFunction.snapshot();trace.accountFunction.proofs=accountFunction.proofs;}trace.syntheticAccountWrites=accountFunction?trace.accountFunction.writes:coreCash?.state.writes??api.fixture.writes;state.held.splice(0).forEach(release=>release());try{socket?.close();}catch{}await new Promise(resolve=>{if(chrome.exitCode!==null||chrome.signalCode!==null)resolve();else{chrome.once('exit',resolve);chrome.kill('SIGTERM');}});server.closeAllConnections();await new Promise(r=>server.close(r));if(accountFunction)await accountFunction.close();fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});fs.writeFileSync(path.join(out,'normal-journey.json'),JSON.stringify(trace,null,2)+'\n');}
 }
 main().then(()=>{
- if(process.env.C1_NORMAL_BROWSER_SAVED_WEEKLY_SALE||process.env.C1_NORMAL_BROWSER_CORE_CASH||process.env.C1_NORMAL_BROWSER_R6||process.env.C1_NORMAL_BROWSER_FIRST_SOURCE||process.env.C1_NORMAL_BROWSER_REFRESH_WORKLOAD||process.env.C1_NORMAL_BROWSER_PERFORMANCE||process.env.C1_NORMAL_BROWSER_QQQ)return;
+ if(process.env.C1_NORMAL_BROWSER_SAVED_WEEKLY_SALE||process.env.C1_NORMAL_BROWSER_CORE_CASH||process.env.C1_NORMAL_BROWSER_R6||process.env.C1_NORMAL_BROWSER_FIRST_SOURCE||process.env.C1_NORMAL_BROWSER_REFRESH_WORKLOAD||process.env.C1_NORMAL_BROWSER_PERFORMANCE||process.env.C1_NORMAL_BROWSER_QQQ||process.env.C1_NORMAL_BROWSER_MISSED_BUY)return;
  if(!process.env.C1_NORMAL_BROWSER_ACCOUNT_POLICY&&!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)
   require('node:child_process').execFileSync(process.execPath,[__filename],{cwd:root,stdio:'inherit',env:{...process.env,C1_NORMAL_BROWSER_ACCOUNT_POLICY:'1',C1_NORMAL_BROWSER_ACTUAL_SCREEN:'1',C1_NORMAL_BROWSER_EVIDENCE:path.join(out,'account-policy-v2')},timeout:120000});
  if(!process.env.C1_NORMAL_BROWSER_SOURCE_GATE&&!process.env.C1_NORMAL_BROWSER_QUALIFIED&&!process.env.C1_NORMAL_BROWSER_ACTUAL_SCREEN&&!process.env.C1_NORMAL_BROWSER_RELIABILITY)

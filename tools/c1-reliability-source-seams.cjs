@@ -6,6 +6,7 @@ const assert=require('node:assert/strict'),crypto=require('node:crypto');
 const seams=require('./fixtures/c1-reliability-source-seams.json');
 const blob=s=>crypto.createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex');
 function restore(file,source){
+ source=require('./c1-r6-missed-buy-second-chance-inverse.cjs').restore(file,source);
  if(file==='pages/api/cron/full-market-discovery.js'){
   const diagnosticImport='import { collectC1FmpMembershipDiagnostic } from "../../../lib/c1FmpMembershipDiagnostic";\n';
   if(source.split(diagnosticImport).length!==2)throw Error('Expected one FMP membership diagnostic import');

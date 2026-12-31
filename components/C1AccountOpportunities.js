@@ -3,6 +3,7 @@ import {renderC1AccountOpportunitiesView,renderR6ReservePositions} from './C1Acc
 import {c1ScreenEvidenceKey,readC1ScreenEvidence,writeC1ScreenEvidence} from '../lib/c1ScreenEvidence';
 import {useEffect,useRef,useState} from 'react';
 import R6TemporaryQqqCard from './R6TemporaryQqqCard';
+import R6MissedBuySecondChanceCard from './R6MissedBuySecondChanceCard';
 
 // A closing snapshot or a partial market review can omit the opening result.
 // Keep this separate from the fill recorder. Missing evidence is not a decision.
@@ -19,7 +20,7 @@ export function MissingQqqReview({loading,partial,accountUnavailable,openingErro
  </section>;
 }
 
-export default function C1AccountOpportunities({decision,executionDecision=decision,openingPlan,openingError,manualRecommendations,purchaseDiagnostics,screenRows=[],positionRows=[],screenCurrent=false,portfolio=[],view="opportunities",temporaryQqqReview,onRecordTemporaryQqqFill,temporaryQqqBusy=false}){
+export default function C1AccountOpportunities({decision,executionDecision=decision,openingPlan,openingError,manualRecommendations,purchaseDiagnostics,screenRows=[],positionRows=[],screenCurrent=false,portfolio=[],view="opportunities",temporaryQqqReview,onRecordTemporaryQqqFill,temporaryQqqBusy=false,missedBuySecondChance,onConfirmMissedBuySecondChance,onRecordMissedBuySecondChance,missedBuyBusy=false}){
  const [,expire]=useState(0);
  useEffect(()=>{
   const remaining=Date.parse(manualRecommendations?.validUntil)-Date.now();
@@ -39,8 +40,9 @@ export default function C1AccountOpportunities({decision,executionDecision=decis
     decision?.current===true&&!decision.accountMismatch&&
     executionDecision?.revision===decision.revision&&executionDecision?.sourceSessionDate===decision.sourceSessionDate)
   return renderR6ReservePositions(executionDecision,true);
- return projection||temporaryQqqReview?<>
+ return projection||temporaryQqqReview||missedBuySecondChance?<>
   {view==='opportunities'&&temporaryQqqReview&&<R6TemporaryQqqCard review={temporaryQqqReview} onSave={onRecordTemporaryQqqFill} busy={temporaryQqqBusy}/>}
+  {view==='opportunities'&&missedBuySecondChance&&<R6MissedBuySecondChanceCard review={missedBuySecondChance} onConfirm={onConfirmMissedBuySecondChance} onSave={onRecordMissedBuySecondChance} busy={missedBuyBusy}/>}
   {projection?renderC1AccountOpportunitiesView(projection):null}
  </>:null;
 }

@@ -25,6 +25,7 @@ function restoreVisibility(file,source,expected){
  return original;
 }
 function restore(file,source){
+ source=require('./c1-r6-missed-buy-second-chance-inverse.cjs').restore(file,source);
  source=require('./c1-qqq-stock-priority-inverse.cjs').restore(file,source);
  const patch=fixture.files[file];
  if(!patch)return source;

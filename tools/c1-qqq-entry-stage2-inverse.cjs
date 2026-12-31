@@ -11,6 +11,7 @@ const patch={
 };
 const blob=source=>createHash('sha1').update('blob '+Buffer.byteLength(source)+'\0').update(source).digest('hex');
 function restore(file,source){
+ source=require('./c1-r6-missed-buy-second-chance-inverse.cjs').restore(file,source);
  source=require('./c1-qqq-stock-priority-inverse.cjs').restore(file,source);
  if(file!==patch.file||blob(source)!==patch.afterHash)return source;
  assert.equal(source.split(patch.after).length,2,'One exact Stage 2 QQQ entry binding is present');
